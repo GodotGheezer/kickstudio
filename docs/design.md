@@ -22,7 +22,7 @@ Recommendation: a **desktop app in C# on .NET 10 with Avalonia UI**, all open so
 | Layer | Choice | Why |
 | --- | --- | --- |
 | Runtime | .NET 10 (LTS), C# | Open source, cross-platform, compiled speed for editors and emulation; one self-contained installer per OS |
-| UI | Avalonia 11 with a docking library (Dock.Avalonia) | Open-source WPF-style UI that runs on all three desktops; hardware-accelerated canvases for pixel editors |
+| UI | Avalonia 12 with a docking library (Dock.Avalonia) | Open-source WPF-style UI that runs on all three desktops; hardware-accelerated canvases for pixel editors |
 | Code editor | AvaloniaEdit + TextMateSharp | Open-source editor control with TextMate grammars, folding, code completion popups and margin markers |
 | Language service | KickAss language service in C# (in-process, background thread) | Highlighting data, completion, hover and navigation without a build; could later be wrapped as an LSP server for VS Code users |
 | Assembler | Kick Assembler 5.x jar + bundled JRE (Eclipse Temurin 17) | Users do not need to install Java; jar path can be overridden |
@@ -82,7 +82,7 @@ The grammar is a hand-written TextMate grammar (loaded by TextMateSharp) driven 
 | Constants | `BLACK`…`LIGHT_GRAY`, `PI`, `E`, `AT_ABSOLUTE`… | builtin constant |
 | Labels | `loop:`, `!:`, `!+`, `!-`, `.label name = $d020`, scoped `ns.label` | label (definition vs reference styled differently) |
 | Numbers | `$ff`, `%1010`, `#<addr`, `#>addr`, `'a'` | number, hi/lo operators marked |
-| Comments | `//`, `/* */`, `;` | comment |
+| Comments | `//`, `/* */` | comment |
 
 The full directive list will be checked against the 5.25 manual when Phase 1 starts; the table above is from the manual's reference chapters and is close but not proven complete.
 

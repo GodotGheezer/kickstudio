@@ -1,0 +1,100 @@
+namespace KickStudio.Core.Projects;
+
+/// <summary>A project folder and its manifest.</summary>
+public sealed class KickProject
+{
+    private KickProject(string rootDirectory, ProjectManifest manifest)
+    {
+        RootDirectory = rootDirectory;
+        Manifest = manifest;
+    }
+
+    public string RootDirectory { get; }
+
+    public ProjectManifest Manifest { get; }
+
+    public string ManifestPath => Path.Combine(RootDirectory, ProjectManifest.FileName);
+
+    public string EntryPath => Resolve(Manifest.Entry);
+
+    public string OutputDirectory => Resolve(Manifest.OutputDirectory);
+
+    public string ProgramPath => Path.Combine(OutputDirectory, Manifest.OutputName + ".prg");
+
+    public string AsmInfoPath => Path.Combine(OutputDirectory, "asminfo.txt");
+
+    /// <summary>Scratch folder for live checks while typing, so they never touch the real build output.</summary>
+    public string CheckDirectory => Path.Combine(OutputDirectory, ".check");
+
+    public string CheckAsmInfoPath => Path.Combine(CheckDirectory, "asminfo.txt");
+
+    public string ViceSymbolsPath => Path.Combine(OutputDirectory, Manifest.OutputName + ".vs");
+
+    /// <summary>Folder the IDE writes generated asset includes into (added to the library path).</summary>
+    public string GeneratedDirectory => Path.Combine(OutputDirectory, "gen");
+
+    public string Resolve(string relativePath) =>
+        Path.GetFullPath(Path.Combine(RootDirectory, relativePath));
+
+    public static KickProject Load(string rootDirectory)
+    {
+        var root = Path.GetFullPath(rootDirectory);
+        var manifestPath = Path.Combine(root, ProjectManifest.FileName);
+        if (!File.Exists(manifestPath))
+        {
+            throw new FileNotFoundException($"No {ProjectManifest.FileName} found in {root}.", manifestPath);
+        }
+
+        return new KickProject(root, ProjectManifest.FromJson(File.ReadAllText(manifestPath)));
+    }
+
+    public void Save() => File.WriteAllText(ManifestPath, Manifest.ToJson());
+
+    /// <summary>Creates a new project folder with a manifest and a small starter program.</summary>
+    public static KickProject Create(string rootDirectory, string name)
+    {
+        var root = Path.GetFullPath(rootDirectory);
+        Directory.CreateDirectory(root);
+        if (File.Exists(Path.Combine(root, ProjectManifest.FileName)))
+        {
+            throw new IOException($"{root} already contains a KickStudio project.");
+        }
+
+        var manifest = new ProjectManifest { Name = name, OutputName = SafeFileName(name) };
+        var project = new KickProject(root, manifest);
+        Directory.CreateDirectory(Path.GetDirectoryName(project.EntryPath)!);
+        Directory.CreateDirectory(Path.Combine(root, "assets"));
+        if (!File.Exists(project.EntryPath))
+        {
+            File.WriteAllText(project.EntryPath, StarterProgram);
+        }
+
+        File.WriteAllText(Path.Combine(root, ".gitignore"), "build/\n");
+        project.Save();
+        return project;
+    }
+
+    private static string SafeFileName(string name)
+    {
+        var invalid = Path.GetInvalidFileNameChars();
+        var cleaned = new string(name.Select(c => invalid.Contains(c) || c == ' ' ? '_' : c).ToArray());
+        return string.IsNullOrWhiteSpace(cleaned) ? "game" : cleaned.ToLowerInvariant();
+    }
+
+    internal const string StarterProgram = """
+        // Starter program created by KickStudio.
+        // Press F5 to build and run it in VICE.
+
+        BasicUpstart2(start)
+
+        * = $0810 "Main"
+        start:
+                sei
+                lda #BLACK
+                sta $d021           // background colour
+        loop:
+                inc $d020           // cycle the border colour
+                jmp loop
+
+        """;
+}

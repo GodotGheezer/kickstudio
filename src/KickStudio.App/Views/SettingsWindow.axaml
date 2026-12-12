@@ -1,0 +1,33 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="KickStudio.App.Views.SettingsWindow"
+        Title="Settings" Width="640" SizeToContent="Height" CanResize="False"
+        WindowStartupLocation="CenterOwner">
+  <StackPanel Margin="16" Spacing="10">
+    <TextBlock Text="Kick Assembler jar (KickAss.jar)" FontWeight="SemiBold" />
+    <Grid ColumnDefinitions="*,Auto">
+      <TextBox x:Name="KickAssPath" PlaceholderText="Path to KickAss.jar" />
+      <Button Grid.Column="1" Content="Browse..." Margin="6,0,0,0" Click="OnBrowseKickAss" />
+    </Grid>
+
+    <TextBlock Text="Java runtime (leave empty to auto-detect)" FontWeight="SemiBold" />
+    <Grid ColumnDefinitions="*,Auto">
+      <TextBox x:Name="JavaPath" />
+      <Button Grid.Column="1" Content="Browse..." Margin="6,0,0,0" Click="OnBrowseJava" />
+    </Grid>
+
+    <TextBlock Text="VICE x64sc (leave empty to auto-detect)" FontWeight="SemiBold" />
+    <Grid ColumnDefinitions="*,Auto,Auto">
+      <TextBox x:Name="VicePath" />
+      <Button Grid.Column="1" Content="Browse..." Margin="6,0,0,0" Click="OnBrowseVice" />
+      <Button Grid.Column="2" x:Name="DownloadViceButton" Content="Download VICE" Margin="6,0,0,0" Click="OnDownloadVice" />
+    </Grid>
+    <TextBlock x:Name="DetectedText" TextWrapping="Wrap" Opacity="0.75" FontSize="12" />
+    <ProgressBar x:Name="DownloadProgress" IsVisible="False" Minimum="0" Maximum="1" />
+
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,8,0,0">
+      <Button Content="Cancel" Click="OnCancel" />
+      <Button Content="Save" Classes="accent" Click="OnSave" IsDefault="True" />
+    </StackPanel>
+  </StackPanel>
+</Window>
