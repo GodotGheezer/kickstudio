@@ -5,5 +5,16 @@
   <Application.Styles>
     <FluentTheme />
     <StyleInclude Source="avares://AvaloniaEdit/Themes/Fluent/AvaloniaEdit.xaml" />
+
+    <!-- Chrome colours: grey menu bar and visible dividers instead of black. -->
+    <Style Selector="Menu">
+      <Setter Property="Background" Value="#FF3C3C3C" />
+    </Style>
+    <Style Selector="GridSplitter">
+      <Setter Property="Background" Value="#FF505050" />
+    </Style>
+    <Style Selector="GridSplitter:pointerover">
+      <Setter Property="Background" Value="#FF007ACC" />
+    </Style>
   </Application.Styles>
 </Application>
