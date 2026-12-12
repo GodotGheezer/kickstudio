@@ -98,4 +98,22 @@ public class GrammarTests
             Assert.StartsWith("keyword.mnemonic", ScopeOf($"  {mnemonic} $10", mnemonic));
         }
     }
+
+    [Theory]
+    [InlineData("#")]
+    [InlineData("#i")]
+    [InlineData("    #")]
+    [InlineData("lda #")]
+    [InlineData("lda #$")]
+    [InlineData("lda #%")]
+    [InlineData("lda #'")]
+    [InlineData("#if")]
+    [InlineData("##")]
+    [InlineData(".")]
+    [InlineData("\"#")]
+    public void PartialLinesTokenize(string line)
+    {
+        var result = Grammar.TokenizeLine(line, null, TimeSpan.FromSeconds(5));
+        Assert.NotEmpty(result.Tokens);
+    }
 }

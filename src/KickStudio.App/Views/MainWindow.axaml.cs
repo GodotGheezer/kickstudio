@@ -1,3 +1,4 @@
+using Avalonia.Input.Platform;
 using System.Diagnostics;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -45,6 +46,11 @@ public partial class MainWindow : Window
         textMate.SetGrammar(KickAssGrammar.ScopeName);
         Editor.TextArea.TextView.BackgroundRenderers.Add(_diagnosticRenderer);
         InitializeDebugger();
+        CrashLog.ErrorCaught += message =>
+        {
+            SetStatus($"Something went wrong and was logged to {CrashLog.LogPath}: {message}");
+            OutputBox.Text += $"Internal error (details in {CrashLog.LogPath}): {message}{Environment.NewLine}";
+        };
         Editor.TextArea.TextEntered += OnTextEntered;
         Editor.IsEnabled = false;
 
@@ -174,15 +180,15 @@ public partial class MainWindow : Window
         _loadingFileList = true;
         var buildDir = _project.OutputDirectory + Path.DirectorySeparatorChar;
         var files = Directory.EnumerateFiles(_project.RootDirectory, "*", SearchOption.AllDirectories)
-            .Where(f => SourceExtensions.Contains(Path.GetExtension(f), StringComparer.OrdinalIgnoreCase))
+            .Where(f => SourceExtensions.Contains(Path.GetExtension(f), StringComparer.OrdinalIgnoreCase) || IsAssetFile(f))
             .Where(f => !f.StartsWith(buildDir, StringComparison.OrdinalIgnoreCase))
             .Select(f => Path.GetRelativePath(_project.RootDirectory, f))
             .OrderBy(f => f, StringComparer.OrdinalIgnoreCase)
             .ToList();
         FileList.ItemsSource = files;
-        if (_current is not null)
+        if ((_currentAsset?.FilePath ?? _current?.Path) is { } open)
         {
-            FileList.SelectedItem = Path.GetRelativePath(_project.RootDirectory, _current.Path);
+            FileList.SelectedItem = Path.GetRelativePath(_project.RootDirectory, open);
         }
 
         _loadingFileList = false;
@@ -227,6 +233,13 @@ public partial class MainWindow : Window
     private void OpenFile(string path)
     {
         path = Path.GetFullPath(path);
+        if (IsAssetFile(path))
+        {
+            OpenAsset(path);
+            return;
+        }
+
+        ShowCodeEditor();
         if (!_documents.TryGetValue(path, out var doc))
         {
             if (!File.Exists(path))
@@ -263,6 +276,12 @@ public partial class MainWindow : Window
 
     private void UpdateEditorTitle()
     {
+        if (_currentAsset is not null && _project is not null)
+        {
+            EditorTitle.Text = Path.GetRelativePath(_project.RootDirectory, _currentAsset.FilePath) + (_currentAsset.IsDirty ? " *" : string.Empty);
+            return;
+        }
+
         if (_current is null || _project is null)
         {
             EditorTitle.Text = string.Empty;
@@ -278,6 +297,12 @@ public partial class MainWindow : Window
 
     private void SaveCurrent()
     {
+        if (_currentAsset is not null)
+        {
+            SaveAsset(_currentAsset);
+            return;
+        }
+
         if (_current is not null)
         {
             Save(_current);
@@ -289,6 +314,11 @@ public partial class MainWindow : Window
         foreach (var doc in _documents.Values.Where(d => d.IsDirty))
         {
             Save(doc);
+        }
+
+        foreach (var asset in _assetEditors.Values.Where(a => a.IsDirty))
+        {
+            SaveAsset(asset);
         }
     }
 
@@ -428,7 +458,12 @@ public partial class MainWindow : Window
         _checkTimer.Stop();
         OutputBox.Text = string.Empty;
         SetStatus("Building...");
-        await _assemblerLock.WaitAsync();
+        if (!await _assemblerLock.WaitAsync(TimeSpan.FromSeconds(30)))
+        {
+            SetStatus("Kick Assembler is still busy with a previous run. Try the build again in a moment.");
+            return null;
+        }
+
         try
         {
             var result = await runner.BuildAsync(_project, BuildMode.Full,
@@ -452,6 +487,19 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>
+    /// One scratch copy per open file, overwritten on every check and never deleted while the IDE runs.
+    /// On Windows, Kick Assembler in the warm JVM can still hold a file open after an error, which blocks a delete
+    /// but not an overwrite, so reusing the same file avoids "file in use" errors.
+    /// </summary>
+    internal static string ScratchPathFor(KickProject project, string sourcePath)
+    {
+        var dir = Path.Combine(project.CheckDirectory, "unsaved");
+        Directory.CreateDirectory(dir);
+        var hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(Path.GetFullPath(sourcePath).ToUpperInvariant())))[..16];
+        return Path.Combine(dir, $"{Path.GetFileNameWithoutExtension(sourcePath)}-{hash}{Path.GetExtension(sourcePath)}");
+    }
+
     /// <summary>Parse-only pass on the current buffers, used for live squiggles while typing.</summary>
     private async Task CheckAsync()
     {
@@ -466,32 +514,26 @@ public partial class MainWindow : Window
             return;
         }
 
-        var tempFiles = new List<string>();
         try
         {
             var replacements = new Dictionary<string, string>();
             foreach (var doc in _documents.Values.Where(d => d.IsDirty))
             {
-                var temp = Path.Combine(Path.GetTempPath(), $"kickstudio-{Guid.NewGuid():N}{Path.GetExtension(doc.Path)}");
-                await File.WriteAllTextAsync(temp, doc.Document.Text);
-                tempFiles.Add(temp);
-                replacements[doc.Path] = temp;
+                var scratch = ScratchPathFor(_project, doc.Path);
+                await File.WriteAllTextAsync(scratch, doc.Document.Text);
+                replacements[doc.Path] = scratch;
             }
 
             var result = await runner.BuildAsync(_project, BuildMode.Check, replacements);
             ApplyDiagnostics(result.Diagnostics);
         }
-        catch (Exception ex) when (ex is IOException or System.ComponentModel.Win32Exception or UnauthorizedAccessException)
+        catch (Exception ex)
         {
             // Live checking is best effort; a full build reports problems properly.
+            CrashLog.Write("Live check", ex);
         }
         finally
         {
-            foreach (var temp in tempFiles)
-            {
-                File.Delete(temp);
-            }
-
             _assemblerLock.Release();
         }
     }
@@ -523,6 +565,38 @@ public partial class MainWindow : Window
         _diagnosticRenderer.SetDiagnostics(_current.Document,
             _diagnostics.Where(d => string.Equals(d.FilePath, _current.Path, StringComparison.OrdinalIgnoreCase)));
         Editor.TextArea.TextView.InvalidateLayer(KnownLayer.Selection);
+    }
+
+    /// <summary>The selected problems (or all of them) as text, one per line, for the clipboard.</summary>
+    internal string ProblemsText(bool all)
+    {
+        var items = all || ProblemList.SelectedItems is not { Count: > 0 }
+            ? _diagnostics.ToList()
+            : ProblemList.SelectedItems.OfType<Diagnostic>().ToList();
+        return string.Join(Environment.NewLine, items.Select(d => d.ToString()));
+    }
+
+    private async Task CopyProblemsAsync(bool all)
+    {
+        var text = ProblemsText(all);
+        if (text.Length > 0 && Clipboard is { } clipboard)
+        {
+            await clipboard.SetTextAsync(text);
+            SetStatus("Problems copied to the clipboard.");
+        }
+    }
+
+    private async void OnCopyProblems(object? sender, RoutedEventArgs e) => await CopyProblemsAsync(all: false);
+
+    private async void OnCopyAllProblems(object? sender, RoutedEventArgs e) => await CopyProblemsAsync(all: true);
+
+    private async void OnProblemKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.C && e.KeyModifiers.HasFlag(KeyModifiers.Control))
+        {
+            e.Handled = true;
+            await CopyProblemsAsync(all: false);
+        }
     }
 
     private void OnProblemActivated(object? sender, TappedEventArgs e)

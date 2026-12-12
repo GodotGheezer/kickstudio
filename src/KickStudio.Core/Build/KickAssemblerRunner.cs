@@ -47,6 +47,7 @@ public sealed class KickAssemblerRunner
             File.Delete(asmInfoPath);
         }
 
+        var assetProblems = Assets.AssetPipeline.Run(project);
         var arguments = KickAssemblerCommand.BuildArguments(project, mode, replacements);
         var stopwatch = Stopwatch.StartNew();
         int exitCode;
@@ -80,6 +81,7 @@ public sealed class KickAssemblerRunner
             diagnostics = Diagnostic.MapReplacedFiles(Diagnostic.FromAsmInfo(info, project.RootDirectory), replacements);
         }
 
+        diagnostics = [.. assetProblems, .. diagnostics];
         var success = exitCode == 0 && !diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error);
         var memory = mode == BuildMode.Full ? MemoryMap.Parse(text) : [];
         return new BuildResult(success, exitCode, text, diagnostics, info, stopwatch.Elapsed) { MemoryBlocks = memory };

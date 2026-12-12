@@ -103,5 +103,8 @@ public sealed class KickProject
                 inc $d020           // cycle the border colour
                 jmp loop
 
+        // Sprites and other assets in the assets folder are exported on every build.
+        #import "assets.asm"
+
         """;
 }
