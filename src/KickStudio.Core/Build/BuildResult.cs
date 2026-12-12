@@ -10,6 +10,9 @@ public sealed record BuildResult(
     AsmInfoFile? AsmInfo,
     TimeSpan Duration)
 {
+    /// <summary>Memory blocks from -showmem (full builds only).</summary>
+    public IReadOnlyList<MemoryBlock> MemoryBlocks { get; init; } = [];
+
     public int ErrorCount => Diagnostics.Count(d => d.Severity == DiagnosticSeverity.Error);
 
     public int WarningCount => Diagnostics.Count(d => d.Severity == DiagnosticSeverity.Warning);

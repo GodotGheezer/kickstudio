@@ -1,6 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ae="https://github.com/avaloniaui/avaloniaedit"
+        xmlns:ed="using:KickStudio.App.Editor"
         x:Class="KickStudio.App.Views.MainWindow"
         Title="KickStudio" Width="1280" Height="800" MinWidth="800" MinHeight="500">
   <DockPanel>
@@ -46,6 +47,12 @@
         <TabControl Grid.Row="3" x:Name="BottomTabs">
           <TabItem Header="Problems">
             <ListBox x:Name="ProblemList" DoubleTapped="OnProblemActivated" />
+          </TabItem>
+          <TabItem Header="Memory">
+            <DockPanel Margin="8,4">
+              <ed:MemoryBar x:Name="MemoryBarView" DockPanel.Dock="Top" />
+              <ListBox x:Name="MemoryList" />
+            </DockPanel>
           </TabItem>
           <TabItem Header="Output">
             <TextBox x:Name="OutputBox" IsReadOnly="True" AcceptsReturn="True" TextWrapping="NoWrap"
