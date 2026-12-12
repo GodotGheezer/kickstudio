@@ -68,7 +68,7 @@ public sealed class TileMapEditorView : UserControl, IAssetEditor
         _romFont = romFont;
         _listCharsets = listCharsets;
         _map = File.Exists(path) ? TileMap.Load(path) : TileMap.CreateDefault();
-        _cellColourPanel = Labelled("Cell colour", _cellColour);
+        _cellColourPanel = Labelled("Colour", _cellColour);
         _ecmPanel = Labelled("Background", _ecmBackground);
         ToolTip.SetTip(_ecmPanel, "ECM: chars placed now use this background (screen code + 64 per step).");
         _cellColour.SelectedIndex = 1;
@@ -277,7 +277,15 @@ public sealed class TileMapEditorView : UserControl, IAssetEditor
         };
         _mapW.ValueChanged += (_, _) => ApplyMapSize();
         _mapH.ValueChanged += (_, _) => ApplyMapSize();
-        _colorMode.SelectionChanged += (_, _) => SetEnum(_colorMode, (int)_map.ColorMode, m => m.ColorMode = (TileColorMode)_colorMode.SelectedIndex);
+        _colorMode.SelectionChanged += (_, _) => SetEnum(_colorMode, (int)_map.ColorMode, m => SetColorMode((TileColorMode)_colorMode.SelectedIndex));
+        _cellColour.SelectionChanged += (_, _) =>
+        {
+            if (!_updating && _map.ColorMode == TileColorMode.Charset)
+            {
+                Edit(_ => SetColorMode(TileColorMode.Cell));
+                _info.Text = "Colours is now \"Colour per cell\": cells you click get this colour.";
+            }
+        };
         _layout.SelectionChanged += (_, _) => SetEnum(_layout, (int)_map.Layout, m => m.Layout = (TileLayout)_layout.SelectedIndex);
         _order.SelectionChanged += (_, _) => SetEnum(_order, (int)_map.Order, m => m.Order = (MapOrder)_order.SelectedIndex);
         _address.LostFocus += (_, _) => ApplyAddress();
@@ -305,6 +313,23 @@ public sealed class TileMapEditorView : UserControl, IAssetEditor
         {
             Edit(change);
         }
+    }
+
+    /// <summary>Switching to per-cell colours starts each cell from the colour it shows now, so nothing changes on screen.</summary>
+    private void SetColorMode(TileColorMode mode)
+    {
+        if (mode == TileColorMode.Cell && _map.ColorMode == TileColorMode.Charset)
+        {
+            for (var t = 0; t < _map.Tiles.Count; t++)
+            {
+                for (var k = 0; k < _map.TileSize; k++)
+                {
+                    _map.Tiles[t].Colors[k] = _map.CellColor(t, k, _set);
+                }
+            }
+        }
+
+        _map.ColorMode = mode;
     }
 
     private void ApplyTileShape()
@@ -517,6 +542,8 @@ public sealed class TileMapEditorView : UserControl, IAssetEditor
 
     internal void SelectCharForTest(int code) => _chars.Selected = code;
 
+    internal void SetCellColourForTest(int colour) => _cellColour.SelectedIndex = colour;
+
     internal void PaintTileCellForTest(int x, int y)
     {
         OnTileCell((x, y), false, true);
@@ -689,7 +716,6 @@ public sealed class TileMapEditorView : UserControl, IAssetEditor
         _order.SelectedIndex = (int)_map.Order;
         _address.Text = _map.Address ?? string.Empty;
         _updating = false;
-        _cellColourPanel.IsVisible = _map.ColorMode == TileColorMode.Cell;
         FillCharsetList();
     }
 

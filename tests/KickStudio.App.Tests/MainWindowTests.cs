@@ -241,6 +241,12 @@ public class MainWindowTests
             var red = unchecked((int)(0xff000000 | KickStudio.Core.Assets.C64Palette.Rgb[2]));
             Assert.Equal(red, editor.MapPixel(16, 0)); // map cell (1, 0) starts at x = 16 with 2x2 tiles
 
+            editor.SetCellColourForTest(7); // switches to per-cell colours, keeping what the cells showed
+            Assert.Equal(KickStudio.Core.Assets.TileColorMode.Cell, editor.Map.ColorMode);
+            Assert.Equal(2, editor.Map.Tiles[3].Colors[0]);
+            editor.PaintTileCellForTest(1, 0);
+            Assert.Equal(7, editor.Map.Tiles[3].Colors[1]);
+
             editor.SelectTile(5);
             editor.PaintMapForTest(0, 5, fill: true);
             Assert.Equal(5, editor.Map.GetCell(19, 11));
