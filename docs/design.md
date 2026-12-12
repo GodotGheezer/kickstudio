@@ -202,8 +202,8 @@ Phase 1 alone is already a useful Kick Assembler IDE, so it ships first as a pre
 ## Open questions
 
 - [x] **Licence:** decided: GPL for the whole IDE, so reSID links in directly.
-- [ ] **First OS:** which desktop should be the daily-driver target for Phase 1 (all three build from day one, but one gets tested first)?
-- [ ] **VICE delivery:** bundle VICE in the installer, or download it on first run / point to an existing install?
+- [x] **First OS:** decided: Windows first; macOS and Linux keep building in CI from day one.
+- [ ] **VICE delivery:** recommended: do not bundle. On first run, find an existing x64sc, else offer a one-click download of the official Windows build into the app's data folder, with a manual path override.
 - [x] **Music priority:** decided: the built-in tracker is required for v1, so v1 ships only after Phase 4.
 - [x] **Name:** decided: KickStudio.
 - [x] **Repository:** decided: a new private GitHub repository named kickstudio.
