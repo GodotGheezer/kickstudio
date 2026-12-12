@@ -171,7 +171,7 @@ public sealed class TileMapEditorView : UserControl, IAssetEditor
         ToolTip.SetTip(flagsPanel, "8 flag bits per tile for your game to use (solid, ladder, deadly...). Exported as NAME_tile_flags.");
 
         var left = new StackPanel { Margin = new Thickness(8, 4), Spacing = 4 };
-        left.Children.Add(new TextBlock { Text = "Chars: click one, then click tile cells", FontWeight = FontWeight.SemiBold });
+        left.Children.Add(new TextBlock { Text = "1. Pick a char", FontWeight = FontWeight.SemiBold });
         left.Children.Add(new Border { Child = _chars, HorizontalAlignment = HorizontalAlignment.Left });
         left.Children.Add(_cellColourPanel);
         left.Children.Add(_ecmPanel);
@@ -181,7 +181,7 @@ public sealed class TileMapEditorView : UserControl, IAssetEditor
         var leftScroll = new ScrollViewer { Content = left, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto };
 
         var right = new DockPanel { Margin = new Thickness(4) };
-        var paletteHeader = new TextBlock { Text = "Tiles: click to pick, right click on the map picks too", FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 0, 0, 4) };
+        var paletteHeader = new TextBlock { Text = "3. Pick a tile, then paint the map with whole tiles (right click on the map picks a tile)", FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 0, 0, 4) };
         var paletteScroll = new ScrollViewer { Content = _palette, MaxHeight = 160, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto };
         var mapScroll = new ScrollViewer
         {
@@ -509,7 +509,7 @@ public sealed class TileMapEditorView : UserControl, IAssetEditor
         }
 
         _updating = false;
-        _tileTitle.Text = string.Create(CultureInfo.InvariantCulture, $"Tile {_selectedTile} (${_selectedTile:X2}): click cells to place the char, right click picks one");
+        _tileTitle.Text = string.Create(CultureInfo.InvariantCulture, $"2. Click cells of tile {_selectedTile} (${_selectedTile:X2}) to place it");
         UpdateInfo(null);
     }
 
