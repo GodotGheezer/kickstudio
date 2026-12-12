@@ -18,9 +18,20 @@
       </MenuItem>
       <MenuItem Header="_Build">
         <MenuItem Header="_Build" Click="OnBuild" InputGesture="F7" />
-        <MenuItem Header="Build and _Run in VICE" Click="OnRun" InputGesture="F5" />
         <Separator />
         <MenuItem x:Name="ProfileMenu" Header="Profile" />
+      </MenuItem>
+      <MenuItem Header="_Debug">
+        <MenuItem x:Name="StartDebugMenu" Header="_Start Debugging" Click="OnStartDebugging" InputGesture="F5" />
+        <MenuItem Header="_Run Without Debugging" Click="OnRun" InputGesture="Ctrl+F5" />
+        <MenuItem x:Name="PauseMenu" Header="_Pause" Click="OnPause" InputGesture="F6" IsEnabled="False" />
+        <MenuItem x:Name="StopMenu" Header="S_top Debugging" Click="OnStopDebugging" InputGesture="Shift+F5" IsEnabled="False" />
+        <Separator />
+        <MenuItem x:Name="StepIntoMenu" Header="Step _Into" Click="OnStepInto" InputGesture="F11" IsEnabled="False" />
+        <MenuItem x:Name="StepOverMenu" Header="Step _Over" Click="OnStepOver" InputGesture="F10" IsEnabled="False" />
+        <MenuItem x:Name="StepOutMenu" Header="Step O_ut" Click="OnStepOut" InputGesture="Shift+F11" IsEnabled="False" />
+        <Separator />
+        <MenuItem Header="Toggle _Breakpoint" Click="OnToggleBreakpoint" InputGesture="F9" />
       </MenuItem>
       <MenuItem Header="_Tools">
         <MenuItem Header="_Settings..." Click="OnSettings" InputGesture="Ctrl+OemComma" />
@@ -48,7 +59,7 @@
           <TabItem Header="Problems">
             <ListBox x:Name="ProblemList" DoubleTapped="OnProblemActivated" />
           </TabItem>
-          <TabItem Header="Memory">
+          <TabItem Header="Memory Map">
             <DockPanel Margin="8,4">
               <ed:MemoryBar x:Name="MemoryBarView" DockPanel.Dock="Top" />
               <ListBox x:Name="MemoryList" />
@@ -57,6 +68,23 @@
           <TabItem Header="Output">
             <TextBox x:Name="OutputBox" IsReadOnly="True" AcceptsReturn="True" TextWrapping="NoWrap"
                      FontFamily="Cascadia Code,Consolas,Menlo,DejaVu Sans Mono,monospace" FontSize="12" />
+          </TabItem>
+          <TabItem Header="Registers">
+            <SelectableTextBlock x:Name="RegistersText" Margin="8,6" Text="Start debugging (F5) to see the CPU registers."
+                                 FontFamily="Cascadia Code,Consolas,Menlo,DejaVu Sans Mono,monospace" FontSize="13" />
+          </TabItem>
+          <TabItem Header="Memory Viewer">
+            <DockPanel Margin="8,4">
+              <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="6" Margin="0,0,0,4">
+                <TextBlock Text="Address" VerticalAlignment="Center" />
+                <TextBox x:Name="MemoryAddressBox" Width="140" Text="$0400" KeyDown="OnMemoryAddressKeyDown"
+                         ToolTip.Tip="Hex ($0400, 0400), decimal (#1024) or a label" />
+                <Button Content="Go" Click="OnMemoryGo" />
+                <TextBlock x:Name="MemoryViewerStatus" VerticalAlignment="Center" Opacity="0.7" />
+              </StackPanel>
+              <TextBox x:Name="MemoryViewerText" IsReadOnly="True" AcceptsReturn="True" TextWrapping="NoWrap"
+                       FontFamily="Cascadia Code,Consolas,Menlo,DejaVu Sans Mono,monospace" FontSize="12" />
+            </DockPanel>
           </TabItem>
         </TabControl>
       </Grid>
