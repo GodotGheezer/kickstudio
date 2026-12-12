@@ -54,6 +54,7 @@ public static class SpriteExporter
         else
         {
             sb.AppendLine(".align 64");
+            sb.Append(AssetNames.AvoidCharRomShadow(sheet.Sprites.Count * 64, $"{baseName} sprites"));
         }
 
         sb.AppendLine(CultureInfo.InvariantCulture, $"{id}:");
@@ -114,6 +115,21 @@ public static class AssetNames
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// Kick code that moves the program counter to the next $2000 when data placed here would touch $1000-$1FFF
+    /// (or $9000-$9FFF): the VIC-II sees the character ROM there, so sprites and charsets in that range never show.
+    /// </summary>
+    public static string AvoidCharRomShadow(int size, string blockName)
+    {
+        var last = Math.Max(0, size - 1).ToString(CultureInfo.InvariantCulture);
+        var sb = new StringBuilder();
+        sb.Append(".if (((* & $7000) == $1000) || (((* + ").Append(last).Append(") & $7000) == $1000) || ((* & $7000) == 0 && ((* + ")
+            .Append(last).AppendLine(") & $7000) >= $2000)) {");
+        sb.Append("    * = (* & $e000) + $2000 \"").Append(blockName).AppendLine("\"   // skip the VIC-II's character ROM shadow");
+        sb.AppendLine("}");
+        return sb.ToString();
     }
 
     /// <summary>Parses "$2000", "0x2000", "2000" (hex) or "#8192" (decimal).</summary>
