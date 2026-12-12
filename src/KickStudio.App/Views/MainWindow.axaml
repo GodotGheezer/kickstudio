@@ -59,7 +59,14 @@
         <GridSplitter Grid.Row="2" ResizeDirection="Rows" />
         <TabControl Grid.Row="3" x:Name="BottomTabs">
           <TabItem Header="Problems">
-            <ListBox x:Name="ProblemList" DoubleTapped="OnProblemActivated" />
+            <ListBox x:Name="ProblemList" DoubleTapped="OnProblemActivated" SelectionMode="Multiple" KeyDown="OnProblemKeyDown">
+              <ListBox.ContextMenu>
+                <ContextMenu>
+                  <MenuItem Header="_Copy" Click="OnCopyProblems" InputGesture="Ctrl+C" />
+                  <MenuItem Header="Copy _All" Click="OnCopyAllProblems" />
+                </ContextMenu>
+              </ListBox.ContextMenu>
+            </ListBox>
           </TabItem>
           <TabItem Header="Memory Map">
             <DockPanel Margin="8,4">

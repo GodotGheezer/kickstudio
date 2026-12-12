@@ -1,3 +1,4 @@
+using Avalonia.Input.Platform;
 using System.Diagnostics;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -564,6 +565,38 @@ public partial class MainWindow : Window
         _diagnosticRenderer.SetDiagnostics(_current.Document,
             _diagnostics.Where(d => string.Equals(d.FilePath, _current.Path, StringComparison.OrdinalIgnoreCase)));
         Editor.TextArea.TextView.InvalidateLayer(KnownLayer.Selection);
+    }
+
+    /// <summary>The selected problems (or all of them) as text, one per line, for the clipboard.</summary>
+    internal string ProblemsText(bool all)
+    {
+        var items = all || ProblemList.SelectedItems is not { Count: > 0 }
+            ? _diagnostics.ToList()
+            : ProblemList.SelectedItems.OfType<Diagnostic>().ToList();
+        return string.Join(Environment.NewLine, items.Select(d => d.ToString()));
+    }
+
+    private async Task CopyProblemsAsync(bool all)
+    {
+        var text = ProblemsText(all);
+        if (text.Length > 0 && Clipboard is { } clipboard)
+        {
+            await clipboard.SetTextAsync(text);
+            SetStatus("Problems copied to the clipboard.");
+        }
+    }
+
+    private async void OnCopyProblems(object? sender, RoutedEventArgs e) => await CopyProblemsAsync(all: false);
+
+    private async void OnCopyAllProblems(object? sender, RoutedEventArgs e) => await CopyProblemsAsync(all: true);
+
+    private async void OnProblemKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.C && e.KeyModifiers.HasFlag(KeyModifiers.Control))
+        {
+            e.Handled = true;
+            await CopyProblemsAsync(all: false);
+        }
     }
 
     private void OnProblemActivated(object? sender, TappedEventArgs e)
