@@ -1,0 +1,552 @@
+using System.Diagnostics;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Platform.Storage;
+using Avalonia.Threading;
+using AvaloniaEdit.CodeCompletion;
+using AvaloniaEdit.Document;
+using AvaloniaEdit.Rendering;
+using AvaloniaEdit.TextMate;
+using KickStudio.App.Editor;
+using KickStudio.Core.Build;
+using KickStudio.Core.Language;
+using KickStudio.Core.Projects;
+using KickStudio.Core.Settings;
+using KickStudio.Core.Tools;
+using TextMateSharp.Grammars;
+
+namespace KickStudio.App.Views;
+
+public partial class MainWindow : Window
+{
+    private static readonly string[] SourceExtensions = [".asm", ".s", ".inc", ".a"];
+
+    private readonly AppSettings _settings = AppSettings.Load();
+    private readonly Dictionary<string, OpenDocument> _documents = new(StringComparer.OrdinalIgnoreCase);
+    private readonly DiagnosticRenderer _diagnosticRenderer = new();
+    private readonly DispatcherTimer _checkTimer = new() { Interval = TimeSpan.FromMilliseconds(800) };
+    private readonly SemaphoreSlim _assemblerLock = new(1, 1);
+    private IReadOnlyList<Diagnostic> _diagnostics = [];
+    private KickProject? _project;
+    private OpenDocument? _current;
+    private Process? _vice;
+    private CompletionWindow? _completion;
+    private bool _loadingFileList;
+
+    public MainWindow()
+    {
+        InitializeComponent();
+
+        var registry = new KickAssRegistryOptions(ThemeName.DarkPlus);
+        var textMate = Editor.InstallTextMate(registry);
+        textMate.SetGrammar(KickAssGrammar.ScopeName);
+        Editor.TextArea.TextView.BackgroundRenderers.Add(_diagnosticRenderer);
+        Editor.TextArea.TextEntered += OnTextEntered;
+        Editor.IsEnabled = false;
+
+        _checkTimer.Tick += async (_, _) =>
+        {
+            _checkTimer.Stop();
+            await CheckAsync();
+        };
+
+        KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.F5), Command = new RelayCommand(() => OnRun(null, new RoutedEventArgs())) });
+        KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.F7), Command = new RelayCommand(() => OnBuild(null, new RoutedEventArgs())) });
+        KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.S, KeyModifiers.Control), Command = new RelayCommand(() => SaveCurrent()) });
+        KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.S, KeyModifiers.Control | KeyModifiers.Shift), Command = new RelayCommand(() => SaveAll()) });
+        KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.N, KeyModifiers.Control | KeyModifiers.Shift), Command = new RelayCommand(() => OnNewProject(null, new RoutedEventArgs())) });
+        KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.O, KeyModifiers.Control | KeyModifiers.Shift), Command = new RelayCommand(() => OnOpenProject(null, new RoutedEventArgs())) });
+        KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.N, KeyModifiers.Control), Command = new RelayCommand(() => OnNewFile(null, new RoutedEventArgs())) });
+        KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.OemComma, KeyModifiers.Control), Command = new RelayCommand(() => OnSettings(null, new RoutedEventArgs())) });
+
+        Opened += (_, _) =>
+        {
+            if (_settings.LastProject is { } last && File.Exists(Path.Combine(last, ProjectManifest.FileName)))
+            {
+                TryOpenProject(last);
+            }
+        };
+        Closing += (_, _) =>
+        {
+            SaveAll();
+            _settings.Save();
+        };
+    }
+
+    private sealed class OpenDocument(string path, TextDocument document)
+    {
+        public string Path { get; } = path;
+
+        public TextDocument Document { get; } = document;
+
+        public bool IsDirty { get; set; }
+    }
+
+    // ----- Project and files -----
+
+    private async void OnNewProject(object? sender, RoutedEventArgs e)
+    {
+        var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        {
+            Title = "Choose an empty folder for the new project",
+            AllowMultiple = false,
+        });
+        var path = folders.Count > 0 ? folders[0].TryGetLocalPath() : null;
+        if (path is null)
+        {
+            return;
+        }
+
+        try
+        {
+            KickProject.Create(path, Path.GetFileName(path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)));
+            TryOpenProject(path);
+        }
+        catch (IOException ex)
+        {
+            SetStatus(ex.Message);
+        }
+    }
+
+    private async void OnOpenProject(object? sender, RoutedEventArgs e)
+    {
+        var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        {
+            Title = "Open a KickStudio project folder",
+            AllowMultiple = false,
+        });
+        if (folders.Count > 0 && folders[0].TryGetLocalPath() is { } path)
+        {
+            TryOpenProject(path);
+        }
+    }
+
+    internal void TryOpenProject(string path)
+    {
+        try
+        {
+            SaveAll();
+            _project = KickProject.Load(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or InvalidDataException)
+        {
+            SetStatus($"Could not open project: {ex.Message}");
+            return;
+        }
+
+        _documents.Clear();
+        _current = null;
+        _diagnostics = [];
+        ProblemList.ItemsSource = null;
+        _settings.AddRecentProject(_project.RootDirectory);
+        _settings.Save();
+        Title = $"{_project.Manifest.Name} - KickStudio";
+        ProjectTitle.Text = _project.Manifest.Name;
+        RefreshProfileMenu();
+        RefreshFileList();
+        OpenFile(_project.EntryPath);
+        SetStatus($"Opened {_project.RootDirectory}. F5 builds and runs in VICE.");
+    }
+
+    private void RefreshFileList()
+    {
+        if (_project is null)
+        {
+            return;
+        }
+
+        _loadingFileList = true;
+        var buildDir = _project.OutputDirectory + Path.DirectorySeparatorChar;
+        var files = Directory.EnumerateFiles(_project.RootDirectory, "*", SearchOption.AllDirectories)
+            .Where(f => SourceExtensions.Contains(Path.GetExtension(f), StringComparer.OrdinalIgnoreCase))
+            .Where(f => !f.StartsWith(buildDir, StringComparison.OrdinalIgnoreCase))
+            .Select(f => Path.GetRelativePath(_project.RootDirectory, f))
+            .OrderBy(f => f, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        FileList.ItemsSource = files;
+        if (_current is not null)
+        {
+            FileList.SelectedItem = Path.GetRelativePath(_project.RootDirectory, _current.Path);
+        }
+
+        _loadingFileList = false;
+    }
+
+    private void OnFileSelected(object? sender, SelectionChangedEventArgs e)
+    {
+        if (!_loadingFileList && _project is not null && FileList.SelectedItem is string relative)
+        {
+            OpenFile(_project.Resolve(relative));
+        }
+    }
+
+    private async void OnNewFile(object? sender, RoutedEventArgs e)
+    {
+        if (_project is null)
+        {
+            SetStatus("Open a project first.");
+            return;
+        }
+
+        var start = await StorageProvider.TryGetFolderFromPathAsync(Path.GetDirectoryName(_project.EntryPath)!);
+        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = "New source file",
+            SuggestedStartLocation = start,
+            SuggestedFileName = "new.asm",
+            DefaultExtension = "asm",
+        });
+        if (file?.TryGetLocalPath() is { } path)
+        {
+            if (!File.Exists(path))
+            {
+                await File.WriteAllTextAsync(path, string.Empty);
+            }
+
+            RefreshFileList();
+            OpenFile(path);
+        }
+    }
+
+    private void OpenFile(string path)
+    {
+        path = Path.GetFullPath(path);
+        if (!_documents.TryGetValue(path, out var doc))
+        {
+            if (!File.Exists(path))
+            {
+                SetStatus($"File not found: {path}");
+                return;
+            }
+
+            var textDocument = new TextDocument(File.ReadAllText(path)) { FileName = path };
+            doc = new OpenDocument(path, textDocument);
+            textDocument.TextChanged += (_, _) =>
+            {
+                doc.IsDirty = true;
+                UpdateEditorTitle();
+                _checkTimer.Stop();
+                _checkTimer.Start();
+            };
+            _documents[path] = doc;
+        }
+
+        _current = doc;
+        Editor.Document = doc.Document;
+        Editor.IsEnabled = true;
+        UpdateEditorTitle();
+        ShowDiagnosticsForCurrent();
+        if (_project is not null)
+        {
+            _loadingFileList = true;
+            FileList.SelectedItem = Path.GetRelativePath(_project.RootDirectory, path);
+            _loadingFileList = false;
+        }
+    }
+
+    private void UpdateEditorTitle()
+    {
+        if (_current is null || _project is null)
+        {
+            EditorTitle.Text = string.Empty;
+            return;
+        }
+
+        EditorTitle.Text = Path.GetRelativePath(_project.RootDirectory, _current.Path) + (_current.IsDirty ? " *" : string.Empty);
+    }
+
+    private void OnSave(object? sender, RoutedEventArgs e) => SaveCurrent();
+
+    private void OnSaveAll(object? sender, RoutedEventArgs e) => SaveAll();
+
+    private void SaveCurrent()
+    {
+        if (_current is not null)
+        {
+            Save(_current);
+        }
+    }
+
+    private void SaveAll()
+    {
+        foreach (var doc in _documents.Values.Where(d => d.IsDirty))
+        {
+            Save(doc);
+        }
+    }
+
+    private void Save(OpenDocument doc)
+    {
+        File.WriteAllText(doc.Path, doc.Document.Text);
+        doc.IsDirty = false;
+        UpdateEditorTitle();
+    }
+
+    private void OnExit(object? sender, RoutedEventArgs e) => Close();
+
+    // ----- Profiles and settings -----
+
+    private void RefreshProfileMenu()
+    {
+        if (_project is null)
+        {
+            ProfileMenu.ItemsSource = null;
+            return;
+        }
+
+        ProfileMenu.ItemsSource = _project.Manifest.Profiles.Keys.Select(name =>
+        {
+            var item = new MenuItem
+            {
+                Header = name,
+                ToggleType = MenuItemToggleType.Radio,
+                IsChecked = name == _project.Manifest.ActiveProfile,
+            };
+            item.Click += (_, _) =>
+            {
+                _project.Manifest.ActiveProfile = name;
+                _project.Save();
+                RefreshProfileMenu();
+                SetStatus($"Profile: {name}");
+            };
+            return item;
+        }).ToList();
+    }
+
+    private async void OnSettings(object? sender, RoutedEventArgs e) => await new SettingsWindow(_settings).ShowDialog<bool?>(this);
+
+    // ----- Build, check and run -----
+
+    private KickAssemblerRunner? CreateRunner(bool reportMissing)
+    {
+        var java = JavaLocator.Find(_settings.JavaPath);
+        var jar = KickAssemblerLocator.Find(_settings.KickAssemblerJarPath, AppSettings.DataDirectory);
+        if (java is null || jar is null)
+        {
+            if (reportMissing)
+            {
+                SetStatus(java is null
+                    ? "Java was not found. Install Java 8 or newer, or set its path in Tools > Settings."
+                    : "KickAss.jar was not found. Set its path in Tools > Settings.");
+            }
+
+            return null;
+        }
+
+        return new KickAssemblerRunner(java, jar);
+    }
+
+    private async void OnBuild(object? sender, RoutedEventArgs e) => await BuildAsync();
+
+    private async void OnRun(object? sender, RoutedEventArgs e)
+    {
+        if (await BuildAsync() is not { Success: true } || _project is null)
+        {
+            return;
+        }
+
+        var vice = ViceLocator.Find(_settings.VicePath, AppSettings.DataDirectory);
+        if (vice is null)
+        {
+            SetStatus("VICE was not found. Open Tools > Settings to download it or point to x64sc.");
+            await new SettingsWindow(_settings).ShowDialog<bool?>(this);
+            vice = ViceLocator.Find(_settings.VicePath, AppSettings.DataDirectory);
+            if (vice is null)
+            {
+                return;
+            }
+        }
+
+        try
+        {
+            if (_vice is { HasExited: false })
+            {
+                _vice.Kill(entireProcessTree: true);
+            }
+
+            _vice = ViceLauncher.Start(vice, _project.ProgramPath, _project.ViceSymbolsPath, _settings.ViceMonitorPort,
+                _project.Manifest.GetActiveProfile().ViceArguments);
+            SetStatus($"Running {Path.GetFileName(_project.ProgramPath)} in VICE.");
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            SetStatus($"Could not start VICE: {ex.Message}");
+        }
+    }
+
+    private async Task<BuildResult?> BuildAsync()
+    {
+        if (_project is null)
+        {
+            SetStatus("Open a project first.");
+            return null;
+        }
+
+        if (CreateRunner(reportMissing: true) is not { } runner)
+        {
+            return null;
+        }
+
+        SaveAll();
+        _checkTimer.Stop();
+        OutputBox.Text = string.Empty;
+        SetStatus("Building...");
+        await _assemblerLock.WaitAsync();
+        try
+        {
+            var result = await runner.BuildAsync(_project, BuildMode.Full,
+                onOutputLine: line => Dispatcher.UIThread.Post(() => OutputBox.Text += line + Environment.NewLine));
+            ApplyDiagnostics(result.Diagnostics);
+            SetStatus(result.Success
+                ? $"Build succeeded in {result.Duration.TotalSeconds:0.0} s ({result.WarningCount} warnings)."
+                : $"Build failed: {result.ErrorCount} errors, {result.WarningCount} warnings.");
+            BottomTabs.SelectedIndex = result.Success ? 1 : 0;
+            return result;
+        }
+        catch (Exception ex) when (ex is IOException or System.ComponentModel.Win32Exception or UnauthorizedAccessException)
+        {
+            SetStatus($"Build could not run: {ex.Message}");
+            return null;
+        }
+        finally
+        {
+            _assemblerLock.Release();
+        }
+    }
+
+    /// <summary>Parse-only pass on the current buffers, used for live squiggles while typing.</summary>
+    private async Task CheckAsync()
+    {
+        if (_project is null || CreateRunner(reportMissing: false) is not { } runner || !await _assemblerLock.WaitAsync(0))
+        {
+            return;
+        }
+
+        var tempFiles = new List<string>();
+        try
+        {
+            var replacements = new Dictionary<string, string>();
+            foreach (var doc in _documents.Values.Where(d => d.IsDirty))
+            {
+                var temp = Path.Combine(Path.GetTempPath(), $"kickstudio-{Guid.NewGuid():N}{Path.GetExtension(doc.Path)}");
+                await File.WriteAllTextAsync(temp, doc.Document.Text);
+                tempFiles.Add(temp);
+                replacements[doc.Path] = temp;
+            }
+
+            var result = await runner.BuildAsync(_project, BuildMode.Check, replacements);
+            ApplyDiagnostics(result.Diagnostics);
+        }
+        catch (Exception ex) when (ex is IOException or System.ComponentModel.Win32Exception or UnauthorizedAccessException)
+        {
+            // Live checking is best effort; a full build reports problems properly.
+        }
+        finally
+        {
+            foreach (var temp in tempFiles)
+            {
+                File.Delete(temp);
+            }
+
+            _assemblerLock.Release();
+        }
+    }
+
+    private void ApplyDiagnostics(IReadOnlyList<Diagnostic> diagnostics)
+    {
+        _diagnostics = diagnostics;
+        ProblemList.ItemsSource = diagnostics;
+        ShowDiagnosticsForCurrent();
+    }
+
+    private void ShowDiagnosticsForCurrent()
+    {
+        if (_current is null)
+        {
+            return;
+        }
+
+        _diagnosticRenderer.SetDiagnostics(_current.Document,
+            _diagnostics.Where(d => string.Equals(d.FilePath, _current.Path, StringComparison.OrdinalIgnoreCase)));
+        Editor.TextArea.TextView.InvalidateLayer(KnownLayer.Selection);
+    }
+
+    private void OnProblemActivated(object? sender, TappedEventArgs e)
+    {
+        if (ProblemList.SelectedItem is not Diagnostic { FilePath: { } path } diagnostic || diagnostic.IsInsideAssembler)
+        {
+            return;
+        }
+
+        OpenFile(path);
+        if (diagnostic.Line >= 1 && diagnostic.Line <= Editor.Document.LineCount)
+        {
+            var line = Editor.Document.GetLineByNumber(diagnostic.Line);
+            Editor.CaretOffset = line.Offset + Math.Clamp(diagnostic.Column - 1, 0, line.Length);
+            Editor.ScrollToLine(diagnostic.Line);
+            Editor.Focus();
+        }
+    }
+
+    // ----- Completion -----
+
+    private void OnTextEntered(object? sender, TextInputEventArgs e)
+    {
+        if (_completion is not null || string.IsNullOrEmpty(e.Text))
+        {
+            return;
+        }
+
+        var c = e.Text[0];
+        if (!char.IsLetter(c) && c != '.' && c != '#')
+        {
+            return;
+        }
+
+        var caret = Editor.CaretOffset;
+        var start = caret;
+        var text = Editor.Document;
+        while (start > 0 && (char.IsLetterOrDigit(text.GetCharAt(start - 1)) || text.GetCharAt(start - 1) is '_' or '.' or '#'))
+        {
+            start--;
+        }
+
+        var prefix = text.GetText(start, caret - start);
+        if (prefix.Length < 2 && c != '.' && c != '#')
+        {
+            return;
+        }
+
+        var items = KickAssCompletionData.For(prefix).ToList();
+        if (items.Count == 0)
+        {
+            return;
+        }
+
+        _completion = new CompletionWindow(Editor.TextArea) { StartOffset = start };
+        foreach (var item in items)
+        {
+            _completion.CompletionList.CompletionData.Add(item);
+        }
+
+        _completion.Closed += (_, _) => _completion = null;
+        _completion.Show();
+    }
+
+    private void SetStatus(string text) => StatusText.Text = text;
+}
+
+/// <summary>Minimal ICommand for key bindings.</summary>
+internal sealed class RelayCommand(Action action) : System.Windows.Input.ICommand
+{
+    public event EventHandler? CanExecuteChanged
+    {
+        add { }
+        remove { }
+    }
+
+    public bool CanExecute(object? parameter) => true;
+
+    public void Execute(object? parameter) => action();
+}
