@@ -33,6 +33,9 @@ public sealed class CharsetEditorView : UserControl, IAssetEditor
     private readonly TextBlock _mc1Label = new() { Text = "MC 1 ($d022)", VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _mc2Label = new() { Text = "MC 2 ($d023)", VerticalAlignment = VerticalAlignment.Center };
     private readonly Control _bg3Panel;
+    private readonly ComboBox _ecmShow = new() { ItemsSource = new[] { "0 ($d021)", "1 ($d022)", "2 ($d023)", "3 ($d024)" }, SelectedIndex = 0, Width = 110 };
+    private readonly Control _ecmShowPanel;
+    private readonly TextBlock _erasePenLabel = new() { Text = "Erase" };
     private readonly RadioButton[] _pens = new RadioButton[4];
     private readonly Border[] _penSwatches = new Border[4];
     private readonly TextBlock _info = new() { Opacity = 0.75, Margin = new Thickness(8, 4) };
@@ -49,6 +52,8 @@ public sealed class CharsetEditorView : UserControl, IAssetEditor
         _findRom = findRom;
         _set = File.Exists(path) ? CharSet.Load(path) : new CharSet();
         _bg3Panel = Labelled("BG 3 ($d024)", _bg3);
+        _ecmShowPanel = Labelled("Show on background", _ecmShow);
+        ToolTip.SetTip(_ecmShowPanel, "ECM chars are 1 bit per pixel. Clear pixels show one of 4 backgrounds, picked per screen cell: screen code +0 uses $d021, +64 $d022, +128 $d023, +192 $d024. This only changes the preview.");
         Content = BuildLayout();
         Wire();
         LoadFields();
@@ -99,7 +104,7 @@ public sealed class CharsetEditorView : UserControl, IAssetEditor
             _pens[i] = new RadioButton
             {
                 GroupName = "charpen" + GetHashCode().ToString(CultureInfo.InvariantCulture),
-                Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Children = { _penSwatches[i], new TextBlock { Text = penNames[i] } } },
+                Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Children = { _penSwatches[i], i == 0 ? _erasePenLabel : new TextBlock { Text = penNames[i] } } },
                 IsChecked = i == 1,
             };
             penPanel.Children.Add(_pens[i]);
@@ -108,6 +113,7 @@ public sealed class CharsetEditorView : UserControl, IAssetEditor
         var second = new WrapPanel { Margin = new Thickness(8, 0, 8, 4) };
         Add(second, Labelled("Colour RAM", _charColour));
         Add(second, _mcChar);
+        Add(second, _ecmShowPanel);
         Add(second, penPanel);
 
         var actions = new WrapPanel { Margin = new Thickness(8, 0, 8, 4) };
@@ -260,6 +266,7 @@ public sealed class CharsetEditorView : UserControl, IAssetEditor
             }
         };
         _address.LostFocus += (_, _) => ApplyAddress();
+        _ecmShow.SelectionChanged += (_, _) => Refresh();
         foreach (var pen in _pens)
         {
             pen.IsCheckedChanged += (_, _) => ApplyPen();
@@ -296,8 +303,20 @@ public sealed class CharsetEditorView : UserControl, IAssetEditor
         _mc1Label.Text = ecm ? "BG 1 ($d022)" : "MC 1 ($d022)";
         _mc2Label.Text = ecm ? "BG 2 ($d023)" : "MC 2 ($d023)";
         _bg3Panel.IsVisible = ecm;
+        _ecmShowPanel.IsVisible = ecm;
+        _erasePenLabel.Text = ecm ? "Background" : "Erase";
+        _pens[2].IsVisible = _pens[3].IsVisible = !ecm;
         _mcChar.IsVisible = _set.Mode == CharSetMode.Multicolor;
     }
+
+    /// <summary>Test hook: the ECM background the preview uses (0-3).</summary>
+    internal int EcmPreviewBackground
+    {
+        get => Math.Max(0, _ecmShow.SelectedIndex);
+        set => _ecmShow.SelectedIndex = value;
+    }
+
+    internal string ErasePenLabel => _erasePenLabel.Text ?? string.Empty;
 
     internal void SelectChar(int index)
     {
@@ -334,7 +353,9 @@ public sealed class CharsetEditorView : UserControl, IAssetEditor
     private void Refresh()
     {
         var i = SelectedChar;
-        _penSwatches[0].Background = CharDrawing.Brush(_set.BackgroundColor);
+        var ecmBackground = _set.Mode == CharSetMode.Ecm ? Math.Max(0, _ecmShow.SelectedIndex) : 0;
+        _canvas.EcmBackground = _grid.EcmBackground = _preview.EcmBackground = ecmBackground;
+        _penSwatches[0].Background = CharDrawing.Brush(_set.ColourOf(i, 0, ecmBackground));
         _penSwatches[1].Background = CharDrawing.Brush((byte)(_set.IsMulticolorChar(i) ? _set.Colors[i] & 7 : _set.Colors[i] & 15));
         _penSwatches[2].Background = CharDrawing.Brush(_set.MultiColor1);
         _penSwatches[3].Background = CharDrawing.Brush(_set.MultiColor2);
@@ -353,7 +374,7 @@ public sealed class CharsetEditorView : UserControl, IAssetEditor
             ? string.Create(CultureInfo.InvariantCulture, $"at ${a:X4}-${a + bytes - 1:X4}")
             : "2 KB aligned where assets.asm is imported";
         _info.Text = string.Create(CultureInfo.InvariantCulture,
-            $"{where}Char ${i:X2} ({i}){(_set.IsMulticolorChar(i) ? ", multicolour" : string.Empty)}.   {_set.Count} chars, {bytes} bytes, {place}. Left click paints, right click erases.");
+            $"{where}Char ${i:X2} ({i}){(_set.IsMulticolorChar(i) ? ", multicolour" : string.Empty)}{(_set.Mode == CharSetMode.Ecm ? $", ECM screen codes ${i:X2}/${i + 64:X2}/${i + 128:X2}/${i + 192:X2} = background 0/1/2/3" : string.Empty)}.   {_set.Count} chars, {bytes} bytes, {place}. Left click paints, right click erases.");
     }
 
     private void ApplyAddress()

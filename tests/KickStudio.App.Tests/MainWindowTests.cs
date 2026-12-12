@@ -115,6 +115,34 @@ public class MainWindowTests
         }
     }
 
+    [AvaloniaFact]
+    public void CharsetEditorPreviewsEcmBackgrounds()
+    {
+        var dir = Directory.CreateTempSubdirectory("kickstudio-app-").FullName;
+        try
+        {
+            var path = Path.Combine(dir, "x.charset.json");
+            var set = new KickStudio.Core.Assets.CharSet { Mode = KickStudio.Core.Assets.CharSetMode.Ecm, BackgroundColor = 0, MultiColor1 = 2, MultiColor2 = 5, Background3 = 6 };
+            set.Resize(64);
+            set.Save(path);
+            var window = new Avalonia.Controls.Window();
+            var editor = new KickStudio.App.Assets.CharsetEditorView(path, () => null);
+            window.Content = editor;
+            window.Show();
+
+            Assert.Equal("Background", editor.ErasePenLabel);
+            editor.EcmPreviewBackground = 3;
+            Assert.Equal(3, editor.EcmPreviewBackground);
+            Assert.Equal(6, editor.Set.ColourOf(0, 0, editor.EcmPreviewBackground));
+            Assert.False(editor.IsDirty); // preview only, not a change to the set
+            window.Close();
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
     [Theory]
     [InlineData(0, false, 0)]
     [InlineData(1, false, 1)]

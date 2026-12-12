@@ -43,6 +43,9 @@ public sealed class CharCanvas : Control
 
     public CharSet? Set { get; set; }
 
+    /// <summary>In ECM mode, which of the four backgrounds ($d021-$d024) to draw clear pixels with.</summary>
+    public int EcmBackground { get; set; }
+
     public int Index { get; set; }
 
     public int Pen { get; set; } = 1;
@@ -78,7 +81,7 @@ public sealed class CharCanvas : Control
         }
 
         var (scale, ox, oy) = Layout();
-        CharDrawing.DrawChar(context, Set, Index, ox, oy, scale);
+        CharDrawing.DrawChar(context, Set, Index, ox, oy, scale, EcmBackground);
         var width = Set.PixelWidth(Index);
         var pw = 8 * scale / width;
         for (var x = 0; x <= width; x++)
@@ -205,6 +208,9 @@ public sealed class CharGrid : Control
 
     public CharSet? Set { get; set; }
 
+    /// <summary>In ECM mode, which of the four backgrounds ($d021-$d024) to draw clear pixels with.</summary>
+    public int EcmBackground { get; set; }
+
     public int Selected { get; set; }
 
     public event Action<int>? SelectedChanged;
@@ -221,7 +227,7 @@ public sealed class CharGrid : Control
 
         for (var i = 0; i < Set.Count; i++)
         {
-            CharDrawing.DrawChar(context, Set, i, ((i % 16) * Cell) + 1, ((i / 16) * Cell) + 1, Scale);
+            CharDrawing.DrawChar(context, Set, i, ((i % 16) * Cell) + 1, ((i / 16) * Cell) + 1, Scale, EcmBackground);
         }
 
         if (Selected < Set.Count)
@@ -251,6 +257,9 @@ public sealed class CharTextPreview : Control
     private const double Scale = 2;
 
     public CharSet? Set { get; set; }
+
+    /// <summary>In ECM mode, which of the four backgrounds ($d021-$d024) to draw clear pixels with.</summary>
+    public int EcmBackground { get; set; }
 
     public string Text { get; set; } = string.Empty;
 
@@ -287,7 +296,7 @@ public sealed class CharTextPreview : Control
             for (var col = 0; col < Math.Min(40, lines[row].Length); col++)
             {
                 var code = ScreenCode(lines[row][col]) % Set.Count;
-                CharDrawing.DrawChar(context, Set, code, col * 8 * Scale, row * 8 * Scale, Scale);
+                CharDrawing.DrawChar(context, Set, code, col * 8 * Scale, row * 8 * Scale, Scale, EcmBackground);
             }
         }
     }
