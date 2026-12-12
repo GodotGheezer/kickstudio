@@ -16,6 +16,7 @@ Phases 1 (the code loop) and 2 (the debugger) are done, and Phase 3 (graphics ed
 - Memory map panel from `-showmem`, with overlap and ROM/I/O warnings
 - Debugger over VICE's binary monitor: click the gutter (or F9) for breakpoints, `.break` and `.watch` from the source work too, then step into (F11), over (F10) and out (Shift+F11), pause (F6), continue (F5) and stop (Shift+F5). The current line is highlighted, and the Registers and Memory Viewer panels update at every stop (the memory viewer takes hex, `#decimal` or a label)
 - Sprite editor for `assets/*.sprites.json`: hires and multicolour painting with real C64 colours, shared $d025/$d026 and background colours, flip, shift, undo, a live preview with X/Y expand, and animations with a playing preview. Every build exports each sheet to `build/gen` as a `.bin` plus an include with labels such as `hero`, `HERO_POINTER`, `HERO_WALK_POINTER` and `hero_fly_frames`. Add `#import "assets.asm"` to your code to use them (new projects already have it)
+- Charset editor for `assets/*.charset.json`: hires, multicolour (per-char colour RAM 8-15) and ECM, a 16x16 char grid, an 8x8 editor with the same pens and tools as sprites plus invert and rotate, copy/paste of chars, a text preview, and one-click import of the C64 ROM font from your VICE install or of any raw .bin. Builds export `font`, `font_colors`, `FONT_D018` and friends
 - VICE auto-detection, or a one-click download of the official VICE 3.10 Windows build (checksum verified)
 
 See [docs/design.md](docs/design.md) for the full design and roadmap.

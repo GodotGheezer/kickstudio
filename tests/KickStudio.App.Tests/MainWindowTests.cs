@@ -180,6 +180,72 @@ public class MainWindowTests
     }
 
     [AvaloniaFact]
+    public void CharsetOpensInTheCharsetEditorAndSaves()
+    {
+        var dir = Directory.CreateTempSubdirectory("kickstudio-app-").FullName;
+        try
+        {
+            KickProject.Create(dir, "demo");
+            var window = new MainWindow();
+            window.Show();
+            window.TryOpenProject(dir);
+            var path = Path.Combine(dir, "assets", "font");
+            window.CreateCharset(path);
+
+            var editor = Assert.IsType<KickStudio.App.Assets.CharsetEditorView>(window.CurrentAssetEditor);
+            Assert.EndsWith("font.charset.json", editor.FilePath);
+            editor.SelectChar(1);
+            editor.PaintForTest(0, 0, 1);
+            editor.PaintForTest(1, 0, 1);
+            editor.Undo();
+            editor.EditChar(i => editor.Set.FlipHorizontal(i));
+            editor.Save();
+
+            var saved = KickStudio.Core.Assets.CharSet.Load(editor.FilePath);
+            Assert.Equal(1, saved.GetPixel(1, 7, 0));
+            Assert.Equal(0, saved.GetPixel(1, 6, 0));
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [AvaloniaFact]
+    public void CharsetEditorLoadsTheRomFont()
+    {
+        var dir = Directory.CreateTempSubdirectory("kickstudio-app-").FullName;
+        try
+        {
+            var rom = new byte[4096];
+            rom[8] = 0x18; // char 1, first row
+            rom[2048 + 8] = 0x42;
+            File.WriteAllBytes(Path.Combine(dir, "chargen"), rom);
+            var window = new Avalonia.Controls.Window();
+            var editor = new KickStudio.App.Assets.CharsetEditorView(Path.Combine(dir, "x.charset.json"), () => Path.Combine(dir, "chargen"));
+            window.Content = editor;
+            window.Show();
+
+            editor.ImportRomForTest(1);
+            Assert.Equal(0x42, editor.Set.Data[8]);
+            Assert.True(editor.IsDirty);
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData(0, false, 0)]
+    [InlineData(1, false, 1)]
+    [InlineData(1, true, 3)]
+    [InlineData(2, true, 1)]
+    [InlineData(3, true, 2)]
+    public void CharPenRolesMapToVicPixelValues(int role, bool multicolor, int value) =>
+        Assert.Equal(value, KickStudio.App.Assets.CharsetEditorView.PenValue(role, multicolor));
+
+    [AvaloniaFact]
     public void SettingsWindowLoads()
     {
         var window = new SettingsWindow();

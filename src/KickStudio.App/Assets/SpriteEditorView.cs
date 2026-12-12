@@ -12,7 +12,7 @@ using KickStudio.Core.Assets;
 namespace KickStudio.App.Assets;
 
 /// <summary>The sprite editor for one <c>.sprites.json</c> file.</summary>
-public sealed class SpriteEditorView : UserControl
+public sealed class SpriteEditorView : UserControl, IAssetEditor
 {
     private const int UndoLimit = 200;
 

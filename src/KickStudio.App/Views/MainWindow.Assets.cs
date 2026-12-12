@@ -2,18 +2,24 @@ using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using KickStudio.App.Assets;
 using KickStudio.Core.Assets;
+using KickStudio.Core.Tools;
 
 namespace KickStudio.App.Views;
 
 /// <summary>Asset editors in the main window: they take the code editor's place when an asset file is opened.</summary>
 public partial class MainWindow
 {
-    private readonly Dictionary<string, SpriteEditorView> _assetEditors = new(StringComparer.OrdinalIgnoreCase);
-    private SpriteEditorView? _currentAsset;
+    private readonly Dictionary<string, IAssetEditor> _assetEditors = new(StringComparer.OrdinalIgnoreCase);
+    private IAssetEditor? _currentAsset;
 
-    internal SpriteEditorView? CurrentAssetEditor => _currentAsset;
+    internal IAssetEditor? CurrentAssetEditor => _currentAsset;
 
-    private static bool IsAssetFile(string path) => path.EndsWith(SpriteSheet.Extension, StringComparison.OrdinalIgnoreCase);
+    private static bool IsAssetFile(string path) =>
+        path.EndsWith(SpriteSheet.Extension, StringComparison.OrdinalIgnoreCase) || path.EndsWith(CharSet.Extension, StringComparison.OrdinalIgnoreCase);
+
+    private IAssetEditor CreateEditor(string path) => path.EndsWith(CharSet.Extension, StringComparison.OrdinalIgnoreCase)
+        ? new CharsetEditorView(path, () => CharRom.Find(ViceLocator.Find(_settings.VicePath, KickStudio.Core.Settings.AppSettings.DataDirectory)))
+        : new SpriteEditorView(path);
 
     private void OpenAsset(string path)
     {
@@ -21,7 +27,7 @@ public partial class MainWindow
         {
             try
             {
-                editor = new SpriteEditorView(path);
+                editor = CreateEditor(path);
             }
             catch (Exception ex) when (ex is IOException or System.Text.Json.JsonException or InvalidDataException or UnauthorizedAccessException)
             {
@@ -53,7 +59,7 @@ public partial class MainWindow
         Editor.IsVisible = true;
     }
 
-    private void SaveAsset(SpriteEditorView editor)
+    private void SaveAsset(IAssetEditor editor)
     {
         try
         {
@@ -109,6 +115,59 @@ public partial class MainWindow
         }
 
         return Path.Combine(Path.GetDirectoryName(path) ?? string.Empty, name + SpriteSheet.Extension);
+    }
+
+    private async void OnNewCharset(object? sender, RoutedEventArgs e)
+    {
+        if (_project is null)
+        {
+            SetStatus("Open a project first.");
+            return;
+        }
+
+        var assets = Path.Combine(_project.RootDirectory, "assets");
+        Directory.CreateDirectory(assets);
+        var start = await StorageProvider.TryGetFolderFromPathAsync(assets);
+        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = "New charset: type a name such as font",
+            SuggestedStartLocation = start,
+            SuggestedFileName = "font",
+            FileTypeChoices = [new FilePickerFileType("Charset") { Patterns = ["*" + CharSet.Extension] }],
+        });
+        if (file?.TryGetLocalPath() is { } path)
+        {
+            CreateCharset(path);
+        }
+    }
+
+    /// <summary>Like <see cref="SpriteSheetPath"/>: "font", "font.json" or "font.charset.json" all become "font.charset.json".</summary>
+    internal static string CharsetPath(string path)
+    {
+        var name = Path.GetFileName(path);
+        foreach (var suffix in new[] { CharSet.Extension, ".json", ".charset" })
+        {
+            while (name.EndsWith(suffix, StringComparison.OrdinalIgnoreCase) && name.Length > suffix.Length)
+            {
+                name = name[..^suffix.Length];
+            }
+        }
+
+        return Path.Combine(Path.GetDirectoryName(path) ?? string.Empty, name + CharSet.Extension);
+    }
+
+    internal void CreateCharset(string path)
+    {
+        path = CharsetPath(path);
+        if (!File.Exists(path))
+        {
+            new CharSet().Save(path);
+        }
+
+        RefreshFileList();
+        OpenFile(path);
+        var label = AssetNames.Identifier(Path.GetFileName(path)[..^CharSet.Extension.Length]);
+        SetStatus($"Created {Path.GetFileName(path)}. Use {label} and {label.ToUpperInvariant()}_D018 in code; ROM font buttons start you from the C64 font.");
     }
 
     internal void CreateSpriteSheet(string path)
