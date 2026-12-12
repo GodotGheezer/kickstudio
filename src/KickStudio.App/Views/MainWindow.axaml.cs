@@ -45,6 +45,11 @@ public partial class MainWindow : Window
         textMate.SetGrammar(KickAssGrammar.ScopeName);
         Editor.TextArea.TextView.BackgroundRenderers.Add(_diagnosticRenderer);
         InitializeDebugger();
+        CrashLog.ErrorCaught += message =>
+        {
+            SetStatus($"Something went wrong and was logged to {CrashLog.LogPath}: {message}");
+            OutputBox.Text += $"Internal error (details in {CrashLog.LogPath}): {message}{Environment.NewLine}";
+        };
         Editor.TextArea.TextEntered += OnTextEntered;
         Editor.IsEnabled = false;
 

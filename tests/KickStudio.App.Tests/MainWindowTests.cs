@@ -129,6 +129,37 @@ public class MainWindowTests
     public void SpriteSheetNamesAreNotDoubled(string typed) =>
         Assert.Equal(Path.Combine("assets", "hero.sprites.json"), MainWindow.SpriteSheetPath(Path.Combine("assets", typed)));
 
+    [AvaloniaTheory]
+    [InlineData("#")]
+    [InlineData("#im")]
+    [InlineData(".")]
+    [InlineData("lda #")]
+    [InlineData("lda #$")]
+    public void TypingSymbolsInTheEditorDoesNotCrash(string typed)
+    {
+        var dir = Directory.CreateTempSubdirectory("kickstudio-app-").FullName;
+        try
+        {
+            KickProject.Create(dir, "demo");
+            var window = new MainWindow();
+            window.Show();
+            window.TryOpenProject(dir);
+            window.Editor.Focus();
+            window.Editor.CaretOffset = window.Editor.Document.TextLength;
+            foreach (var c in typed)
+            {
+                window.Editor.TextArea.PerformTextInput(c.ToString());
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            }
+
+            Assert.EndsWith(typed, window.Editor.Document.Text);
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
     [AvaloniaFact]
     public void SettingsWindowLoads()
     {
