@@ -31,6 +31,12 @@ public sealed class KickProject
     /// <summary>Kick Assembler names the -vicesymbols file after the entry source file, not the output.</summary>
     public string ViceSymbolsPath => Path.Combine(OutputDirectory, Path.GetFileNameWithoutExtension(Manifest.Entry) + ".vs");
 
+    /// <summary>Kick Assembler names the -debugdump file after the output program.</summary>
+    public string DebugDumpPath => Path.Combine(OutputDirectory, Manifest.OutputName + ".dbg");
+
+    /// <summary>Labels only (no break/watch commands), for VICE during a debug session where the IDE sets checkpoints itself.</summary>
+    public string DebugLabelsPath => Path.Combine(OutputDirectory, Path.GetFileNameWithoutExtension(Manifest.Entry) + ".labels.vs");
+
     /// <summary>Folder the IDE writes generated asset includes into (added to the library path).</summary>
     public string GeneratedDirectory => Path.Combine(OutputDirectory, "gen");
 

@@ -49,6 +49,33 @@ public class MainWindowTests
     }
 
     [AvaloniaFact]
+    public void BreakpointsToggleAndFollowTheirLine()
+    {
+        var dir = Directory.CreateTempSubdirectory("kickstudio-app-").FullName;
+        try
+        {
+            KickProject.Create(dir, "demo");
+            var window = new MainWindow();
+            window.Show();
+            window.TryOpenProject(dir);
+            Assert.True(window.HasBreakpointGutter);
+
+            window.ToggleBreakpoint(5);
+            Assert.Equal([5], window.CurrentBreakpointLines());
+
+            window.Editor.Document.Insert(0, "// new first line\n");
+            Assert.Equal([6], window.CurrentBreakpointLines());
+
+            window.ToggleBreakpoint(6);
+            Assert.Empty(window.CurrentBreakpointLines());
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [AvaloniaFact]
     public void SettingsWindowLoads()
     {
         var window = new SettingsWindow();

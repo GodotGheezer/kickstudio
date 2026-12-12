@@ -11,16 +11,16 @@ public sealed class ToolsTests : IDisposable
     public void Dispose() => Directory.Delete(_dir, recursive: true);
 
     [Fact]
-    public void ViceArgumentsEnableMonitorAndAutostartLast()
+    public void ViceArgumentsPutProfileFirstAndAutostartLast()
     {
         var symbols = Path.Combine(_dir, "game.vs");
         File.WriteAllText(symbols, "al C:0810 .start");
         var args = ViceLauncher.BuildArguments("game.prg", symbols, 6510, ["-silent"]);
 
-        Assert.Equal("-binarymonitor", args[0]);
-        Assert.Equal("ip4://127.0.0.1:6510", args[2]);
+        Assert.Equal("-silent", args[0]);
+        Assert.Equal("-binarymonitor", args[1]);
+        Assert.Equal("ip4://127.0.0.1:6510", args[3]);
         Assert.Contains("-moncommands", args);
-        Assert.Contains("-silent", args);
         Assert.Equal(["-autostart", "game.prg"], args.TakeLast(2));
     }
 
