@@ -29,11 +29,13 @@ public sealed class KickAssemblerRunner
             throw new FileNotFoundException("Kick Assembler jar not found. Set its path in Settings.", _kickAssJarPath);
         }
 
+        var asmInfoPath = mode == BuildMode.Check ? project.CheckAsmInfoPath : project.AsmInfoPath;
         Directory.CreateDirectory(project.OutputDirectory);
         Directory.CreateDirectory(project.GeneratedDirectory);
-        if (File.Exists(project.AsmInfoPath))
+        Directory.CreateDirectory(Path.GetDirectoryName(asmInfoPath)!);
+        if (File.Exists(asmInfoPath))
         {
-            File.Delete(project.AsmInfoPath);
+            File.Delete(asmInfoPath);
         }
 
         var startInfo = new ProcessStartInfo(_javaPath)
@@ -98,10 +100,10 @@ public sealed class KickAssemblerRunner
         stopwatch.Stop();
         AsmInfoFile? info = null;
         IReadOnlyList<Diagnostic> diagnostics = [];
-        if (File.Exists(project.AsmInfoPath))
+        if (File.Exists(asmInfoPath))
         {
-            info = AsmInfoParser.Parse(await File.ReadAllTextAsync(project.AsmInfoPath, cancellationToken).ConfigureAwait(false));
-            diagnostics = Diagnostic.FromAsmInfo(info, project.RootDirectory);
+            info = AsmInfoParser.Parse(await File.ReadAllTextAsync(asmInfoPath, cancellationToken).ConfigureAwait(false));
+            diagnostics = Diagnostic.MapReplacedFiles(Diagnostic.FromAsmInfo(info, project.RootDirectory), replacements);
         }
 
         var success = process.ExitCode == 0 && !diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error);

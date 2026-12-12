@@ -7,7 +7,10 @@ public enum BuildMode
     /// <summary>Full assemble: writes the program, debug dump, VICE symbols and asminfo.</summary>
     Full,
 
-    /// <summary>Parse-only pass (-noeval) for live diagnostics while typing. Writes no program.</summary>
+    /// <summary>
+    /// Live check while typing: a full assemble of the unsaved buffers into a scratch folder,
+    /// so evaluation errors (such as an unknown label) are caught, not only syntax errors.
+    /// </summary>
     Check,
 }
 
@@ -23,13 +26,14 @@ public static class KickAssemblerCommand
         IReadOnlyDictionary<string, string>? replacements = null)
     {
         var manifest = project.Manifest;
+        var check = mode == BuildMode.Check;
         var args = new List<string>
         {
             project.EntryPath,
-            "-odir", project.OutputDirectory,
-            "-o", project.ProgramPath,
-            "-asminfo", mode == BuildMode.Full ? "files|errors|syntax" : "errors|syntax",
-            "-asminfofile", project.AsmInfoPath,
+            "-odir", check ? project.CheckDirectory : project.OutputDirectory,
+            "-o", check ? Path.Combine(project.CheckDirectory, "check.prg") : project.ProgramPath,
+            "-asminfo", "files|errors|syntax",
+            "-asminfofile", check ? project.CheckAsmInfoPath : project.AsmInfoPath,
             "-libdir", project.GeneratedDirectory,
         };
 
@@ -55,12 +59,7 @@ public static class KickAssemblerCommand
             }
         }
 
-        if (mode == BuildMode.Check)
-        {
-            args.Add("-noeval");
-            args.Add("-nooutput");
-        }
-        else
+        if (!check)
         {
             args.Add("-debugdump");
             args.Add("-vicesymbols");

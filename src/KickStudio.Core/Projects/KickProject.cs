@@ -23,6 +23,11 @@ public sealed class KickProject
 
     public string AsmInfoPath => Path.Combine(OutputDirectory, "asminfo.txt");
 
+    /// <summary>Scratch folder for live checks while typing, so they never touch the real build output.</summary>
+    public string CheckDirectory => Path.Combine(OutputDirectory, ".check");
+
+    public string CheckAsmInfoPath => Path.Combine(CheckDirectory, "asminfo.txt");
+
     public string ViceSymbolsPath => Path.Combine(OutputDirectory, Manifest.OutputName + ".vs");
 
     /// <summary>Folder the IDE writes generated asset includes into (added to the library path).</summary>

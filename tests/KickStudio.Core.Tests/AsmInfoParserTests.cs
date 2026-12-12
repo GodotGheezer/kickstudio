@@ -98,4 +98,17 @@ public class AsmInfoParserTests
         var jar = Diagnostic.FromAsmInfo(AsmInfoParser.Parse("[files]\n0;KickAss.jar:/include/autoinclude.asm\n[errors]\nError;1,1,1,2,0;x"), root);
         Assert.True(jar[0].IsInsideAssembler);
     }
+
+    [Fact]
+    public void DiagnosticsInReplacementFilesMapBackToTheOriginal()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "proj");
+        var original = Path.Combine(root, "src", "main.asm");
+        var temp = Path.Combine(Path.GetTempPath(), "kickstudio-123.asm");
+        var info = AsmInfoParser.Parse($"[files]\n0;{temp}\n[errors]\nError;3,5,3,8,0;Unknown symbol 'lop'");
+
+        var mapped = Diagnostic.MapReplacedFiles(Diagnostic.FromAsmInfo(info, root), new Dictionary<string, string> { [original] = temp });
+
+        Assert.Equal(original, mapped[0].FilePath);
+    }
 }

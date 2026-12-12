@@ -46,4 +46,27 @@ public sealed record Diagnostic(
             return new Diagnostic(severity, e.Message, path, e.Range.StartLine, e.Range.StartColumn, e.Range.EndLine, e.Range.EndColumn);
         }).ToList();
     }
+
+    /// <summary>
+    /// Maps diagnostics reported against a -replacefile temporary file back to the original file,
+    /// so squiggles land in the editor buffer the user is typing in.
+    /// </summary>
+    public static IReadOnlyList<Diagnostic> MapReplacedFiles(IReadOnlyList<Diagnostic> diagnostics, IReadOnlyDictionary<string, string>? replacements)
+    {
+        if (replacements is null || replacements.Count == 0)
+        {
+            return diagnostics;
+        }
+
+        var back = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (original, replacement) in replacements)
+        {
+            back[Path.GetFullPath(replacement)] = original;
+        }
+
+        return diagnostics.Select(d =>
+            d.FilePath is not null && !d.IsInsideAssembler && back.TryGetValue(Path.GetFullPath(d.FilePath), out var original)
+                ? d with { FilePath = original }
+                : d).ToList();
+    }
 }

@@ -80,15 +80,18 @@ public sealed class ProjectTests : IDisposable
     }
 
     [Fact]
-    public void CheckArgumentsAreParseOnlyAndReplaceUnsavedFiles()
+    public void CheckArgumentsUseScratchFolderAndReplaceUnsavedFiles()
     {
         var project = KickProject.Create(_dir, "game");
         var replacements = new Dictionary<string, string> { [project.EntryPath] = "/tmp/unsaved.asm" };
         var args = KickAssemblerCommand.BuildArguments(project, BuildMode.Check, replacements).ToList();
 
-        Assert.Contains("-noeval", args);
-        Assert.Contains("-nooutput", args);
+        // Full evaluation (no -noeval) so unknown labels are reported, but into a scratch folder.
+        Assert.DoesNotContain("-noeval", args);
         Assert.DoesNotContain("-debugdump", args);
+        AssertPair(args, "-odir", project.CheckDirectory);
+        AssertPair(args, "-asminfofile", project.CheckAsmInfoPath);
+        Assert.DoesNotContain(project.ProgramPath, args);
         var i = args.IndexOf("-replacefile");
         Assert.Equal(project.EntryPath, args[i + 1]);
         Assert.Equal("/tmp/unsaved.asm", args[i + 2]);
