@@ -31,6 +31,8 @@ public partial class MainWindow : Window
     private KickProject? _project;
     private OpenDocument? _current;
     private Process? _vice;
+    private KickAssemblerServer? _server;
+    private string? _serverKey;
     private CompletionWindow? _completion;
     private bool _loadingFileList;
 
@@ -69,6 +71,7 @@ public partial class MainWindow : Window
         };
         Closing += (_, _) =>
         {
+            _server?.Dispose();
             SaveAll();
             _settings.Save();
         };
@@ -318,7 +321,11 @@ public partial class MainWindow : Window
 
     // ----- Build, check and run -----
 
-    private KickAssemblerRunner? CreateRunner(bool reportMissing)
+    /// <summary>
+    /// Returns a runner for the configured Java and KickAss.jar, starting the warm build server on first use.
+    /// Falls back to one JVM per build if the server cannot start.
+    /// </summary>
+    private async Task<KickAssemblerRunner?> GetRunnerAsync(bool reportMissing)
     {
         var java = JavaLocator.Find(_settings.JavaPath);
         var jar = KickAssemblerLocator.Find(_settings.KickAssemblerJarPath, AppSettings.DataDirectory);
@@ -334,7 +341,16 @@ public partial class MainWindow : Window
             return null;
         }
 
-        return new KickAssemblerRunner(java, jar);
+        var options = await Task.Run(() => JavaOptions.ForShortRuns(JavaOptions.GetMajorVersion(java), jar, Path.Combine(AppSettings.DataDirectory, "cds")));
+        var key = java + "|" + jar;
+        if (_server is null || !_server.IsAlive || _serverKey != key)
+        {
+            _server?.Dispose();
+            _server = await KickAssemblerServer.TryStartAsync(java, jar, options, AppSettings.DataDirectory);
+            _serverKey = key;
+        }
+
+        return new KickAssemblerRunner(java, jar, options, _server);
     }
 
     private async void OnBuild(object? sender, RoutedEventArgs e) => await BuildAsync();
@@ -383,7 +399,7 @@ public partial class MainWindow : Window
             return null;
         }
 
-        if (CreateRunner(reportMissing: true) is not { } runner)
+        if (await GetRunnerAsync(reportMissing: true) is not { } runner)
         {
             return null;
         }
@@ -398,6 +414,7 @@ public partial class MainWindow : Window
             var result = await runner.BuildAsync(_project, BuildMode.Full,
                 onOutputLine: line => Dispatcher.UIThread.Post(() => OutputBox.Text += line + Environment.NewLine));
             ApplyDiagnostics(result.Diagnostics);
+            ShowMemoryMap(result.MemoryBlocks);
             SetStatus(result.Success
                 ? $"Build succeeded in {result.Duration.TotalSeconds:0.0} s ({result.WarningCount} warnings)."
                 : $"Build failed: {result.ErrorCount} errors, {result.WarningCount} warnings.");
@@ -418,8 +435,14 @@ public partial class MainWindow : Window
     /// <summary>Parse-only pass on the current buffers, used for live squiggles while typing.</summary>
     private async Task CheckAsync()
     {
-        if (_project is null || CreateRunner(reportMissing: false) is not { } runner || !await _assemblerLock.WaitAsync(0))
+        if (_project is null || !await _assemblerLock.WaitAsync(0))
         {
+            return;
+        }
+
+        if (await GetRunnerAsync(reportMissing: false) is not { } runner)
+        {
+            _assemblerLock.Release();
             return;
         }
 
@@ -451,6 +474,16 @@ public partial class MainWindow : Window
 
             _assemblerLock.Release();
         }
+    }
+
+    private void ShowMemoryMap(IReadOnlyList<MemoryBlock> blocks)
+    {
+        MemoryBarView.Blocks = blocks;
+        var warnings = MemoryMap.Check(blocks);
+        MemoryList.ItemsSource = blocks.Where(b => !b.IsEmpty)
+            .Select(b => $"{b.Range}  {b.Size,6} bytes  {b.Segment}: {b.Name}{(b.IsVirtual ? " (virtual)" : string.Empty)}")
+            .Concat(warnings.Select(w => $"Warning: {w.Block.Name} {w.Message}"))
+            .ToList();
     }
 
     private void ApplyDiagnostics(IReadOnlyList<Diagnostic> diagnostics)

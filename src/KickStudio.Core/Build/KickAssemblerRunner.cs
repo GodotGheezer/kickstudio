@@ -11,10 +11,19 @@ public sealed class KickAssemblerRunner
     private readonly string _javaPath;
     private readonly string _kickAssJarPath;
 
-    public KickAssemblerRunner(string javaPath, string kickAssJarPath)
+    private readonly IReadOnlyList<string> _jvmOptions;
+    private readonly KickAssemblerServer? _server;
+
+    /// <param name="javaPath">The java executable.</param>
+    /// <param name="kickAssJarPath">KickAss.jar.</param>
+    /// <param name="jvmOptions">Options placed before -jar, such as <see cref="Tools.JavaOptions.ForShortRuns"/>.</param>
+    /// <param name="server">A warm build server to use when it is alive; otherwise each build starts a JVM.</param>
+    public KickAssemblerRunner(string javaPath, string kickAssJarPath, IReadOnlyList<string>? jvmOptions = null, KickAssemblerServer? server = null)
     {
         _javaPath = javaPath;
         _kickAssJarPath = kickAssJarPath;
+        _jvmOptions = jvmOptions ?? [];
+        _server = server;
     }
 
     public async Task<BuildResult> BuildAsync(
@@ -38,6 +47,50 @@ public sealed class KickAssemblerRunner
             File.Delete(asmInfoPath);
         }
 
+        var arguments = KickAssemblerCommand.BuildArguments(project, mode, replacements);
+        var stopwatch = Stopwatch.StartNew();
+        int exitCode;
+        string text;
+        if (_server is { IsAlive: true })
+        {
+            try
+            {
+                (exitCode, text) = await _server.RunAsync(arguments, cancellationToken).ConfigureAwait(false);
+                foreach (var line in text.Split('\n'))
+                {
+                    onOutputLine?.Invoke(line.TrimEnd('\r'));
+                }
+            }
+            catch (IOException)
+            {
+                (exitCode, text) = await RunProcessAsync(project, arguments, onOutputLine, cancellationToken).ConfigureAwait(false);
+            }
+        }
+        else
+        {
+            (exitCode, text) = await RunProcessAsync(project, arguments, onOutputLine, cancellationToken).ConfigureAwait(false);
+        }
+
+        stopwatch.Stop();
+        AsmInfoFile? info = null;
+        IReadOnlyList<Diagnostic> diagnostics = [];
+        if (File.Exists(asmInfoPath))
+        {
+            info = AsmInfoParser.Parse(await File.ReadAllTextAsync(asmInfoPath, cancellationToken).ConfigureAwait(false));
+            diagnostics = Diagnostic.MapReplacedFiles(Diagnostic.FromAsmInfo(info, project.RootDirectory), replacements);
+        }
+
+        var success = exitCode == 0 && !diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error);
+        var memory = mode == BuildMode.Full ? MemoryMap.Parse(text) : [];
+        return new BuildResult(success, exitCode, text, diagnostics, info, stopwatch.Elapsed) { MemoryBlocks = memory };
+    }
+
+    private async Task<(int ExitCode, string Output)> RunProcessAsync(
+        KickProject project,
+        IReadOnlyList<string> arguments,
+        Action<string>? onOutputLine,
+        CancellationToken cancellationToken)
+    {
         var startInfo = new ProcessStartInfo(_javaPath)
         {
             WorkingDirectory = project.RootDirectory,
@@ -48,15 +101,19 @@ public sealed class KickAssemblerRunner
             StandardOutputEncoding = Encoding.UTF8,
             StandardErrorEncoding = Encoding.UTF8,
         };
+        foreach (var option in _jvmOptions)
+        {
+            startInfo.ArgumentList.Add(option);
+        }
+
         startInfo.ArgumentList.Add("-jar");
         startInfo.ArgumentList.Add(_kickAssJarPath);
-        foreach (var arg in KickAssemblerCommand.BuildArguments(project, mode, replacements))
+        foreach (var arg in arguments)
         {
             startInfo.ArgumentList.Add(arg);
         }
 
         var output = new StringBuilder();
-        var stopwatch = Stopwatch.StartNew();
         using var process = new Process { StartInfo = startInfo };
         void OnLine(string? line)
         {
@@ -97,16 +154,6 @@ public sealed class KickAssemblerRunner
             throw;
         }
 
-        stopwatch.Stop();
-        AsmInfoFile? info = null;
-        IReadOnlyList<Diagnostic> diagnostics = [];
-        if (File.Exists(asmInfoPath))
-        {
-            info = AsmInfoParser.Parse(await File.ReadAllTextAsync(asmInfoPath, cancellationToken).ConfigureAwait(false));
-            diagnostics = Diagnostic.MapReplacedFiles(Diagnostic.FromAsmInfo(info, project.RootDirectory), replacements);
-        }
-
-        var success = process.ExitCode == 0 && !diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error);
-        return new BuildResult(success, process.ExitCode, output.ToString(), diagnostics, info, stopwatch.Elapsed);
+        return (process.ExitCode, output.ToString());
     }
 }

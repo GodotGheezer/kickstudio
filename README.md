@@ -11,7 +11,9 @@ Phase 1 (the code loop) is in progress. Working today:
 - Project folders with a `kickstudio.json` manifest and Debug/Release build profiles
 - Code editor with Kick Assembler 5.x highlighting (every directive, preprocessor command, script function, illegal and 65C02 opcode) and completion
 - Build (F7) and Build + Run in VICE (F5), with errors from Kick's `-asminfo` output shown as squiggles and in a Problems list
-- Live error checking while you type (Kick's `-noeval` parse pass on unsaved buffers)
+- Live error checking while you type (a full assemble of unsaved buffers into a scratch folder)
+- Fast builds: Kick Assembler runs in a warm JVM between builds (about 55 ms instead of 190 ms for a small program)
+- Memory map panel from `-showmem`, with overlap and ROM/I/O warnings
 - VICE auto-detection, or a one-click download of the official VICE 3.10 Windows build (checksum verified)
 
 See [docs/design.md](docs/design.md) for the full design and roadmap.
@@ -21,7 +23,7 @@ See [docs/design.md](docs/design.md) for the full design and roadmap.
 You need:
 
 - Windows 10/11 (macOS and Linux also build, but Windows is the first target)
-- Java 8 or newer (a bundled JRE comes later)
+- Java 8 or newer (the Windows package from CI includes a Java 21 runtime)
 - [Kick Assembler](http://theweb.dk/KickAssembler/) `KickAss.jar` (set its path in Tools > Settings)
 - VICE, or let KickStudio download it from Tools > Settings
 
@@ -39,7 +41,7 @@ Each CI run on GitHub Actions also uploads a self-contained Windows build as the
 | --- | --- |
 | `src/KickStudio.Core` | Project model, Kick Assembler runner, asminfo parser, language data and TextMate grammar, VICE tools |
 | `src/KickStudio.App` | Avalonia desktop app |
-| `tests/` | xUnit tests for the core and headless UI tests for the app |
+| `tests/` | xUnit tests for the core and headless UI tests for the app. Set `KICKASS_JAR` to run end-to-end tests against a real Kick Assembler |
 | `docs/design.md` | Design document |
 
 ## Licence

@@ -39,6 +39,16 @@ jobs:
           global-json-file: global.json
       - name: Publish self-contained Windows build
         run: dotnet publish src/KickStudio.App -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o publish/KickStudio-win-x64
+      - name: Bundle Eclipse Temurin 21 JRE
+        shell: pwsh
+        run: |
+          $zip = "$env:RUNNER_TEMP\jre.zip"
+          Invoke-WebRequest "https://api.adoptium.net/v3/binary/latest/21/ga/windows/x64/jre/hotspot/normal/eclipse" -OutFile $zip
+          $unpack = "$env:RUNNER_TEMP\jre"
+          Expand-Archive $zip -DestinationPath $unpack
+          $root = Get-ChildItem $unpack -Directory | Select-Object -First 1
+          Move-Item $root.FullName "publish/KickStudio-win-x64/jre"
+          & "publish/KickStudio-win-x64/jre/bin/java.exe" -version
       - uses: actions/upload-artifact@v4
         with:
           name: KickStudio-win-x64

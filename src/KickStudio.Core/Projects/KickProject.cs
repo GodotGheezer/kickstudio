@@ -28,7 +28,8 @@ public sealed class KickProject
 
     public string CheckAsmInfoPath => Path.Combine(CheckDirectory, "asminfo.txt");
 
-    public string ViceSymbolsPath => Path.Combine(OutputDirectory, Manifest.OutputName + ".vs");
+    /// <summary>Kick Assembler names the -vicesymbols file after the entry source file, not the output.</summary>
+    public string ViceSymbolsPath => Path.Combine(OutputDirectory, Path.GetFileNameWithoutExtension(Manifest.Entry) + ".vs");
 
     /// <summary>Folder the IDE writes generated asset includes into (added to the library path).</summary>
     public string GeneratedDirectory => Path.Combine(OutputDirectory, "gen");
