@@ -12,7 +12,7 @@ using KickStudio.Core.Assets;
 namespace KickStudio.App.Assets;
 
 /// <summary>The sprite editor for one <c>.sprites.json</c> file.</summary>
-public sealed class SpriteEditorView : UserControl
+public sealed class SpriteEditorView : UserControl, IAssetEditor
 {
     private const int UndoLimit = 200;
 
@@ -506,6 +506,11 @@ public sealed class SpriteEditorView : UserControl
             _sheet.Address = value;
             SetDirty(true);
             UpdateInfo(null);
+        }
+
+        if (value is not null && AssetNames.TryParseAddress(value, out var shadow) && (shadow & 0x7000) == 0x1000)
+        {
+            _info.Text = "Warning: the VIC-II sees the character ROM at $1000-$1FFF and $9000-$9FFF, so graphics there won't show. Try $2000 or $3000.";
         }
     }
 

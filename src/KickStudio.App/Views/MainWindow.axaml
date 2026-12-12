@@ -11,6 +11,7 @@
         <MenuItem Header="_Open Project..." Click="OnOpenProject" InputGesture="Ctrl+Shift+O" />
         <MenuItem Header="New _File..." Click="OnNewFile" InputGesture="Ctrl+N" />
         <MenuItem Header="New S_prite Sheet..." Click="OnNewSpriteSheet" />
+        <MenuItem Header="New _Charset..." Click="OnNewCharset" />
         <Separator />
         <MenuItem Header="_Save" Click="OnSave" InputGesture="Ctrl+S" />
         <MenuItem Header="Save _All" Click="OnSaveAll" InputGesture="Ctrl+Shift+S" />
