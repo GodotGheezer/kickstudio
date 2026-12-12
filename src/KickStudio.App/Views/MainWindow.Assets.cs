@@ -80,10 +80,10 @@ public partial class MainWindow
         var start = await StorageProvider.TryGetFolderFromPathAsync(assets);
         var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
-            Title = "New sprite sheet",
+            Title = "New sprite sheet: type a name such as hero",
             SuggestedStartLocation = start,
-            SuggestedFileName = "sprites" + SpriteSheet.Extension,
-            DefaultExtension = "json",
+            SuggestedFileName = "hero",
+            FileTypeChoices = [new FilePickerFileType("Sprite sheet") { Patterns = ["*" + SpriteSheet.Extension] }],
         });
         if (file?.TryGetLocalPath() is not { } path)
         {
@@ -93,12 +93,27 @@ public partial class MainWindow
         CreateSpriteSheet(path);
     }
 
+    /// <summary>
+    /// Turns whatever the save dialog returned ("hero", "hero.json", "hero.sprites", "hero.sprites.json")
+    /// into "hero.sprites.json", so the name is never doubled up.
+    /// </summary>
+    internal static string SpriteSheetPath(string path)
+    {
+        var name = Path.GetFileName(path);
+        foreach (var suffix in new[] { SpriteSheet.Extension, ".json", ".sprites" })
+        {
+            while (name.EndsWith(suffix, StringComparison.OrdinalIgnoreCase) && name.Length > suffix.Length)
+            {
+                name = name[..^suffix.Length];
+            }
+        }
+
+        return Path.Combine(Path.GetDirectoryName(path) ?? string.Empty, name + SpriteSheet.Extension);
+    }
+
     internal void CreateSpriteSheet(string path)
     {
-        if (!path.EndsWith(SpriteSheet.Extension, StringComparison.OrdinalIgnoreCase))
-        {
-            path = Path.Combine(Path.GetDirectoryName(path)!, Path.GetFileNameWithoutExtension(path).Replace(".sprites", string.Empty, StringComparison.OrdinalIgnoreCase) + SpriteSheet.Extension);
-        }
+        path = SpriteSheetPath(path);
 
         if (!File.Exists(path))
         {

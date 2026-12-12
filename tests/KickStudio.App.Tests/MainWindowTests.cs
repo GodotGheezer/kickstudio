@@ -120,6 +120,15 @@ public class MainWindowTests
     public void PenRolesMapToVicPixelValues(int role, bool multicolor, int value) =>
         Assert.Equal(value, KickStudio.App.Assets.SpriteEditorView.PenValue(role, multicolor));
 
+    [Theory]
+    [InlineData("hero")]
+    [InlineData("hero.json")]
+    [InlineData("hero.sprites")]
+    [InlineData("hero.sprites.json")]
+    [InlineData("hero.sprites.sprites.json")]
+    public void SpriteSheetNamesAreNotDoubled(string typed) =>
+        Assert.Equal(Path.Combine("assets", "hero.sprites.json"), MainWindow.SpriteSheetPath(Path.Combine("assets", typed)));
+
     [AvaloniaFact]
     public void SettingsWindowLoads()
     {
