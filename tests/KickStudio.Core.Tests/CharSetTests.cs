@@ -93,6 +93,32 @@ public sealed class CharSetTests
     }
 
     [Fact]
+    public async Task AutoPlacedCharsetSkipsTheCharacterRomShadow()
+    {
+        var jar = Environment.GetEnvironmentVariable("KICKASS_JAR");
+        var java = JavaLocator.Find();
+        Assert.SkipWhen(string.IsNullOrEmpty(jar) || java is null, "Set KICKASS_JAR to run Kick Assembler integration tests.");
+        var dir = Directory.CreateTempSubdirectory("kickstudio-chars-").FullName;
+        try
+        {
+            var project = KickProject.Create(dir, "demo");
+            new CharSet().Save(Path.Combine(dir, "assets", "font.charset.json"));
+            var sheet = SpriteSheet.CreateDefault();
+            sheet.Save(Path.Combine(dir, "assets", "hero.sprites.json"));
+
+            var result = await new KickAssemblerRunner(java!, jar!).BuildAsync(project, cancellationToken: TestContext.Current.CancellationToken);
+
+            Assert.True(result.Success, result.Output);
+            Assert.DoesNotContain(result.MemoryBlocks, b => !b.IsEmpty && b.End >= 0x1000 && b.Start <= 0x1fff);
+            Assert.Contains(result.MemoryBlocks, b => b.Name == "font charset" && b.Start == 0x2000);
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Fact]
     public void FindsRomFromViceLayout()
     {
         var dir = Directory.CreateTempSubdirectory("kickstudio-vice-").FullName;

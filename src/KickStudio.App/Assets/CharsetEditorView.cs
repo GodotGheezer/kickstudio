@@ -370,6 +370,11 @@ public sealed class CharsetEditorView : UserControl, IAssetEditor
         {
             EditSet(s => s.Address = value);
         }
+
+        if (value is not null && AssetNames.TryParseAddress(value, out var shadow) && (shadow & 0x7000) == 0x1000)
+        {
+            _info.Text = "Warning: the VIC-II sees the character ROM at $1000-$1FFF and $9000-$9FFF, so graphics there won't show. Try $2000 or $3000.";
+        }
     }
 
     // ----- Editing -----
