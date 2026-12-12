@@ -1,0 +1,58 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ae="https://github.com/avaloniaui/avaloniaedit"
+        x:Class="KickStudio.App.Views.MainWindow"
+        Title="KickStudio" Width="1280" Height="800" MinWidth="800" MinHeight="500">
+  <DockPanel>
+    <Menu DockPanel.Dock="Top">
+      <MenuItem Header="_File">
+        <MenuItem Header="_New Project..." Click="OnNewProject" InputGesture="Ctrl+Shift+N" />
+        <MenuItem Header="_Open Project..." Click="OnOpenProject" InputGesture="Ctrl+Shift+O" />
+        <MenuItem Header="New _File..." Click="OnNewFile" InputGesture="Ctrl+N" />
+        <Separator />
+        <MenuItem Header="_Save" Click="OnSave" InputGesture="Ctrl+S" />
+        <MenuItem Header="Save _All" Click="OnSaveAll" InputGesture="Ctrl+Shift+S" />
+        <Separator />
+        <MenuItem Header="E_xit" Click="OnExit" />
+      </MenuItem>
+      <MenuItem Header="_Build">
+        <MenuItem Header="_Build" Click="OnBuild" InputGesture="F7" />
+        <MenuItem Header="Build and _Run in VICE" Click="OnRun" InputGesture="F5" />
+        <Separator />
+        <MenuItem x:Name="ProfileMenu" Header="Profile" />
+      </MenuItem>
+      <MenuItem Header="_Tools">
+        <MenuItem Header="_Settings..." Click="OnSettings" InputGesture="Ctrl+OemComma" />
+      </MenuItem>
+    </Menu>
+
+    <Border DockPanel.Dock="Bottom" Padding="8,3" Background="#FF007ACC">
+      <TextBlock x:Name="StatusText" Text="Open or create a project to start." Foreground="White" />
+    </Border>
+
+    <Grid ColumnDefinitions="240,4,*">
+      <DockPanel Grid.Column="0">
+        <TextBlock DockPanel.Dock="Top" x:Name="ProjectTitle" Text="No project" Margin="8,6" FontWeight="SemiBold" />
+        <ListBox x:Name="FileList" SelectionChanged="OnFileSelected" />
+      </DockPanel>
+      <GridSplitter Grid.Column="1" ResizeDirection="Columns" />
+
+      <Grid Grid.Column="2" RowDefinitions="Auto,*,4,200">
+        <TextBlock Grid.Row="0" x:Name="EditorTitle" Margin="8,6" Opacity="0.8" />
+        <ae:TextEditor Grid.Row="1" x:Name="Editor"
+                       FontFamily="Cascadia Code,Consolas,Menlo,DejaVu Sans Mono,monospace"
+                       FontSize="14" ShowLineNumbers="True" />
+        <GridSplitter Grid.Row="2" ResizeDirection="Rows" />
+        <TabControl Grid.Row="3" x:Name="BottomTabs">
+          <TabItem Header="Problems">
+            <ListBox x:Name="ProblemList" DoubleTapped="OnProblemActivated" />
+          </TabItem>
+          <TabItem Header="Output">
+            <TextBox x:Name="OutputBox" IsReadOnly="True" AcceptsReturn="True" TextWrapping="NoWrap"
+                     FontFamily="Cascadia Code,Consolas,Menlo,DejaVu Sans Mono,monospace" FontSize="12" />
+          </TabItem>
+        </TabControl>
+      </Grid>
+    </Grid>
+  </DockPanel>
+</Window>
