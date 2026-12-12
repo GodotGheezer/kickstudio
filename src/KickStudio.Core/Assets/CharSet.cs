@@ -82,6 +82,46 @@ public sealed class CharSet
         }
     }
 
+    /// <summary>
+    /// The C64 colour of hires pixel (x, y), 0-7, of a screen cell holding <paramref name="screenCode"/> with colour RAM
+    /// <paramref name="colorRam"/>, the way the VIC-II shows it in this charset's mode.
+    /// </summary>
+    public byte ScreenPixel(int screenCode, byte colorRam, int x, int y)
+    {
+        var ch = screenCode & 255;
+        var background = 0;
+        if (Mode == CharSetMode.Ecm)
+        {
+            ch &= 63;
+            background = (screenCode >> 6) & 3;
+        }
+
+        var b = ch < Count ? Data[(ch * BytesPerChar) + y] : (byte)0;
+        if (Mode == CharSetMode.Multicolor && (colorRam & 8) != 0)
+        {
+            return ((b >> (6 - ((x / 2) * 2))) & 3) switch
+            {
+                1 => MultiColor1,
+                2 => MultiColor2,
+                3 => (byte)(colorRam & 7),
+                _ => BackgroundColor,
+            };
+        }
+
+        if (((b >> (7 - x)) & 1) != 0)
+        {
+            return (byte)(colorRam & 15);
+        }
+
+        return background switch
+        {
+            1 => MultiColor1,
+            2 => MultiColor2,
+            3 => Background3,
+            _ => BackgroundColor,
+        };
+    }
+
     /// <summary>The C64 colour a pixel value shows as, for char <paramref name="index"/> on ECM background <paramref name="ecmBackground"/>.</summary>
     public byte ColourOf(int index, int value, int ecmBackground = 0)
     {
