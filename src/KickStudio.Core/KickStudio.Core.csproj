@@ -2,4 +2,8 @@
   <PropertyGroup>
     <RootNamespace>KickStudio.Core</RootNamespace>
   </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Resources\KickStudioBuildServer.class" LogicalName="KickStudioBuildServer.class" />
+    <None Include="Resources\KickStudioBuildServer.java" />
+  </ItemGroup>
 </Project>
