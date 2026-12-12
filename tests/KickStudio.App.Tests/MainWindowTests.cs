@@ -6,6 +6,10 @@ using KickStudio.Core.Projects;
 
 [assembly: AvaloniaTestApplication(typeof(KickStudio.App.Tests.TestAppBuilder))]
 
+// Headless Avalonia sets up its dispatcher per test; running tests in parallel lets one test's
+// setup land on another test's thread ("a different thread owns it"), so run them one at a time.
+[assembly: CollectionBehavior(DisableTestParallelization = true)]
+
 namespace KickStudio.App.Tests;
 
 public static class TestAppBuilder
@@ -153,6 +157,7 @@ public class MainWindowTests
             }
 
             Assert.EndsWith(typed, window.Editor.Document.Text);
+            window.Close();
         }
         finally
         {
