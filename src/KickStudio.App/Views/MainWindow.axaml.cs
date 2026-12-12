@@ -457,7 +457,12 @@ public partial class MainWindow : Window
         _checkTimer.Stop();
         OutputBox.Text = string.Empty;
         SetStatus("Building...");
-        await _assemblerLock.WaitAsync();
+        if (!await _assemblerLock.WaitAsync(TimeSpan.FromSeconds(30)))
+        {
+            SetStatus("Kick Assembler is still busy with a previous run. Try the build again in a moment.");
+            return null;
+        }
+
         try
         {
             var result = await runner.BuildAsync(_project, BuildMode.Full,
@@ -481,6 +486,19 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>
+    /// One scratch copy per open file, overwritten on every check and never deleted while the IDE runs.
+    /// On Windows, Kick Assembler in the warm JVM can still hold a file open after an error, which blocks a delete
+    /// but not an overwrite, so reusing the same file avoids "file in use" errors.
+    /// </summary>
+    internal static string ScratchPathFor(KickProject project, string sourcePath)
+    {
+        var dir = Path.Combine(project.CheckDirectory, "unsaved");
+        Directory.CreateDirectory(dir);
+        var hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(Path.GetFullPath(sourcePath).ToUpperInvariant())))[..16];
+        return Path.Combine(dir, $"{Path.GetFileNameWithoutExtension(sourcePath)}-{hash}{Path.GetExtension(sourcePath)}");
+    }
+
     /// <summary>Parse-only pass on the current buffers, used for live squiggles while typing.</summary>
     private async Task CheckAsync()
     {
@@ -495,32 +513,26 @@ public partial class MainWindow : Window
             return;
         }
 
-        var tempFiles = new List<string>();
         try
         {
             var replacements = new Dictionary<string, string>();
             foreach (var doc in _documents.Values.Where(d => d.IsDirty))
             {
-                var temp = Path.Combine(Path.GetTempPath(), $"kickstudio-{Guid.NewGuid():N}{Path.GetExtension(doc.Path)}");
-                await File.WriteAllTextAsync(temp, doc.Document.Text);
-                tempFiles.Add(temp);
-                replacements[doc.Path] = temp;
+                var scratch = ScratchPathFor(_project, doc.Path);
+                await File.WriteAllTextAsync(scratch, doc.Document.Text);
+                replacements[doc.Path] = scratch;
             }
 
             var result = await runner.BuildAsync(_project, BuildMode.Check, replacements);
             ApplyDiagnostics(result.Diagnostics);
         }
-        catch (Exception ex) when (ex is IOException or System.ComponentModel.Win32Exception or UnauthorizedAccessException)
+        catch (Exception ex)
         {
             // Live checking is best effort; a full build reports problems properly.
+            CrashLog.Write("Live check", ex);
         }
         finally
         {
-            foreach (var temp in tempFiles)
-            {
-                File.Delete(temp);
-            }
-
             _assemblerLock.Release();
         }
     }

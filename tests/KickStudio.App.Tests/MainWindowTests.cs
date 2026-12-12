@@ -160,6 +160,25 @@ public class MainWindowTests
         }
     }
 
+    [Fact]
+    public void LiveCheckReusesOneScratchFilePerSource()
+    {
+        var dir = Directory.CreateTempSubdirectory("kickstudio-app-").FullName;
+        try
+        {
+            var project = KickProject.Create(dir, "demo");
+            var first = MainWindow.ScratchPathFor(project, project.EntryPath);
+            Assert.Equal(first, MainWindow.ScratchPathFor(project, project.EntryPath));
+            Assert.StartsWith(project.CheckDirectory, first);
+            Assert.EndsWith(".asm", first);
+            Assert.NotEqual(first, MainWindow.ScratchPathFor(project, Path.Combine(dir, "src", "other.asm")));
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
     [AvaloniaFact]
     public void SettingsWindowLoads()
     {
