@@ -220,7 +220,7 @@ public sealed class TileMapEditorView : UserControl, IAssetEditor
 
     private static ComboBox ColourBox()
     {
-        var box = new ComboBox { Width = 140 };
+        var box = new ComboBox { Width = 190 };
         for (var i = 0; i < 16; i++)
         {
             box.Items.Add(new StackPanel
@@ -236,6 +236,28 @@ public sealed class TileMapEditorView : UserControl, IAssetEditor
         }
 
         return box;
+    }
+
+    /// <summary>
+    /// With a multicolour charset, colour RAM 8-15 makes a multicolour cell in colour 0-7, so label those entries that way.
+    /// </summary>
+    private void LabelColours(bool multicolor)
+    {
+        for (var i = 0; i < 16; i++)
+        {
+            if (_cellColour.Items[i] is StackPanel { Children: [Border swatch, TextBlock text] })
+            {
+                var shown = multicolor && i >= 8 ? i - 8 : i;
+                swatch.Background = CharDrawing.Brush((byte)shown);
+                text.Text = multicolor
+                    ? (i < 8 ? $"{i} {C64Palette.Names[i]} (hires)" : $"{i} MC {C64Palette.Names[shown]}")
+                    : $"{i} {C64Palette.Names[i]}";
+            }
+        }
+
+        ToolTip.SetTip(_cellColour, multicolor
+            ? "Multicolour charset: 0-7 are hires cells in that colour; 8-15 are multicolour cells whose own colour is 0-7 (the other colours come from $d021-$d023)."
+            : null);
     }
 
     // ----- Wiring -----
@@ -544,6 +566,9 @@ public sealed class TileMapEditorView : UserControl, IAssetEditor
 
     internal void SetCellColourForTest(int colour) => _cellColour.SelectedIndex = colour;
 
+    internal string ColourLabelForTest(int colour) =>
+        _cellColour.Items[colour] is StackPanel { Children: [_, TextBlock text] } ? text.Text ?? string.Empty : string.Empty;
+
     internal void PaintTileCellForTest(int x, int y)
     {
         OnTileCell((x, y), false, true);
@@ -589,6 +614,7 @@ public sealed class TileMapEditorView : UserControl, IAssetEditor
         _chars.Set = _set;
         _chars.Selected = Math.Min(_chars.Selected, _set.Count - 1);
         _ecmPanel.IsVisible = _set.Mode == CharSetMode.Ecm;
+        LabelColours(_set.Mode == CharSetMode.Multicolor);
         _chars.InvalidateVisual();
         if (path is not null && !File.Exists(path))
         {

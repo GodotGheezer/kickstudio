@@ -213,6 +213,30 @@ public class MainWindowTests
     }
 
     [AvaloniaFact]
+    public void TileMapColoursFollowAMulticolourCharset()
+    {
+        var dir = Directory.CreateTempSubdirectory("kickstudio-app-").FullName;
+        try
+        {
+            var path = Path.Combine(dir, "x.map.json");
+            KickStudio.Core.Assets.TileMap.CreateDefault("font.charset.json").Save(path);
+            var set = new KickStudio.Core.Assets.CharSet { Mode = KickStudio.Core.Assets.CharSetMode.Multicolor };
+            var window = new Avalonia.Controls.Window();
+            var editor = new KickStudio.App.Assets.TileMapEditorView(path, _ => set, () => [], () => null);
+            window.Content = editor;
+            window.Show();
+
+            Assert.Equal("2 Red (hires)", editor.ColourLabelForTest(2));
+            Assert.Equal("10 MC Red", editor.ColourLabelForTest(10));
+            window.Close();
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [AvaloniaFact]
     public void TileMapUsesTheProjectCharsetAndPaints()
     {
         var dir = Directory.CreateTempSubdirectory("kickstudio-app-").FullName;
@@ -231,6 +255,7 @@ public class MainWindowTests
             var editor = Assert.IsType<KickStudio.App.Assets.TileMapEditorView>(window.CurrentAssetEditor);
             Assert.EndsWith("level1.map.json", editor.FilePath);
             Assert.Equal("font.charset.json", editor.Map.Charset);
+            Assert.Equal("10 Light red", editor.ColourLabelForTest(10));
 
             editor.SelectTile(3);
             editor.SelectCharForTest(1);
