@@ -10,6 +10,7 @@
         <MenuItem Header="_New Project..." Click="OnNewProject" InputGesture="Ctrl+Shift+N" />
         <MenuItem Header="_Open Project..." Click="OnOpenProject" InputGesture="Ctrl+Shift+O" />
         <MenuItem Header="New _File..." Click="OnNewFile" InputGesture="Ctrl+N" />
+        <MenuItem Header="New S_prite Sheet..." Click="OnNewSpriteSheet" />
         <Separator />
         <MenuItem Header="_Save" Click="OnSave" InputGesture="Ctrl+S" />
         <MenuItem Header="Save _All" Click="OnSaveAll" InputGesture="Ctrl+Shift+S" />
@@ -54,6 +55,7 @@
         <ae:TextEditor Grid.Row="1" x:Name="Editor"
                        FontFamily="Cascadia Code,Consolas,Menlo,DejaVu Sans Mono,monospace"
                        FontSize="14" ShowLineNumbers="True" />
+        <ContentControl Grid.Row="1" x:Name="AssetHost" IsVisible="False" />
         <GridSplitter Grid.Row="2" ResizeDirection="Rows" />
         <TabControl Grid.Row="3" x:Name="BottomTabs">
           <TabItem Header="Problems">

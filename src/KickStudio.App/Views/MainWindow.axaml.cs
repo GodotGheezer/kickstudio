@@ -174,15 +174,15 @@ public partial class MainWindow : Window
         _loadingFileList = true;
         var buildDir = _project.OutputDirectory + Path.DirectorySeparatorChar;
         var files = Directory.EnumerateFiles(_project.RootDirectory, "*", SearchOption.AllDirectories)
-            .Where(f => SourceExtensions.Contains(Path.GetExtension(f), StringComparer.OrdinalIgnoreCase))
+            .Where(f => SourceExtensions.Contains(Path.GetExtension(f), StringComparer.OrdinalIgnoreCase) || IsAssetFile(f))
             .Where(f => !f.StartsWith(buildDir, StringComparison.OrdinalIgnoreCase))
             .Select(f => Path.GetRelativePath(_project.RootDirectory, f))
             .OrderBy(f => f, StringComparer.OrdinalIgnoreCase)
             .ToList();
         FileList.ItemsSource = files;
-        if (_current is not null)
+        if ((_currentAsset?.FilePath ?? _current?.Path) is { } open)
         {
-            FileList.SelectedItem = Path.GetRelativePath(_project.RootDirectory, _current.Path);
+            FileList.SelectedItem = Path.GetRelativePath(_project.RootDirectory, open);
         }
 
         _loadingFileList = false;
@@ -227,6 +227,13 @@ public partial class MainWindow : Window
     private void OpenFile(string path)
     {
         path = Path.GetFullPath(path);
+        if (IsAssetFile(path))
+        {
+            OpenAsset(path);
+            return;
+        }
+
+        ShowCodeEditor();
         if (!_documents.TryGetValue(path, out var doc))
         {
             if (!File.Exists(path))
@@ -263,6 +270,12 @@ public partial class MainWindow : Window
 
     private void UpdateEditorTitle()
     {
+        if (_currentAsset is not null && _project is not null)
+        {
+            EditorTitle.Text = Path.GetRelativePath(_project.RootDirectory, _currentAsset.FilePath) + (_currentAsset.IsDirty ? " *" : string.Empty);
+            return;
+        }
+
         if (_current is null || _project is null)
         {
             EditorTitle.Text = string.Empty;
@@ -278,6 +291,12 @@ public partial class MainWindow : Window
 
     private void SaveCurrent()
     {
+        if (_currentAsset is not null)
+        {
+            SaveAsset(_currentAsset);
+            return;
+        }
+
         if (_current is not null)
         {
             Save(_current);
@@ -289,6 +308,11 @@ public partial class MainWindow : Window
         foreach (var doc in _documents.Values.Where(d => d.IsDirty))
         {
             Save(doc);
+        }
+
+        foreach (var asset in _assetEditors.Values.Where(a => a.IsDirty))
+        {
+            SaveAsset(asset);
         }
     }
 
