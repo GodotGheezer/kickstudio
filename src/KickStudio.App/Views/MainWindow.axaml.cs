@@ -44,6 +44,7 @@ public partial class MainWindow : Window
         var textMate = Editor.InstallTextMate(registry);
         textMate.SetGrammar(KickAssGrammar.ScopeName);
         Editor.TextArea.TextView.BackgroundRenderers.Add(_diagnosticRenderer);
+        InitializeDebugger();
         Editor.TextArea.TextEntered += OnTextEntered;
         Editor.IsEnabled = false;
 
@@ -53,7 +54,14 @@ public partial class MainWindow : Window
             await CheckAsync();
         };
 
-        KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.F5), Command = new RelayCommand(() => OnRun(null, new RoutedEventArgs())) });
+        KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.F5), Command = new RelayCommand(() => OnStartDebugging(null, new RoutedEventArgs())) });
+        KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.F5, KeyModifiers.Control), Command = new RelayCommand(() => OnRun(null, new RoutedEventArgs())) });
+        KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.F5, KeyModifiers.Shift), Command = new RelayCommand(() => OnStopDebugging(null, new RoutedEventArgs())) });
+        KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.F6), Command = new RelayCommand(() => OnPause(null, new RoutedEventArgs())) });
+        KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.F9), Command = new RelayCommand(() => OnToggleBreakpoint(null, new RoutedEventArgs())) });
+        KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.F10), Command = new RelayCommand(() => OnStepOver(null, new RoutedEventArgs())) });
+        KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.F11), Command = new RelayCommand(() => OnStepInto(null, new RoutedEventArgs())) });
+        KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.F11, KeyModifiers.Shift), Command = new RelayCommand(() => OnStepOut(null, new RoutedEventArgs())) });
         KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.F7), Command = new RelayCommand(() => OnBuild(null, new RoutedEventArgs())) });
         KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.S, KeyModifiers.Control), Command = new RelayCommand(() => SaveCurrent()) });
         KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.S, KeyModifiers.Control | KeyModifiers.Shift), Command = new RelayCommand(() => SaveAll()) });
@@ -71,6 +79,7 @@ public partial class MainWindow : Window
         };
         Closing += (_, _) =>
         {
+            EndDebuggingOnClose();
             _server?.Dispose();
             SaveAll();
             _settings.Save();
@@ -84,6 +93,9 @@ public partial class MainWindow : Window
         public TextDocument Document { get; } = document;
 
         public bool IsDirty { get; set; }
+
+        /// <summary>Breakpoints as anchors, so they follow their line while editing.</summary>
+        public List<TextAnchor> Breakpoints { get; } = [];
     }
 
     // ----- Project and files -----
@@ -149,7 +161,7 @@ public partial class MainWindow : Window
         RefreshProfileMenu();
         RefreshFileList();
         OpenFile(_project.EntryPath);
-        SetStatus($"Opened {_project.RootDirectory}. F5 builds and runs in VICE.");
+        SetStatus($"Opened {_project.RootDirectory}. F5 builds and debugs in VICE, Ctrl+F5 just runs it.");
     }
 
     private void RefreshFileList()
@@ -240,6 +252,7 @@ public partial class MainWindow : Window
         Editor.IsEnabled = true;
         UpdateEditorTitle();
         ShowDiagnosticsForCurrent();
+        UpdateDebugMarkers();
         if (_project is not null)
         {
             _loadingFileList = true;
@@ -362,18 +375,12 @@ public partial class MainWindow : Window
             return;
         }
 
-        var vice = ViceLocator.Find(_settings.VicePath, AppSettings.DataDirectory);
-        if (vice is null)
+        if (await FindViceAsync() is not { } vice)
         {
-            SetStatus("VICE was not found. Open Tools > Settings to download it or point to x64sc.");
-            await new SettingsWindow(_settings).ShowDialog<bool?>(this);
-            vice = ViceLocator.Find(_settings.VicePath, AppSettings.DataDirectory);
-            if (vice is null)
-            {
-                return;
-            }
+            return;
         }
 
+        await StopDebuggingAsync();
         try
         {
             if (_vice is { HasExited: false })
@@ -389,6 +396,19 @@ public partial class MainWindow : Window
         {
             SetStatus($"Could not start VICE: {ex.Message}");
         }
+    }
+
+    private async Task<string?> FindViceAsync()
+    {
+        var vice = ViceLocator.Find(_settings.VicePath, AppSettings.DataDirectory);
+        if (vice is null)
+        {
+            SetStatus("VICE was not found. Open Tools > Settings to download it or point to x64sc.");
+            await new SettingsWindow(_settings).ShowDialog<bool?>(this);
+            vice = ViceLocator.Find(_settings.VicePath, AppSettings.DataDirectory);
+        }
+
+        return vice;
     }
 
     private async Task<BuildResult?> BuildAsync()

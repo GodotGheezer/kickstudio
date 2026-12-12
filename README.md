@@ -6,14 +6,15 @@ KickStudio keeps a game's code and all of its assets in one project folder. One 
 
 ## Status
 
-Phase 1 (the code loop) is in progress. Working today:
+Phase 1 (the code loop) is done and Phase 2 (the debugger) is in progress. Working today:
 
 - Project folders with a `kickstudio.json` manifest and Debug/Release build profiles
 - Code editor with Kick Assembler 5.x highlighting (every directive, preprocessor command, script function, illegal and 65C02 opcode) and completion
-- Build (F7) and Build + Run in VICE (F5), with errors from Kick's `-asminfo` output shown as squiggles and in a Problems list
+- Build (F7), Debug in VICE (F5) and Run without debugging (Ctrl+F5), with errors from Kick's `-asminfo` output shown as squiggles and in a Problems list
 - Live error checking while you type (a full assemble of unsaved buffers into a scratch folder)
 - Fast builds: Kick Assembler runs in a warm JVM between builds (about 55 ms instead of 190 ms for a small program)
 - Memory map panel from `-showmem`, with overlap and ROM/I/O warnings
+- Debugger over VICE's binary monitor: click the gutter (or F9) for breakpoints, `.break` and `.watch` from the source work too, then step into (F11), over (F10) and out (Shift+F11), pause (F6), continue (F5) and stop (Shift+F5). The current line is highlighted, and the Registers and Memory Viewer panels update at every stop (the memory viewer takes hex, `#decimal` or a label)
 - VICE auto-detection, or a one-click download of the official VICE 3.10 Windows build (checksum verified)
 
 See [docs/design.md](docs/design.md) for the full design and roadmap.
@@ -41,7 +42,7 @@ Each CI run on GitHub Actions also uploads a self-contained Windows build as the
 | --- | --- |
 | `src/KickStudio.Core` | Project model, Kick Assembler runner, asminfo parser, language data and TextMate grammar, VICE tools |
 | `src/KickStudio.App` | Avalonia desktop app |
-| `tests/` | xUnit tests for the core and headless UI tests for the app. Set `KICKASS_JAR` to run end-to-end tests against a real Kick Assembler |
+| `tests/` | xUnit tests for the core and headless UI tests for the app. Set `KICKASS_JAR` to run end-to-end tests against a real Kick Assembler, and `VICE_PATH` (x64sc) as well for the debugger test |
 | `docs/design.md` | Design document |
 
 ## Licence

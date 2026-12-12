@@ -8,21 +8,18 @@ public static class ViceLauncher
 {
     public static IReadOnlyList<string> BuildArguments(string programPath, string? symbolsPath, int monitorPort, IEnumerable<string>? extraArguments = null)
     {
-        var args = new List<string>
-        {
+        // Profile arguments go first so that options like -default cannot undo the monitor settings.
+        var args = new List<string>(extraArguments ?? []);
+        args.AddRange(
+        [
             "-binarymonitor",
             "-binarymonitoraddress", string.Create(CultureInfo.InvariantCulture, $"ip4://127.0.0.1:{monitorPort}"),
-        };
+        ]);
 
         if (symbolsPath is not null && File.Exists(symbolsPath))
         {
             args.Add("-moncommands");
             args.Add(symbolsPath);
-        }
-
-        if (extraArguments is not null)
-        {
-            args.AddRange(extraArguments);
         }
 
         args.Add("-autostart");
