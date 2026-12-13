@@ -28,7 +28,7 @@ In ECM charsets, choose a background before you place chars: chars placed then u
 ## Export layout
 
 - **Tile table**: **Table per cell** stores one table per cell position, each with one byte per tile, so `ldx tile` / `lda level1_tiles + k * LEVEL1_TILE_COUNT, x` reads cell k of a tile. **Tile by tile** stores each tile's cells together.
-- **Map bytes by**: **Rows** (row by row) or **Columns** (column by column). Columns suits sideways scrollers, because each map column is together in memory.
+- **Map bytes by**: **Rows** (row by row) or **Columns** (column by column). Columns suits sideways scrollers, because each map column is together in memory. `examples/scroll-sample` (Cave Runner) scrolls a map stored this way.
 
 ## In your code
 
