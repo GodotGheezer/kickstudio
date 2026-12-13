@@ -186,6 +186,8 @@ jobs:
           mv "$RUNNER_TEMP"/jre/*/Contents/Home "$app/Contents/MacOS/jre"
           "$app/Contents/MacOS/jre/bin/java" -version
           # Not notarized: an ad-hoc signature is what lets the app run on Apple Silicon at all.
+          # The JRE's files are read-only, and codesign must rewrite them.
+          chmod -R u+w "$app"
           codesign --force --deep --sign - "$app"
           codesign --verify --deep "$app"
       - name: Samples, licence and read-me
