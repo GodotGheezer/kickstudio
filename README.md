@@ -6,9 +6,9 @@ KickStudio keeps a game's code and all of its assets in one project folder. One 
 
 ## Status
 
-Phases 1 (the code loop), 2 (the debugger) and 3 (graphics editors) are done, and Phase 4 (sound and music) is in progress. Working today:
+Phases 1 to 4 (the code loop, the debugger, the graphics editors, and sound and music) are done, and KickStudio is in public beta (0.9.0-beta.1). Working today:
 
-- Project folders with a `kickstudio.json` manifest and Debug/Release build profiles
+- Project folders with a `kickstudio.json` manifest and Debug/Release build profiles. Open a project by picking its `kickstudio.json`, from File > Recent Projects, or by dropping it on the window
 - Code editor with Kick Assembler 5.x highlighting (every directive, preprocessor command, script function, illegal and 65C02 opcode) and completion
 - Build (F7), Debug in VICE (F5) and Run without debugging (Ctrl+F5), with errors from Kick's `-asminfo` output shown as squiggles and in a Problems list
 - Live error checking while you type (a full assemble of unsaved buffers into a scratch folder)
@@ -17,7 +17,7 @@ Phases 1 (the code loop), 2 (the debugger) and 3 (graphics editors) are done, an
 - Debugger over VICE's binary monitor: click the gutter (or F9) for breakpoints, `.break` and `.watch` from the source work too, then step into (F11), over (F10) and out (Shift+F11), pause (F6), continue (F5) and stop (Shift+F5). The current line is highlighted, and the Registers and Memory Viewer panels update at every stop (the memory viewer takes hex, `#decimal` or a label)
 - Sprite editor for `assets/*.sprites.json`: hires and multicolour painting with real C64 colours, shared $d025/$d026 and background colours, flip, shift, undo, a live preview with X/Y expand, and animations with a playing preview, and PNG import that cuts a picture into sprites (hires or multicolour per sprite). Every build exports each sheet to `build/gen` as a `.bin` plus an include with labels such as `hero`, `HERO_POINTER`, `HERO_WALK_POINTER` and `hero_fly_frames`. Add `#import "assets.asm"` to your code to use them (new projects already have it). Objects make big sprites: panels up to 4x4 (such as 2x2 for 48x42 pixels) and up to 4 stacked layers (such as a hires outline over a multicolour body; add, remove and reorder layers in the layer panel), painted as one picture with layer offsets and show/dim/hide for the other layers. Each object exports `HERO_SHIP_SPRITES`, `HERO_SHIP_MULTICOLOR` and the `hero_ship_pointers`, `_x`, `_y` and `_colors` tables, front layer first, so put part n in hardware sprite n
 - Charset editor for `assets/*.charset.json`: hires, multicolour (per-char colour RAM 8-15) and ECM, a 16x16 char grid, an 8x8 editor with the same pens and tools as sprites plus invert and rotate, copy/paste of chars, a text preview, and one-click import of the C64 ROM font from your VICE install, of any raw .bin, or of a PNG cut into chars. Builds export `font`, `font_colors`, `FONT_D018` and friends
-- Tile map editor for `assets/*.map.json`: metatiles of 1x1 to 8x8 chars built from a project charset (or the ROM font), colours from the charset or per cell, 8 flag bits per tile, and maps up to 1024 tiles wide painted with paint, fill and right-click pick. Builds export `level1_tiles`, `level1_tile_colors`, `level1_tile_flags`, `level1_map` and size labels, with tile tables per cell (for `lda table,x`) or tile by tile, and map bytes by rows or columns, plus a `level1_draw(screen, colors)` macro that draws the map
+- Tile map editor for `assets/*.map.json`: metatiles of 1x1 to 8x8 chars built from a project charset (or the ROM font), colours from the charset or per cell, 8 flag bits per tile, and maps up to 1024 tiles wide painted with paint, fill and right-click pick. Builds export `level1_tiles`, `level1_tile_colors`, `level1_tile_flags`, `level1_map` and size labels, with tile tables per cell (for `lda table,x`) or tile by tile, and map bytes by rows or columns, plus a `level1_draw(screen, colors)` macro that draws the map and, when tiles have flags, `level1_char_flags` (the flags of each screen code, for collision tests)
 - PETSCII screen editor for `assets/*.screen.json`: 40x25 screens (or any size up to 256x256) in the upper or lower case ROM font or a project charset, with draw, colour-only, fill, line, box, filled box, text typing and rectangle copy/paste, RVS for inverse chars, border and background colours, wrap-around scrolling, and import of PETSCII editor `.c` files and raw 1000/2000-byte dumps. Builds export `title_screen`, `title_colors`, colour and `$d018` labels, and a `title_show()` macro that puts a 40x25 screen on display (text mode and VIC bank 0 included, so it follows a bitmap title)
 - Bitmap editor for `assets/*.bitmap.json`: hires (320x200) or multicolour (160x200) with pen, fill and recolour-cell tools that follow the VIC-II's per-cell colour rules (and a lock that keeps each cell's colours while touching up), a cell colour inspector, and an image converter for PNG, JPG and BMP (palette matching, best colours per cell and best shared background, ordered or Floyd-Steinberg dithering, fit, fill or stretch). Imports and exports Koala Painter and Art Studio files. Builds export `picture_bitmap`, `picture_screen`, `picture_colors`, VIC-II register labels and a `picture_show()` macro
 - FLI (multicolour) and AFLI (hires) bitmap modes: colours per 4x1 or 8x1 strip, painted and converted with the same tools. Builds export the 8 screens at $4000, the bitmap at $6000 and a stable-raster display interrupt behind `picture_show()`, checked pixel for pixel against VICE on PAL and NTSC. A Timing setting picks Auto (detects the machine at start, the default), PAL only or NTSC only. The leftmost 3 columns (the FLI bug) and the colours of the last 3 lines are limited by the VIC-II
@@ -35,20 +35,22 @@ See [docs/design.md](docs/design.md) for the full design and roadmap.
 
 ## Getting started
 
-You need:
+Download the latest build from the repository's **Releases** page: a zip for Windows (x64), zips for macOS (Apple Silicon or Intel) and a tar.gz for Linux (x64). Each package includes Java, the three samples and a `README.txt` for the first start. The builds aren't code-signed yet, so Windows SmartScreen and macOS Gatekeeper warn the first time; the read-me says how to get past that.
 
-- Windows 10/11 (macOS and Linux also build, but Windows is the first target)
-- Java 8 or newer (the Windows package from CI includes a Java 21 runtime)
+You also need:
+
 - [Kick Assembler](http://theweb.dk/KickAssembler/) `KickAss.jar` (set its path in Tools > Settings)
-- VICE, or let KickStudio download it from Tools > Settings
+- VICE: on Windows, KickStudio can download it from Tools > Settings; on macOS and Linux, install it yourself (for example `brew install vice` or `sudo apt install vice`)
 
-Build and run from source with the [.NET 10 SDK](https://dotnet.microsoft.com/download):
+Then File > Open Project, pick `kickstudio.json` in one of the `examples` folders, and press F5.
+
+To build and run from source, you need the [.NET 10 SDK](https://dotnet.microsoft.com/download):
 
 ```
 dotnet run --project src/KickStudio.App
 ```
 
-Each CI run on GitHub Actions also uploads a self-contained Windows build as the `KickStudio-win-x64` artifact.
+Each CI run on GitHub Actions also uploads a self-contained Windows build as the `KickStudio-win-x64` artifact. When running from source, Kick Assembler needs Java 8 or newer on the PATH or in `JAVA_HOME`.
 
 ## Repository layout
 
