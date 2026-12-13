@@ -50,6 +50,7 @@ public sealed class BitmapEditorView : UserControl, IAssetEditor
     private readonly RadioButton _penTool = new() { Content = "Pen", IsChecked = true, GroupName = "bmptool" };
     private readonly RadioButton _fillTool = new() { Content = "Fill", GroupName = "bmptool" };
     private readonly RadioButton _recolourTool = new() { Content = "Recolour cell", GroupName = "bmptool" };
+    private readonly CheckBox _lockColours = new() { Content = "Lock cell colours" };
     private readonly StackPanel _cellColours = new() { Orientation = Orientation.Horizontal, Spacing = 4 };
     private readonly TextBlock _cellTitle = new() { FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 6, 0, 0) };
     private readonly TextBlock _info = new() { Opacity = 0.75, Margin = new Thickness(8, 4) };
@@ -167,6 +168,8 @@ public sealed class BitmapEditorView : UserControl, IAssetEditor
         tools.Children.Add(_penTool);
         tools.Children.Add(_fillTool);
         tools.Children.Add(_recolourTool);
+        tools.Children.Add(_lockColours);
+        ToolTip.SetTip(_lockColours, "Pen and Fill only paint where the cell already shows the pen colour, so no other pixel changes colour. Handy for touching up a converted picture.");
         ToolTip.SetTip(_penTool, "Paint pixels. A cell can only hold 2 colours (hires) or 3 plus the background (multicolour): a 4th colour replaces the cell's least-used one.");
         ToolTip.SetTip(_recolourTool, "Click a pixel to change that colour in its whole cell to the pen colour: the quick fix for colour clash.");
 
@@ -350,6 +353,7 @@ public sealed class BitmapEditorView : UserControl, IAssetEditor
         }
 
         var colour = (byte)_colour;
+        var locked = _lockColours.IsChecked == true;
         if (_bitmap.InFliBug(pixel.X))
         {
             _info.Text = "The leftmost 3 columns of an FLI picture show light grey on a real C64 (the FLI bug), so they can't be painted.";
@@ -359,7 +363,15 @@ public sealed class BitmapEditorView : UserControl, IAssetEditor
         switch (Tool)
         {
             case BitmapTool.Pen:
-                if (_bitmap.Paint(pixel.X, pixel.Y, colour, out var changed))
+                bool changed;
+                if (locked)
+                {
+                    if (!_bitmap.PaintLocked(pixel.X, pixel.Y, colour, out changed))
+                    {
+                        _info.Text = $"Lock cell colours: {C64Palette.Names[colour]} isn't in this cell, so it wasn't painted. Pick one of the cell's colours (right click).";
+                    }
+                }
+                else if (_bitmap.Paint(pixel.X, pixel.Y, colour, out changed))
                 {
                     _clashes++;
                 }
@@ -374,7 +386,7 @@ public sealed class BitmapEditorView : UserControl, IAssetEditor
                 break;
 
             case BitmapTool.Fill:
-                if (start && _bitmap.Fill(pixel.X, pixel.Y, colour) > 0)
+                if (start && _bitmap.Fill(pixel.X, pixel.Y, colour, locked) > 0)
                 {
                     _strokeChanged = true;
                     SetDirty(true);
@@ -617,6 +629,11 @@ public sealed class BitmapEditorView : UserControl, IAssetEditor
     }
 
     internal void PickForTest(int x, int y) => OnCanvasCell((x, y), true, true);
+
+    internal bool LockColoursForTest
+    {
+        set => _lockColours.IsChecked = value;
+    }
 
     internal void SetModeForTest(BitmapMode mode) => _mode.SelectedIndex = (int)mode;
 

@@ -18,6 +18,7 @@ These limits come from the VIC-II. When you paint a colour a cell can't take, th
 - **Pen**: left click paints, right click picks a colour. Keys **0-9** pick colours, **Shift** for 8-15.
 - **Fill**: fills an area.
 - **Recolour cell**: changes one of a cell's colours everywhere in the cell.
+- **Lock cell colours**: Pen and Fill only paint where the cell already shows the pen colour, so nothing else changes colour. Use it to touch up a converted picture: right click picks one of the cell's colours.
 - **Cell colours** shows the colours of the cell under the mouse. **Cell grid** shows the cells.
 - **Background** (multicolour modes) and **Border**. **Auto background** picks the best shared background when converting.
 - **Clear** fills the bitmap with the pen colour. Ctrl+Z and Ctrl+Y undo and redo.
