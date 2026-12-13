@@ -59,36 +59,175 @@ public static class BitmapConverter
             throw new InvalidDataException("The picture has no pixels.");
         }
 
-        var target = new C64Bitmap { Mode = options.Mode };
+        var target = C64Bitmap.CreateDefault(options.Mode);
         var w = target.Width;
         var h = target.Height;
-        var image = Resample(rgb, width, height, w, h, options.Fit, options.Mode == BitmapMode.Multicolor ? 2 : 1);
-
+        var image = Resample(rgb, width, height, w, h, options.Fit, target.IsMulticolorLayout ? 2 : 1);
         var mixes = options.Dither != DitherMode.None;
         var dist = Distances(image, mixes);
-        if (options.Mode == BitmapMode.Hires)
+        switch (options.Mode)
         {
-            for (var cell = 0; cell < C64Bitmap.Cells; cell++)
+            case BitmapMode.Hires:
+                for (var cell = 0; cell < C64Bitmap.Cells; cell++)
+                {
+                    var (a, b, _) = BestPair(CellPixels(w, cell, 8), dist, Candidates(dist, CellPixels(w, cell, 8), 8), mixes);
+                    target.Screen[cell] = (byte)((b << 4) | a);
+                }
+
+                break;
+
+            case BitmapMode.Multicolor:
             {
-                var (a, b, _) = BestPair(dist, w, cell, mixes);
-                target.Screen[cell] = (byte)((b << 4) | a);
+                var background = options.Background ?? BestBackground(dist, w, mixes, BestTriple);
+                target.BackgroundColor = background;
+                for (var cell = 0; cell < C64Bitmap.Cells; cell++)
+                {
+                    var (c1, c2, c3, _) = BestTriple(dist, w, cell, background, mixes);
+                    target.Screen[cell] = (byte)((c1 << 4) | c2);
+                    target.ColorRam[cell] = c3;
+                }
+
+                break;
             }
-        }
-        else
-        {
-            var background = options.Background ?? BestBackground(dist, w, mixes);
-            target.BackgroundColor = background;
-            for (var cell = 0; cell < C64Bitmap.Cells; cell++)
+
+            case BitmapMode.Afli:
+                Parallel.For(0, C64Bitmap.Cells, cell =>
+                {
+                    var all = CellPixels(w, cell, 8);
+                    var candidates = Candidates(dist, all, 8);
+                    foreach (var (screen, pixels) in FliLines(w, cell, 8))
+                    {
+                        var (a, b, _) = BestPair(pixels, dist, candidates, mixes);
+                        target.FliScreens![(screen * C64Bitmap.Cells) + cell] = (byte)((b << 4) | a);
+                    }
+                });
+                break;
+
+            case BitmapMode.Fli:
             {
-                var (c1, c2, c3, _) = BestTriple(dist, w, cell, background, mixes);
-                target.Screen[cell] = (byte)((c1 << 4) | c2);
-                target.ColorRam[cell] = c3;
+                var background = options.Background ?? BestBackground(dist, w, mixes, BestFliCell);
+                target.BackgroundColor = background;
+                Parallel.For(0, C64Bitmap.Cells, cell =>
+                {
+                    var (colorRam, pairs, _) = FliCell(dist, w, cell, background, mixes);
+                    target.ColorRam[cell] = colorRam;
+                    for (var screen = 0; screen < 8; screen++)
+                    {
+                        target.FliScreens![(screen * C64Bitmap.Cells) + cell] = (byte)((pairs[screen].A << 4) | pairs[screen].B);
+                    }
+                });
+                break;
             }
         }
 
         Dither(target, image, options);
+        if (target.IsFli)
+        {
+            BlankFliBug(target);
+        }
+
         return target;
     }
+
+    /// <summary>
+    /// The FLI bug columns show light grey instead of screen colours, so the converter leaves them empty:
+    /// background in multicolour FLI; in AFLI the bug's grey shows whatever the bitmap holds.
+    /// </summary>
+    private static void BlankFliBug(C64Bitmap target)
+    {
+        for (var row = 0; row < C64Bitmap.Rows; row++)
+        {
+            for (var column = 0; column < C64Bitmap.FliBugColumns; column++)
+            {
+                var cell = (row * C64Bitmap.Columns) + column;
+                Array.Clear(target.Bitmap, cell * 8, 8);
+            }
+        }
+    }
+
+    /// <summary>The pixels of a cell grouped by the FLI screen that colours them (lines 197-199 share line 196's screen).</summary>
+    private static List<(int Screen, int[] Pixels)> FliLines(int w, int cell, int cellWidth)
+    {
+        var cy = cell / C64Bitmap.Columns * 8;
+        var cx = cell % C64Bitmap.Columns * cellWidth;
+        var groups = new Dictionary<int, List<int>>();
+        for (var line = 0; line < 8; line++)
+        {
+            var screen = C64Bitmap.FliScreenOf(cy + line);
+            if (!groups.TryGetValue(screen, out var list))
+            {
+                groups[screen] = list = [];
+            }
+
+            for (var x = 0; x < cellWidth; x++)
+            {
+                list.Add(((cy + line) * w) + cx + x);
+            }
+        }
+
+        return groups.Select(g => (g.Key, g.Value.ToArray())).ToList();
+    }
+
+    /// <summary>
+    /// Multicolour FLI: for each colour RAM choice, the best screen pair for every line; keeps the colour RAM with the least error.
+    /// Screens that colour no line (in the last cell row) copy line 196's pair.
+    /// </summary>
+    private static (byte ColorRam, (byte A, byte B)[] Pairs, double Error) FliCell(float[] dist, int w, int cell, int background, bool mixes)
+    {
+        var all = CellPixels(w, cell, 4);
+
+        // Each line can bring its own colours, so a cell needs more candidates than a plain multicolour one.
+        var candidates = Candidates(dist, all, 10, background);
+        var lines = FliLines(w, cell, 4);
+        (byte, (byte, byte)[], double) best = ((byte)background, new (byte, byte)[8], double.MaxValue);
+        Span<int> set = stackalloc int[4];
+        foreach (var c3 in candidates.Append(background))
+        {
+            var pairs = new (byte, byte)[8];
+            double total = 0;
+            foreach (var (screen, pixels) in lines)
+            {
+                var lineBest = double.MaxValue;
+                for (var i = 0; i < candidates.Length && total < best.Item3; i++)
+                {
+                    for (var j = i; j < candidates.Length; j++)
+                    {
+                        set[0] = background;
+                        set[1] = candidates[i];
+                        set[2] = candidates[j];
+                        set[3] = c3;
+                        var error = CellError(dist, pixels, set, mixes);
+                        if (error < lineBest)
+                        {
+                            lineBest = error;
+                            pairs[screen] = ((byte)candidates[i], (byte)candidates[j]);
+                        }
+                    }
+                }
+
+                total += lineBest;
+            }
+
+            if (total < best.Item3)
+            {
+                for (var screen = 0; screen < 8; screen++)
+                {
+                    if (lines.All(l => l.Screen != screen))
+                    {
+                        pairs[screen] = pairs[C64Bitmap.FliScreenOf(C64Bitmap.FliLastLine)];
+                    }
+                }
+
+                best = ((byte)c3, pairs, total);
+            }
+        }
+
+        return best;
+    }
+
+    private static (byte, byte, byte, double Error) BestFliCell(float[] dist, int w, int cell, int background, bool mixes) =>
+        (0, 0, 0, FliCell(dist, w, cell, background, mixes).Error);
+
 
     /// <summary>Colours a pixel can be shown as: the 16 C64 colours, then the 120 even mixes of two (dithered 50/50).</summary>
     private const int Virtuals = 16 + 120;
@@ -320,10 +459,8 @@ public static class BitmapConverter
         return result;
     }
 
-    private static (byte A, byte B, double Error) BestPair(float[] dist, int w, int cell, bool mixes)
+    private static (byte A, byte B, double Error) BestPair(int[] pixels, float[] dist, int[] candidates, bool mixes)
     {
-        var pixels = CellPixels(w, cell, 8);
-        var candidates = Candidates(dist, pixels, 8);
         (byte, byte, double) best = (0, 0, double.MaxValue);
         Span<int> set = stackalloc int[2];
         foreach (var a in candidates)
@@ -377,7 +514,7 @@ public static class BitmapConverter
     }
 
     /// <summary>Tries the most likely backgrounds on every cell and keeps the one with the least total error.</summary>
-    private static byte BestBackground(float[] dist, int w, bool mixes)
+    private static byte BestBackground(float[] dist, int w, bool mixes, Func<float[], int, int, int, bool, (byte, byte, byte, double Error)> cellError)
     {
         var all = Enumerable.Range(0, dist.Length / Virtuals).ToArray();
         var candidates = Candidates(dist, all, 5);
@@ -387,7 +524,7 @@ public static class BitmapConverter
             double error = 0;
             for (var cell = 0; cell < C64Bitmap.Cells; cell++)
             {
-                error += BestTriple(dist, w, cell, candidates[n], mixes).Error;
+                error += cellError(dist, w, cell, candidates[n], mixes).Error;
             }
 
             errors[n] = error;
@@ -410,11 +547,11 @@ public static class BitmapConverter
                 int slot;
                 if (options.Dither == DitherMode.Ordered)
                 {
-                    slot = OrderedSlot(target, cell, pixel, (Bayer[y & 3, x & 3] + 0.5) / 16.0);
+                    slot = OrderedSlot(target, cell, y, pixel, (Bayer[y & 3, x & 3] + 0.5) / 16.0);
                 }
                 else
                 {
-                    slot = NearestSlot(target, cell, pixel);
+                    slot = NearestSlot(target, cell, y, pixel);
                 }
 
                 target.SetSlot(x, y, slot);
@@ -423,7 +560,7 @@ public static class BitmapConverter
                     continue;
                 }
 
-                var chosen = Palette[target.SlotColor(cell, slot)];
+                var chosen = Palette[target.SlotColor(cell, y, slot)];
                 var err = new[] { (pixel[0] - chosen[0]) * 0.8, (pixel[1] - chosen[1]) * 0.8, (pixel[2] - chosen[2]) * 0.8 };
                 Spread(work, w, h, x + 1, y, err, 7 / 16.0);
                 Spread(work, w, h, x - 1, y + 1, err, 3 / 16.0);
@@ -433,13 +570,13 @@ public static class BitmapConverter
         }
     }
 
-    private static int NearestSlot(C64Bitmap target, int cell, double[] pixel)
+    private static int NearestSlot(C64Bitmap target, int cell, int y, double[] pixel)
     {
         var slot = 0;
         var bestDistance = double.MaxValue;
         for (var s = 0; s < target.SlotCount; s++)
         {
-            var d = Distance(pixel, Palette[target.SlotColor(cell, s)]);
+            var d = Distance(pixel, Palette[target.SlotColor(cell, y, s)]);
             if (d < bestDistance)
             {
                 bestDistance = d;
@@ -454,7 +591,7 @@ public static class BitmapConverter
     /// Ordered dithering between two of the cell's colours: finds the pair and mix ratio that best match the pixel,
     /// then shows the second colour where the Bayer threshold is below the ratio.
     /// </summary>
-    private static int OrderedSlot(C64Bitmap target, int cell, double[] pixel, double threshold)
+    private static int OrderedSlot(C64Bitmap target, int cell, int y, double[] pixel, double threshold)
     {
         var bestA = 0;
         var bestB = 0;
@@ -462,10 +599,10 @@ public static class BitmapConverter
         var bestError = double.MaxValue;
         for (var a = 0; a < target.SlotCount; a++)
         {
-            var ca = Palette[target.SlotColor(cell, a)];
+            var ca = Palette[target.SlotColor(cell, y, a)];
             for (var b = a; b < target.SlotCount; b++)
             {
-                var cb = Palette[target.SlotColor(cell, b)];
+                var cb = Palette[target.SlotColor(cell, y, b)];
                 var pairCost = a == b ? 0 : MixPenalty * Distance(ca, cb);
                 for (var step = 0; step <= 16; step++)
                 {
