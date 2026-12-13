@@ -34,11 +34,12 @@ public sealed class BitmapEditorView : UserControl, IAssetEditor
     private readonly CellImageControl _canvas = new() { Zoom = 2, GridWidth = 8, GridHeight = 8, ShowGrid = false };
     private readonly CellImageControl _palette = new() { Zoom = 1.75, ShowGrid = false, CellWidth = 20, CellHeight = 20 };
     private readonly Border _border = new() { Padding = new Thickness(24), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
-    private readonly ComboBox _mode = new() { ItemsSource = new[] { "Hires (320x200)", "Multicolour (160x200)" }, Width = 190 };
+    private readonly ComboBox _mode = new() { ItemsSource = new[] { "Hires (320x200)", "Multicolour (160x200)", "FLI (multicolour)", "AFLI (hires FLI)" }, Width = 190 };
     private readonly ComboBox _background = ColourBox();
     private readonly Control _backgroundPanel;
     private readonly ComboBox _borderColour = ColourBox();
     private readonly ComboBox _address = new() { ItemsSource = Addresses, Width = 90 };
+    private Control? _addressPanel;
     private readonly ComboBox _zoom = new() { ItemsSource = new[] { "1x", "2x", "3x", "4x" }, SelectedIndex = 1, Width = 70 };
     private readonly CheckBox _grid = new() { Content = "Cell grid" };
     private readonly ComboBox _dither = new() { ItemsSource = new[] { "No dithering", "Ordered", "Floyd-Steinberg" }, SelectedIndex = 1, Width = 150 };
@@ -112,11 +113,12 @@ public sealed class BitmapEditorView : UserControl, IAssetEditor
         Add(top, Labelled("Mode", _mode));
         Add(top, _backgroundPanel);
         Add(top, Labelled("Border", _borderColour));
-        Add(top, Labelled("Bitmap at", _address));
+        _addressPanel = Labelled("Bitmap at", _address);
+        Add(top, _addressPanel);
         Add(top, Labelled("Zoom", _zoom));
         Add(top, _grid);
         ToolTip.SetTip(_address, "The VIC-II reads a bitmap from an 8 KB boundary in its 16 KB bank. $6000 (bank 1) leaves bank 0 for text, charsets and sprites; the show macro puts the colours at bank + $0400.");
-        ToolTip.SetTip(_mode, "Switching mode repaints the picture with the new mode's colour rules.");
+        ToolTip.SetTip(_mode, "Switching mode repaints the picture with the new mode's colour rules. FLI and AFLI change screen RAM on every raster line (an interrupt does it), so colours are per 4x1 or 8x1 strip; the leftmost 3 columns can't be used.");
 
         var actions = new WrapPanel { Margin = new Thickness(8, 0, 8, 4) };
         void Action(string text, string tip, Action action)
@@ -135,8 +137,12 @@ public sealed class BitmapEditorView : UserControl, IAssetEditor
             var fresh = C64Bitmap.CreateDefault(mode);
             fresh.Bitmap.CopyTo(b.Bitmap, 0);
             Array.Fill(b.Screen, (byte)((_colour << 4) | _colour));
+            if (b.FliScreens is { } screens)
+            {
+                Array.Fill(screens, (byte)((_colour << 4) | _colour));
+            }
             Array.Fill(b.ColorRam, (byte)_colour);
-            if (mode == BitmapMode.Multicolor)
+            if (b.IsMulticolorLayout)
             {
                 b.BackgroundColor = (byte)_colour;
             }
@@ -332,6 +338,12 @@ public sealed class BitmapEditorView : UserControl, IAssetEditor
         }
 
         var colour = (byte)_colour;
+        if (_bitmap.InFliBug(pixel.X))
+        {
+            _info.Text = "The leftmost 3 columns of an FLI picture show light grey on a real C64 (the FLI bug), so they can't be painted.";
+            return;
+        }
+
         switch (Tool)
         {
             case BitmapTool.Pen:
@@ -362,15 +374,15 @@ public sealed class BitmapEditorView : UserControl, IAssetEditor
             case BitmapTool.Recolour:
                 var cell = _bitmap.CellOf(pixel.X, pixel.Y);
                 var slot = _bitmap.GetSlot(pixel.X, pixel.Y);
-                if (_bitmap.Mode == BitmapMode.Multicolor && slot == 0)
+                if (_bitmap.IsMulticolorLayout && slot == 0)
                 {
                     _info.Text = "That pixel is the shared background ($d021): change it with Background at the top, which changes it everywhere.";
                     return;
                 }
 
-                if (_bitmap.SlotColor(cell, slot) != colour)
+                if (_bitmap.SlotColor(cell, pixel.Y, slot) != colour)
                 {
-                    _bitmap.SetSlotColor(cell, slot, colour);
+                    _bitmap.SetSlotColor(cell, pixel.Y, slot, colour);
                     _strokeChanged = true;
                     SetDirty(true);
                     RedrawCell(cell);
@@ -391,7 +403,7 @@ public sealed class BitmapEditorView : UserControl, IAssetEditor
 
         if (_clashes > 0)
         {
-            _info.Text = $"Colour clash in {_clashes} place(s): a cell can only hold {(_bitmap.Mode == BitmapMode.Hires ? "2 colours" : "3 colours plus the background")}, so its least-used colour was replaced.";
+            _info.Text = $"Colour clash in {_clashes} place(s): {RuleText()} The least-used colour was replaced.";
         }
 
         _strokeChanged = true;
@@ -444,10 +456,15 @@ public sealed class BitmapEditorView : UserControl, IAssetEditor
             converted.Bitmap.CopyTo(b.Bitmap, 0);
             converted.Screen.CopyTo(b.Screen, 0);
             converted.ColorRam.CopyTo(b.ColorRam, 0);
+            if (converted.FliScreens is { } screens)
+            {
+                b.FliScreens = (byte[])screens.Clone();
+            }
+
             b.BackgroundColor = converted.BackgroundColor;
         });
         _info.Text = string.Create(CultureInfo.InvariantCulture,
-            $"Converted {name}.{(_bitmap.Mode == BitmapMode.Multicolor ? $" Background: {C64Palette.Names[_bitmap.BackgroundColor]}." : string.Empty)} Fix stray cells with Recolour cell.");
+            $"Converted {name}.{(_bitmap.IsMulticolorLayout ? $" Background: {C64Palette.Names[_bitmap.BackgroundColor]}." : string.Empty)} Fix stray cells with Recolour cell.");
     }
 
     /// <summary>Reads a PNG, JPG or BMP as 0xRRGGBB pixels on black.</summary>
@@ -505,6 +522,7 @@ public sealed class BitmapEditorView : UserControl, IAssetEditor
             Edit(b =>
             {
                 b.Mode = loaded.Mode;
+                b.FliScreens = null;
                 loaded.Bitmap.CopyTo(b.Bitmap, 0);
                 loaded.Screen.CopyTo(b.Screen, 0);
                 loaded.ColorRam.CopyTo(b.ColorRam, 0);
@@ -526,6 +544,12 @@ public sealed class BitmapEditorView : UserControl, IAssetEditor
     {
         if (TopLevel.GetTopLevel(this) is not { } top)
         {
+            return;
+        }
+
+        if (_bitmap.IsFli)
+        {
+            _info.Text = "Koala and Art Studio can't hold FLI pictures. Switch the mode to multicolour or hires first (the picture is repainted).";
             return;
         }
 
@@ -602,7 +626,7 @@ public sealed class BitmapEditorView : UserControl, IAssetEditor
 
         _image.Flush();
         _canvas.Image = _image;
-        _canvas.CellWidth = _bitmap.Mode == BitmapMode.Hires ? 1 : 2;
+        _canvas.CellWidth = _bitmap.IsMulticolorLayout ? 2 : 1;
         _canvas.CellHeight = 1;
         _border.Background = CharDrawing.Brush(_bitmap.BorderColor);
         _canvas.InvalidateMeasure();
@@ -666,7 +690,11 @@ public sealed class BitmapEditorView : UserControl, IAssetEditor
         _borderColour.SelectedIndex = _bitmap.BorderColor;
         _address.SelectedItem = Addresses.FirstOrDefault(a => C64Bitmap.TryParseBitmapAddress(a, out var v)
             && C64Bitmap.TryParseBitmapAddress(_bitmap.Address, out var current) && v == current) ?? Addresses[0];
-        _backgroundPanel.IsVisible = _bitmap.Mode == BitmapMode.Multicolor;
+        _backgroundPanel.IsVisible = _bitmap.IsMulticolorLayout;
+        if (_addressPanel is not null)
+        {
+            _addressPanel.IsVisible = !_bitmap.IsFli;
+        }
         _updating = false;
     }
 
@@ -676,11 +704,14 @@ public sealed class BitmapEditorView : UserControl, IAssetEditor
         _cellColours.Children.Clear();
         if (cell >= 0)
         {
-            var use = _bitmap.SlotUse(cell);
-            _cellTitle.Text = string.Create(CultureInfo.InvariantCulture, $"Cell {cell % C64Bitmap.Columns}, {cell / C64Bitmap.Columns}");
+            var y = pixel!.Value.Y;
+            var use = _bitmap.SlotUse(cell, y);
+            _cellTitle.Text = _bitmap.IsFli
+                ? string.Create(CultureInfo.InvariantCulture, $"Cell {cell % C64Bitmap.Columns}, {cell / C64Bitmap.Columns}, line {y & 7} (FLI screen {C64Bitmap.FliScreenOf(y)})")
+                : string.Create(CultureInfo.InvariantCulture, $"Cell {cell % C64Bitmap.Columns}, {cell / C64Bitmap.Columns}");
             for (var s = 0; s < _bitmap.SlotCount; s++)
             {
-                var colour = _bitmap.SlotColor(cell, s);
+                var colour = _bitmap.SlotColor(cell, y, s);
                 var swatch = new Border
                 {
                     Width = 22,
@@ -701,13 +732,18 @@ public sealed class BitmapEditorView : UserControl, IAssetEditor
         var where = pixel is { } q && cell >= 0
             ? string.Create(CultureInfo.InvariantCulture, $"Pixel {q.X}, {q.Y}, cell {cell % C64Bitmap.Columns}, {cell / C64Bitmap.Columns}: {C64Palette.Names[_bitmap.GetColor(q.X, q.Y)]}.   ")
             : string.Empty;
-        var rule = _bitmap.Mode == BitmapMode.Hires
-            ? "Hires: 2 colours per 8x8 cell."
-            : "Multicolour: 3 colours per 4x8 cell plus the shared background.";
-        _info.Text = $"{where}Pen {_colour} {C64Palette.Names[_colour]}. {rule}";
+        _info.Text = $"{where}Pen {_colour} {C64Palette.Names[_colour]}. {RuleText()}";
     }
 
-    private string SlotName(int slot) => _bitmap.Mode == BitmapMode.Hires
+    private string RuleText() => _bitmap.Mode switch
+    {
+        BitmapMode.Hires => "Hires: 2 colours per 8x8 cell.",
+        BitmapMode.Multicolor => "Multicolour: 3 colours per 4x8 cell plus the shared background.",
+        BitmapMode.Fli => "FLI: 2 colours per 4x1 strip, 1 per 4x8 cell (colour RAM), plus the shared background.",
+        _ => "AFLI: 2 colours per 8x1 strip.",
+    };
+
+    private string SlotName(int slot) => !_bitmap.IsMulticolorLayout
         ? slot == 0 ? "Bit 0 (screen RAM low nibble)" : "Bit 1 (screen RAM high nibble)"
         : slot switch
         {

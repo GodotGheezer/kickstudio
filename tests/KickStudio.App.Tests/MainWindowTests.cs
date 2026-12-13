@@ -445,6 +445,24 @@ public class MainWindowTests
             Assert.Equal(7, editor.Bitmap.GetColor(160, 100));
             editor.Save();
 
+            // FLI: every line of a cell can take its own two colours; the bug columns refuse paint.
+            editor.SetModeForTest(KickStudio.Core.Assets.BitmapMode.Fli);
+            editor.Tool = KickStudio.App.Assets.BitmapTool.Pen;
+            for (var y = 0; y < 8; y++)
+            {
+                editor.SetColour(2 + y);
+                editor.PaintForTest(40, y);
+            }
+
+            Assert.Equal(9, editor.Bitmap.GetColor(40, 7));
+            Assert.Equal(2, editor.Bitmap.GetColor(40, 0));
+            Assert.DoesNotContain("clash", editor.InfoText);
+            editor.PaintForTest(1, 1);
+            Assert.Contains("FLI bug", editor.InfoText);
+            editor.Undo();
+            editor.Undo();
+            editor.Undo();
+
             var saved = KickStudio.Core.Assets.C64Bitmap.Load(editor.FilePath);
             Assert.Equal(KickStudio.Core.Assets.BitmapMode.Hires, saved.Mode);
             Assert.Equal(7, saved.GetColor(300, 10));

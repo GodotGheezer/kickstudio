@@ -157,7 +157,7 @@ public static class AssetPipeline
                 var asmName = stem + ".bitmap.asm";
                 var asm = BitmapExporter.ToAssembly(bitmap, baseName, files, relative);
                 WriteIfChanged(Path.Combine(project.GeneratedDirectory, files.Bitmap), bitmap.Bitmap);
-                WriteIfChanged(Path.Combine(project.GeneratedDirectory, files.Screen), bitmap.Screen);
+                WriteIfChanged(Path.Combine(project.GeneratedDirectory, files.Screen), bitmap.IsFli ? FliScreenFile(bitmap) : bitmap.Screen);
                 WriteIfChanged(Path.Combine(project.GeneratedDirectory, files.Colors), bitmap.ColorRam);
                 WriteIfChanged(Path.Combine(project.GeneratedDirectory, asmName), Encoding.UTF8.GetBytes(asm));
                 imports.Add(asmName);
@@ -178,6 +178,18 @@ public static class AssetPipeline
 
         WriteIfChanged(Path.Combine(project.GeneratedDirectory, AssetsInclude), Encoding.UTF8.GetBytes(include.ToString()));
         return diagnostics;
+    }
+
+    /// <summary>The 8 FLI screens, each padded to the 1 KB the VIC-II steps through.</summary>
+    private static byte[] FliScreenFile(C64Bitmap bitmap)
+    {
+        var bytes = new byte[8 * 1024];
+        for (var n = 0; n < 8; n++)
+        {
+            Array.Copy(bitmap.FliScreens!, n * C64Bitmap.Cells, bytes, n * 1024, C64Bitmap.Cells);
+        }
+
+        return bytes;
     }
 
     public static IEnumerable<string> FindAssets(KickProject project, string extension)

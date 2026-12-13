@@ -10,6 +10,15 @@ public enum BitmapMode
 
     /// <summary>160x200 double-wide pixels, 3 colours per 4x8 cell (screen RAM and colour RAM) plus the shared background.</summary>
     Multicolor,
+
+    /// <summary>
+    /// Multicolour FLI: a new screen RAM every raster line, so 2 colours per 4x1 strip, plus colour RAM per 4x8 cell and
+    /// the shared background. The leftmost 3 columns can't be used (the FLI bug).
+    /// </summary>
+    Fli,
+
+    /// <summary>Hires FLI (AFLI): 2 colours per 8x1 strip from 8 screens. The leftmost 3 columns can't be used.</summary>
+    Afli,
 }
 
 /// <summary>
@@ -51,31 +60,60 @@ public sealed class C64Bitmap
     /// <summary>Colour RAM: multicolour bit pair 11 (low nibble).</summary>
     public byte[] ColorRam { get; set; } = new byte[Cells];
 
+    /// <summary>FLI and AFLI: 8 screens of 1000 bytes; screen n holds the colours of line n of every cell.</summary>
+    public byte[]? FliScreens { get; set; }
+
+    /// <summary>The leftmost columns the FLI bug spoils: the VIC-II shows light grey there instead of screen colours.</summary>
+    public const int FliBugColumns = 3;
+
+    /// <summary>The VIC-II can't force a badline below raster $f7, so FLI lines 197-199 reuse the colours of line 196.</summary>
+    public const int FliLastLine = 196;
+
     [JsonIgnore]
-    public int Width => Mode == BitmapMode.Hires ? 320 : 160;
+    public bool IsFli => Mode is BitmapMode.Fli or BitmapMode.Afli;
+
+    /// <summary>Double-wide pixels with bit pairs: multicolour and FLI.</summary>
+    [JsonIgnore]
+    public bool IsMulticolorLayout => Mode is BitmapMode.Multicolor or BitmapMode.Fli;
+
+    [JsonIgnore]
+    public int Width => IsMulticolorLayout ? 160 : 320;
 
     [JsonIgnore]
     public int Height => 200;
 
     /// <summary>Pixels per cell across: 8 in hires, 4 in multicolour.</summary>
     [JsonIgnore]
-    public int CellWidth => Mode == BitmapMode.Hires ? 8 : 4;
+    public int CellWidth => IsMulticolorLayout ? 4 : 8;
 
     /// <summary>Colour slots per cell: hires 0-1, multicolour 0-3 (0 is the shared background).</summary>
     [JsonIgnore]
-    public int SlotCount => Mode == BitmapMode.Hires ? 2 : 4;
+    public int SlotCount => IsMulticolorLayout ? 4 : 2;
 
     public static C64Bitmap CreateDefault(BitmapMode mode = BitmapMode.Multicolor)
     {
         var bitmap = new C64Bitmap { Mode = mode, BorderColor = 0, BackgroundColor = 0 };
 
         // Something to draw with: hires cells are white on black; multicolour cells offer white, light grey and grey.
-        Array.Fill(bitmap.Screen, mode == BitmapMode.Hires ? (byte)0x10 : (byte)0x1f);
+        var hires = mode is BitmapMode.Hires or BitmapMode.Afli;
+        Array.Fill(bitmap.Screen, hires ? (byte)0x10 : (byte)0x1f);
         Array.Fill(bitmap.ColorRam, (byte)12);
+        if (bitmap.IsFli)
+        {
+            bitmap.FliScreens = new byte[8 * Cells];
+            Array.Fill(bitmap.FliScreens, hires ? (byte)0x10 : (byte)0x1f);
+        }
+
         return bitmap;
     }
 
-    public static int CellOf(int x, int y, BitmapMode mode) => ((y / 8) * Columns) + (x / (mode == BitmapMode.Hires ? 8 : 4));
+    /// <summary>The FLI screen (0-7) that colours raster line <paramref name="y"/> of the picture.</summary>
+    public static int FliScreenOf(int y) => Math.Min(y, FliLastLine) & 7;
+
+    /// <summary>Whether pixel x sits in the FLI bug columns, where only the background (multicolour) shows correctly.</summary>
+    public bool InFliBug(int x) => IsFli && x / CellWidth < FliBugColumns;
+
+    public static int CellOf(int x, int y, BitmapMode mode) => ((y / 8) * Columns) + (x / (mode is BitmapMode.Multicolor or BitmapMode.Fli ? 4 : 8));
 
     public int CellOf(int x, int y) => CellOf(x, y, Mode);
 
@@ -83,13 +121,13 @@ public sealed class C64Bitmap
     public int GetSlot(int x, int y)
     {
         var b = Bitmap[(CellOf(x, y) * 8) + (y & 7)];
-        return Mode == BitmapMode.Hires ? (b >> (7 - (x & 7))) & 1 : (b >> (6 - ((x & 3) * 2))) & 3;
+        return IsMulticolorLayout ? (b >> (6 - ((x & 3) * 2))) & 3 : (b >> (7 - (x & 7))) & 1;
     }
 
     public void SetSlot(int x, int y, int slot)
     {
         var i = (CellOf(x, y) * 8) + (y & 7);
-        if (Mode == BitmapMode.Hires)
+        if (!IsMulticolorLayout)
         {
             var mask = 1 << (7 - (x & 7));
             Bitmap[i] = (byte)(slot != 0 ? Bitmap[i] | mask : Bitmap[i] & ~mask);
@@ -101,54 +139,113 @@ public sealed class C64Bitmap
         }
     }
 
-    /// <summary>The C64 colour that slot <paramref name="slot"/> shows in cell <paramref name="cell"/>.</summary>
-    public byte SlotColor(int cell, int slot)
+    /// <summary>The C64 colour that slot <paramref name="slot"/> shows in cell <paramref name="cell"/> (line 0 of the cell for FLI).</summary>
+    public byte SlotColor(int cell, int slot) => SlotColor(cell, cell / Columns * 8, slot);
+
+    /// <summary>The C64 colour that slot <paramref name="slot"/> shows in cell <paramref name="cell"/> on picture line <paramref name="y"/>.</summary>
+    public byte SlotColor(int cell, int y, int slot)
     {
-        if (Mode == BitmapMode.Hires)
+        var screen = ScreenByte(cell, y);
+        if (!IsMulticolorLayout)
         {
-            return (byte)(slot != 0 ? Screen[cell] >> 4 : Screen[cell] & 15);
+            return (byte)(slot != 0 ? screen >> 4 : screen & 15);
         }
 
         return slot switch
         {
-            1 => (byte)(Screen[cell] >> 4),
-            2 => (byte)(Screen[cell] & 15),
+            1 => (byte)(screen >> 4),
+            2 => (byte)(screen & 15),
             3 => (byte)(ColorRam[cell] & 15),
             _ => (byte)(BackgroundColor & 15),
         };
     }
 
     /// <summary>Sets the colour of a cell's slot. Slot 0 of a multicolour bitmap is the shared background, so it is left alone.</summary>
-    public void SetSlotColor(int cell, int slot, byte colour)
+    public void SetSlotColor(int cell, int slot, byte colour) => SetSlotColor(cell, cell / Columns * 8, slot, colour);
+
+    /// <summary>
+    /// Sets the colour of a slot for the pixels of cell <paramref name="cell"/> that share line <paramref name="y"/>'s colours
+    /// (the whole cell, except FLI screen colours, which belong to one line). Multicolour slot 0 is the shared background, so it is left alone.
+    /// </summary>
+    public void SetSlotColor(int cell, int y, int slot, byte colour)
     {
         colour &= 15;
-        if (Mode == BitmapMode.Hires)
+        var (array, index) = ScreenLocation(cell, y);
+        if (!IsMulticolorLayout)
         {
-            Screen[cell] = (byte)(slot != 0 ? (Screen[cell] & 0x0f) | (colour << 4) : (Screen[cell] & 0xf0) | colour);
+            array[index] = (byte)(slot != 0 ? (array[index] & 0x0f) | (colour << 4) : (array[index] & 0xf0) | colour);
             return;
         }
 
         switch (slot)
         {
-            case 1: Screen[cell] = (byte)((Screen[cell] & 0x0f) | (colour << 4)); break;
-            case 2: Screen[cell] = (byte)((Screen[cell] & 0xf0) | colour); break;
+            case 1: array[index] = (byte)((array[index] & 0x0f) | (colour << 4)); break;
+            case 2: array[index] = (byte)((array[index] & 0xf0) | colour); break;
             case 3: ColorRam[cell] = colour; break;
         }
     }
 
-    public byte GetColor(int x, int y) => SlotColor(CellOf(x, y), GetSlot(x, y));
+    private byte ScreenByte(int cell, int y)
+    {
+        var (array, index) = ScreenLocation(cell, y);
+        return array[index];
+    }
+
+    private (byte[] Array, int Index) ScreenLocation(int cell, int y) =>
+        IsFli ? (FliScreens ??= NewFliScreens(), (FliScreenOf(y) * Cells) + cell) : (Screen, cell);
+
+    private byte[] NewFliScreens()
+    {
+        var screens = new byte[8 * Cells];
+        for (var n = 0; n < 8; n++)
+        {
+            Screen.CopyTo(screens, n * Cells);
+        }
+
+        return screens;
+    }
+
+    /// <summary>Whether a slot's colour is shared by the whole cell (true), or only by the lines that use the same FLI screen.</summary>
+    public bool SlotIsCellWide(int slot) => !IsFli || (IsMulticolorLayout && slot is 0 or 3);
+
+    /// <summary>
+    /// The colour pixel (x, y) shows. In the FLI bug columns that is what the VIC-II shows: light grey,
+    /// except multicolour background pixels.
+    /// </summary>
+    public byte GetColor(int x, int y)
+    {
+        var slot = GetSlot(x, y);
+        if (InFliBug(x))
+        {
+            return IsMulticolorLayout && slot == 0 ? (byte)(BackgroundColor & 15) : (byte)15;
+        }
+
+        return SlotColor(CellOf(x, y), y, slot);
+    }
 
     /// <summary>How many pixels of each slot a cell uses.</summary>
-    public int[] SlotUse(int cell)
+    public int[] SlotUse(int cell) => SlotUse(cell, cell / Columns * 8);
+
+    /// <summary>
+    /// How many pixels use each slot's colour as seen from line <paramref name="y"/>: cell-wide slots count the whole cell,
+    /// FLI screen slots only the lines that share line y's screen.
+    /// </summary>
+    public int[] SlotUse(int cell, int y)
     {
         var use = new int[SlotCount];
         var cx = cell % Columns * CellWidth;
         var cy = cell / Columns * 8;
-        for (var y = 0; y < 8; y++)
+        var screen = FliScreenOf(y);
+        for (var line = 0; line < 8; line++)
         {
+            var sameScreen = !IsFli || FliScreenOf(cy + line) == screen;
             for (var x = 0; x < CellWidth; x++)
             {
-                use[GetSlot(cx + x, cy + y)]++;
+                var s = GetSlot(cx + x, cy + line);
+                if (sameScreen || SlotIsCellWide(s))
+                {
+                    use[s]++;
+                }
             }
         }
 
@@ -165,13 +262,18 @@ public sealed class C64Bitmap
         colour &= 15;
         var cell = CellOf(x, y);
         changed = false;
-        var slot = FindSlot(cell, colour);
+        if (InFliBug(x))
+        {
+            return false;
+        }
+
+        var slot = FindSlot(cell, y, colour);
         var clash = false;
         if (slot < 0)
         {
-            var use = SlotUse(cell);
+            var use = SlotUse(cell, y);
             var current = GetSlot(x, y);
-            var first = Mode == BitmapMode.Multicolor ? 1 : 0;
+            var first = IsMulticolorLayout ? 1 : 0;
 
             // A slot only this pixel uses is free too.
             use[current]--;
@@ -186,7 +288,7 @@ public sealed class C64Bitmap
 
             clash = use[best] > 0;
             slot = best;
-            SetSlotColor(cell, slot, colour);
+            SetSlotColor(cell, y, slot, colour);
             changed = true;
         }
 
@@ -200,12 +302,15 @@ public sealed class C64Bitmap
     }
 
     /// <summary>The slot of a cell that shows <paramref name="colour"/>, or -1.</summary>
-    public int FindSlot(int cell, byte colour)
+    public int FindSlot(int cell, byte colour) => FindSlot(cell, cell / Columns * 8, colour);
+
+    /// <summary>The slot that shows <paramref name="colour"/> on line <paramref name="y"/> of a cell, or -1.</summary>
+    public int FindSlot(int cell, int y, byte colour)
     {
         // Prefer the background in multicolour (it costs nothing), then the cell's own slots.
         for (var s = 0; s < SlotCount; s++)
         {
-            if (SlotColor(cell, s) == colour)
+            if (SlotColor(cell, y, s) == colour)
             {
                 return s;
             }
@@ -272,19 +377,19 @@ public sealed class C64Bitmap
 
         var old = Colors();
         var oldWidth = Width;
-        var picture = Mode;
         Mode = mode;
         Array.Clear(Bitmap);
 
         // Start every cell from the background colour, so painting the old picture back claims slots as needed.
         Array.Fill(Screen, (byte)((BackgroundColor << 4) | BackgroundColor));
         Array.Fill(ColorRam, BackgroundColor);
+        FliScreens = IsFli ? NewFliScreens() : null;
 
         for (var y = 0; y < Height; y++)
         {
             for (var x = 0; x < Width; x++)
             {
-                var sx = picture == BitmapMode.Hires ? x * 2 : x / 2;
+                var sx = oldWidth == Width ? x : oldWidth > Width ? x * 2 : x / 2;
                 Paint(x, y, old[(y * oldWidth) + Math.Min(sx, oldWidth - 1)], out _);
             }
         }
@@ -372,6 +477,7 @@ public sealed class C64Bitmap
         Bitmap = Fit(Bitmap, BitmapSize);
         Screen = Fit(Screen, Cells);
         ColorRam = Fit(ColorRam, Cells);
+        FliScreens = IsFli ? (FliScreens is null ? NewFliScreens() : Fit(FliScreens, 8 * Cells)) : null;
         BorderColor &= 15;
         BackgroundColor &= 15;
     }
