@@ -119,6 +119,117 @@ public sealed class SpriteAnimation
     public int Fps { get; set; } = 8;
 }
 
+/// <summary>
+/// One layer of a <see cref="SpriteObject"/>: a grid of sprites (row by row) drawn at an offset from the object's corner.
+/// </summary>
+public sealed class SpriteLayer
+{
+    /// <summary>Sprite indexes, Columns x Rows, row by row.</summary>
+    public List<int> Sprites { get; set; } = [];
+
+    /// <summary>Offset in hires pixels (overlays are often shifted by a pixel or two).</summary>
+    public int OffsetX { get; set; }
+
+    public int OffsetY { get; set; }
+}
+
+/// <summary>
+/// A big object made of several sprites: panels side by side and below each other (such as 2x2 for 48x42 pixels), and
+/// stacked layers on top of each other (such as a hires outline over a multicolour body for more colours).
+/// Layers are listed front first: give them the lowest hardware sprite numbers, because lower sprites are drawn in front.
+/// </summary>
+public sealed class SpriteObject
+{
+    public const int MaxSide = 4;
+    public const int MaxLayers = 4;
+
+    public string Name { get; set; } = "object";
+
+    public int Columns { get; set; } = 2;
+
+    public int Rows { get; set; } = 2;
+
+    /// <summary>Front layer first.</summary>
+    public List<SpriteLayer> Layers { get; set; } = [];
+
+    [JsonIgnore]
+    public int SpriteCount => Columns * Rows * Layers.Count;
+
+    /// <summary>Width and height in hires pixels, including layer offsets.</summary>
+    [JsonIgnore]
+    public (int Width, int Height) Size =>
+        Layers.Count == 0 ? (Columns * Sprite.Width, Rows * Sprite.Height)
+        : ((Columns * Sprite.Width) + Layers.Max(l => l.OffsetX) - Math.Min(0, Layers.Min(l => l.OffsetX)),
+           (Rows * Sprite.Height) + Layers.Max(l => l.OffsetY) - Math.Min(0, Layers.Min(l => l.OffsetY)));
+
+    /// <summary>The top-left corner of the drawing in object coordinates (negative when a layer is shifted up or left).</summary>
+    [JsonIgnore]
+    public (int X, int Y) Origin => Layers.Count == 0 ? (0, 0) : (Math.Min(0, Layers.Min(l => l.OffsetX)), Math.Min(0, Layers.Min(l => l.OffsetY)));
+
+    /// <summary>
+    /// The sprite and its pixel under a hires point (object coordinates) on a layer, or null outside it.
+    /// Multicolour sprites return their double-wide pixel column.
+    /// </summary>
+    public (int Sprite, int X, int Y)? Locate(SpriteSheet sheet, int layer, int x, int y)
+    {
+        if (layer < 0 || layer >= Layers.Count)
+        {
+            return null;
+        }
+
+        var l = Layers[layer];
+        x -= l.OffsetX;
+        y -= l.OffsetY;
+        if (x < 0 || y < 0 || x >= Columns * Sprite.Width || y >= Rows * Sprite.Height)
+        {
+            return null;
+        }
+
+        var cell = ((y / Sprite.Height) * Columns) + (x / Sprite.Width);
+        if (cell >= l.Sprites.Count || l.Sprites[cell] < 0 || l.Sprites[cell] >= sheet.Sprites.Count)
+        {
+            return null;
+        }
+
+        var index = l.Sprites[cell];
+        var px = x % Sprite.Width;
+        return (index, sheet.Sprites[index].Multicolor ? px / 2 : px, y % Sprite.Height);
+    }
+
+    /// <summary>The C64 colour seen at a hires point: the front-most layer with a set pixel, or null for background.</summary>
+    public byte? ColourAt(SpriteSheet sheet, int x, int y, int onlyLayer = -1)
+    {
+        for (var layer = 0; layer < Layers.Count; layer++)
+        {
+            if (onlyLayer >= 0 && layer != onlyLayer)
+            {
+                continue;
+            }
+
+            if (Locate(sheet, layer, x, y) is { } hit)
+            {
+                var sprite = sheet.Sprites[hit.Sprite];
+                var value = sprite.GetPixel(hit.X, hit.Y);
+                if (value != 0)
+                {
+                    return SpriteSheet.ColourOf(sheet, sprite, value);
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>Points sprite indexes at their new places after sprites are removed or reordered (-1 = removed).</summary>
+    public void Remap(Func<int, int> map)
+    {
+        foreach (var layer in Layers)
+        {
+            layer.Sprites = layer.Sprites.Select(map).ToList();
+        }
+    }
+}
+
 /// <summary>A <c>.sprites.json</c> asset: sprites that share the background and the two multicolour registers.</summary>
 public sealed class SpriteSheet
 {
@@ -142,6 +253,163 @@ public sealed class SpriteSheet
 
     public List<SpriteAnimation> Animations { get; set; } = [];
 
+    /// <summary>Objects made of several sprites (panels and stacked layers).</summary>
+    public List<SpriteObject> Objects { get; set; } = [];
+
+    /// <summary>The C64 colour of a pixel value (0 is the background).</summary>
+    public static byte ColourOf(SpriteSheet sheet, Sprite sprite, int value) => sprite.Multicolor
+        ? value switch { 1 => sheet.MultiColor1, 2 => sprite.Color, 3 => sheet.MultiColor2, _ => sheet.BackgroundColor }
+        : value != 0 ? sprite.Color : sheet.BackgroundColor;
+
+    /// <summary>
+    /// Adds an object with new, empty sprites: <paramref name="layers"/> layers of columns x rows, front layer first.
+    /// <paramref name="multicolor"/> gives each layer's mode.
+    /// </summary>
+    public SpriteObject AddObject(string name, int columns, int rows, IReadOnlyList<bool> multicolor, IReadOnlyList<byte> colors)
+    {
+        columns = Math.Clamp(columns, 1, SpriteObject.MaxSide);
+        rows = Math.Clamp(rows, 1, SpriteObject.MaxSide);
+        var obj = new SpriteObject { Name = name, Columns = columns, Rows = rows };
+        for (var l = 0; l < Math.Clamp(multicolor.Count, 1, SpriteObject.MaxLayers); l++)
+        {
+            var layer = new SpriteLayer();
+            for (var r = 0; r < rows; r++)
+            {
+                for (var c = 0; c < columns; c++)
+                {
+                    var suffix = multicolor.Count > 1 ? $"_l{l + 1}" : string.Empty;
+                    layer.Sprites.Add(Sprites.Count);
+                    Sprites.Add(new Sprite
+                    {
+                        Name = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{name}{suffix}_{r}_{c}"),
+                        Multicolor = multicolor[l],
+                        Color = colors[Math.Min(l, colors.Count - 1)],
+                    });
+                }
+            }
+
+            obj.Layers.Add(layer);
+        }
+
+        Objects.Add(obj);
+        return obj;
+    }
+
+    /// <summary>Adds a layer of new, empty sprites behind the object's other layers. Returns false at <see cref="SpriteObject.MaxLayers"/>.</summary>
+    public bool AddLayer(SpriteObject obj, bool multicolor, byte color)
+    {
+        if (obj.Layers.Count >= SpriteObject.MaxLayers)
+        {
+            return false;
+        }
+
+        var layer = new SpriteLayer();
+        var number = obj.Layers.Count + 1;
+        for (var r = 0; r < obj.Rows; r++)
+        {
+            for (var c = 0; c < obj.Columns; c++)
+            {
+                layer.Sprites.Add(Sprites.Count);
+                Sprites.Add(new Sprite
+                {
+                    Name = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{obj.Name}_l{number}_{r}_{c}"),
+                    Multicolor = multicolor,
+                    Color = color,
+                });
+            }
+        }
+
+        obj.Layers.Add(layer);
+        return true;
+    }
+
+    /// <summary>Removes a layer and its sprites. The last layer of an object stays.</summary>
+    public bool RemoveLayer(SpriteObject obj, int layer)
+    {
+        if (obj.Layers.Count <= 1 || layer < 0 || layer >= obj.Layers.Count)
+        {
+            return false;
+        }
+
+        var sprites = obj.Layers[layer].Sprites.Where(i => i >= 0).ToList();
+        obj.Layers.RemoveAt(layer);
+        if (sprites.Count >= Sprites.Count)
+        {
+            sprites.Remove(sprites.Min());
+        }
+
+        RemoveSprites(sprites);
+        return true;
+    }
+
+    /// <summary>Copies an object and its sprites (for the next animation frame of a big object).</summary>
+    public SpriteObject CopyObject(SpriteObject source, string name)
+    {
+        var copy = new SpriteObject { Name = name, Columns = source.Columns, Rows = source.Rows };
+        foreach (var layer in source.Layers)
+        {
+            var newLayer = new SpriteLayer { OffsetX = layer.OffsetX, OffsetY = layer.OffsetY };
+            foreach (var index in layer.Sprites)
+            {
+                if (index < 0 || index >= Sprites.Count)
+                {
+                    newLayer.Sprites.Add(-1);
+                    continue;
+                }
+
+                var sprite = Sprites[index].Clone();
+                sprite.Name = name + sprite.Name[(sprite.Name.StartsWith(source.Name, StringComparison.Ordinal) ? source.Name.Length : 0)..];
+                newLayer.Sprites.Add(Sprites.Count);
+                Sprites.Add(sprite);
+            }
+
+            copy.Layers.Add(newLayer);
+        }
+
+        Objects.Add(copy);
+        return copy;
+    }
+
+    /// <summary>Removes sprites, fixing animations and objects that point at later sprites.</summary>
+    public void RemoveSprites(IEnumerable<int> indexes)
+    {
+        var remove = indexes.Where(i => i >= 0 && i < Sprites.Count).ToHashSet();
+        var map = new int[Sprites.Count];
+        var next = 0;
+        for (var i = 0; i < Sprites.Count; i++)
+        {
+            map[i] = remove.Contains(i) ? -1 : next++;
+        }
+
+        Sprites = Sprites.Where((_, i) => !remove.Contains(i)).ToList();
+        int Map(int i) => i >= 0 && i < map.Length ? map[i] : -1;
+        foreach (var anim in Animations)
+        {
+            anim.Frames = anim.Frames.Select(Map).Where(f => f >= 0).ToList();
+        }
+
+        foreach (var obj in Objects)
+        {
+            obj.Remap(Map);
+        }
+    }
+
+    /// <summary>Swaps two sprites, fixing animations and objects.</summary>
+    public void SwapSprites(int a, int b)
+    {
+        (Sprites[a], Sprites[b]) = (Sprites[b], Sprites[a]);
+        int Map(int f) => f == a ? b : f == b ? a : f;
+        foreach (var anim in Animations)
+        {
+            anim.Frames = anim.Frames.Select(Map).ToList();
+        }
+
+        foreach (var obj in Objects)
+        {
+            obj.Remap(Map);
+        }
+    }
+
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
@@ -158,6 +426,25 @@ public sealed class SpriteSheet
     public static SpriteSheet FromJson(string json)
     {
         var sheet = JsonSerializer.Deserialize<SpriteSheet>(json, JsonOptions) ?? throw new InvalidDataException("Empty sprite file.");
+        sheet.Objects ??= [];
+        foreach (var obj in sheet.Objects)
+        {
+            obj.Columns = Math.Clamp(obj.Columns, 1, SpriteObject.MaxSide);
+            obj.Rows = Math.Clamp(obj.Rows, 1, SpriteObject.MaxSide);
+            obj.Layers = (obj.Layers ?? []).Where(l => l is not null).Take(SpriteObject.MaxLayers).ToList();
+            foreach (var layer in obj.Layers)
+            {
+                layer.Sprites = (layer.Sprites ?? []).Select(i => i >= 0 && i < sheet.Sprites.Count ? i : -1).ToList();
+                while (layer.Sprites.Count < obj.Columns * obj.Rows)
+                {
+                    layer.Sprites.Add(-1);
+                }
+
+                layer.OffsetX = Math.Clamp(layer.OffsetX, -Sprite.Width, Sprite.Width);
+                layer.OffsetY = Math.Clamp(layer.OffsetY, -Sprite.Height, Sprite.Height);
+            }
+        }
+
         foreach (var sprite in sheet.Sprites)
         {
             if (sprite.Data.Length != Sprite.DataSize)

@@ -73,7 +73,54 @@ public static class SpriteExporter
             sb.AppendLine(frames.Count == 0 ? "0" : string.Join(", ", frames.Select(f => string.Create(CultureInfo.InvariantCulture, $"{upper}_POINTER + {f}"))));
         }
 
+        var objectNames = AssetNames.UniqueIdentifiers(sheet.Objects.Select(o => o.Name));
+        for (var o = 0; o < sheet.Objects.Count; o++)
+        {
+            var obj = sheet.Objects[o];
+            var oid = $"{id}_{objectNames[o]}";
+            var oup = oid.ToUpperInvariant();
+            var parts = ObjectParts(sheet, obj);
+            var (w, h) = obj.Size;
+            sb.AppendLine(CultureInfo.InvariantCulture, $"// Object {obj.Name}: {obj.Columns}x{obj.Rows} sprites, {obj.Layers.Count} layer(s), front layer first.");
+            sb.AppendLine("// Show part n in hardware sprite (first + n) at (x + _x[n], y + _y[n]): lower sprite numbers are drawn in front.");
+            sb.AppendLine(CultureInfo.InvariantCulture, $".label {oup}_SPRITES = {parts.Count}");
+            sb.AppendLine(CultureInfo.InvariantCulture, $".label {oup}_WIDTH = {w}");
+            sb.AppendLine(CultureInfo.InvariantCulture, $".label {oup}_HEIGHT = {h}");
+            var mc = parts.Select((p, i) => sheet.Sprites[p.Sprite].Multicolor ? 1 << i : 0).Sum();
+            sb.AppendLine(CultureInfo.InvariantCulture, $".label {oup}_MULTICOLOR = %{Convert.ToString(mc & 0xff, 2).PadLeft(8, '0')}   // $d01c bits when the parts use sprites 0 up");
+            string List(IEnumerable<string> items)
+            {
+                var list = items.ToList();
+                return list.Count == 0 ? "0" : string.Join(", ", list);
+            }
+
+            sb.AppendLine(CultureInfo.InvariantCulture, $"{oid}_pointers: .byte {List(parts.Select(p => string.Create(CultureInfo.InvariantCulture, $"{upper}_POINTER + {p.Sprite}")))}");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"{oid}_x: .byte {List(parts.Select(p => p.X.ToString(CultureInfo.InvariantCulture)))}");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"{oid}_y: .byte {List(parts.Select(p => p.Y.ToString(CultureInfo.InvariantCulture)))}");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"{oid}_colors: .byte {List(parts.Select(p => sheet.Sprites[p.Sprite].Color.ToString(CultureInfo.InvariantCulture)))}");
+        }
+
         return sb.ToString();
+    }
+
+    /// <summary>The sprites of an object in hardware order (front layer first, row by row), with pixel offsets from its corner.</summary>
+    public static List<(int Sprite, int X, int Y)> ObjectParts(SpriteSheet sheet, SpriteObject obj)
+    {
+        var (ox, oy) = obj.Origin;
+        var parts = new List<(int, int, int)>();
+        foreach (var layer in obj.Layers)
+        {
+            for (var cell = 0; cell < Math.Min(layer.Sprites.Count, obj.Columns * obj.Rows); cell++)
+            {
+                var index = layer.Sprites[cell];
+                if (index >= 0 && index < sheet.Sprites.Count)
+                {
+                    parts.Add((index, ((cell % obj.Columns) * Sprite.Width) + layer.OffsetX - ox, ((cell / obj.Columns) * Sprite.Height) + layer.OffsetY - oy));
+                }
+            }
+        }
+
+        return parts;
     }
 }
 
