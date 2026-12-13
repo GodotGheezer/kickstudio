@@ -1,0 +1,263 @@
+using KickStudio.Core.Assets;
+using KickStudio.Core.Projects;
+using KickStudio.Core.Sound;
+
+namespace KickStudio.Core.Tests;
+
+public class SoundTests
+{
+    [Fact]
+    public void PatternsEncodeNotesInstrumentsCommandsAndRuns()
+    {
+        var p = Pattern.Create(8);
+        p.Rows[0] = new PatternRow { Note = 48, Instrument = 2 };
+        p.Rows[3] = new PatternRow { Command = 0xf, Param = 4 };
+        p.Rows[4] = new PatternRow { Note = PatternRow.NoteOff };
+        p.Rows[5] = new PatternRow { Note = 50, Instrument = 1, Command = 3, Param = 20 };
+
+        Assert.Equal(
+            [0xc2, 48, 0x81, 0xfe, 4, 0x60, 0x61, 0xc1, 0xf3, 20, 50, 0x81, 0xff],
+            SoundTables.EncodePattern(p));
+
+        // Empty rows run in blocks of up to 64.
+        Assert.Equal([0xbf, 0x83, 0xff], SoundTables.EncodePattern(Pattern.Create(68)));
+    }
+
+    [Fact]
+    public void OrderListsCarryTransposeAndLoop()
+    {
+        var orders = new List<OrderEntry> { new() { Pattern = 1 }, new() { Pattern = 2 }, new() { Pattern = 1, Transpose = -3 } };
+        Assert.Equal([0xa0, 1, 0xa0, 2, 0x9d, 1, 0xff, 2], SoundTables.EncodeOrders(orders, 1));
+        Assert.Equal([0xa0, 1, 2, 0x9d, 1, 0xfe], SoundTables.EncodeOrders(orders, -1));
+    }
+
+    [Fact]
+    public void SongsAndBanksSurviveJson()
+    {
+        var song = Song.CreateDefault();
+        song.Address = "$1000";
+        song.Instruments[0].Wave.Add(new WaveStep { Wave = SidWave.Triangle | SidWave.Ring, Note = 12 });
+        var copy = Song.FromJson(song.ToJson());
+        Assert.Equal(song.ToJson(), copy.ToJson());
+        Assert.Equal(SidWave.Triangle | SidWave.Ring, copy.Instruments[0].Wave[1].Wave);
+
+        var bank = SoundBank.CreateDefault();
+        Assert.Equal(bank.ToJson(), SoundBank.FromJson(bank.ToJson()).ToJson());
+    }
+
+    [Fact]
+    public void NormalizeKeepsValuesInRange()
+    {
+        var ins = new Instrument { PulseLow = 0, PulseHigh = 99999, PulseSpeed = 500, Wave = [], WaveLoop = 7, VibratoSpeed = 0 };
+        ins.Normalize();
+        Assert.Equal(0x80, ins.PulseLow);
+        Assert.Equal(0xf7f, ins.PulseHigh);
+        Assert.Equal(127, ins.PulseSpeed);
+        Assert.Single(ins.Wave);
+        Assert.Equal(-1, ins.WaveLoop);
+        Assert.Equal(1, ins.VibratoSpeed);
+    }
+
+    [Fact]
+    public void FrequencyTablesMatchTheChipClocks()
+    {
+        // A-4 (440 Hz) is note 57: $1d45 on PAL (985248 Hz clock), $1c32 on NTSC (1022727 Hz).
+        Assert.Equal(0x1d45, SoundTables.PalFrequencies[57]);
+        Assert.Equal(0x1c32, SoundTables.NtscFrequencies[57]);
+    }
+
+    [Fact]
+    public void MusicPlaysAndHardRestartsBeforeNotes()
+    {
+        var song = Song.CreateDefault();
+        song.Timing = VideoTiming.Pal;
+        var t = SoundTables.Compile(song, []);
+        var player = new SoundPlayer(t);
+        player.StartMusic(0);
+        player.Play();
+
+        // Row 0: voice 1 plays C-4 with the lead (sawtooth), gate on.
+        Assert.Equal(SoundTables.PalFrequencies[48], player.Registers[0] | (player.Registers[1] << 8));
+        Assert.Equal(0x21, player.Registers[4]);
+        Assert.Equal(song.Instruments[0].AttackDecay, player.Registers[5]);
+        Assert.Equal(0x0f, player.Registers[0x18] & 0x0f);
+
+        // Speed 6: frames 2-5 hold the note; frame 6 is the one before row 1, which has no note on voice 1 (no restart),
+        // but voice 3 has a note on row 2 so it hard-restarts on frame 12.
+        for (var f = 1; f < 12; f++)
+        {
+            player.Play();
+        }
+
+        Assert.Equal(0, player.Registers[14 + 4] & 1);
+        Assert.Equal(0, player.Registers[14 + 5]);
+        Assert.Equal(0, player.Registers[14 + 6]);
+        player.Play();
+        Assert.Equal(1, player.Registers[14 + 4] & 1);
+        Assert.Equal((2, 2), player.Position(2));
+    }
+
+    [Fact]
+    public void EffectsTakeTheirVoiceAndGiveItBack()
+    {
+        var song = Song.CreateDefault();
+        var bank = SoundBank.CreateDefault();
+        var t = SoundTables.Compile(song, [bank]);
+        Assert.Equal(song.Instruments.Count, t.SfxInstrument[0]);
+        var player = new SoundPlayer(t);
+        player.StartMusic(0);
+        player.Play();
+        var musicVoice3 = player.Registers[14 + 4];
+
+        player.PlayEffect(0); // shoot: saw on voice 3, 14 frames, gate 2 frames
+        player.Play();
+        Assert.True(player.EffectPlaying);
+        Assert.Equal(0x21, player.Registers[14 + 4]);
+        Assert.Equal(SoundTables.PalFrequencies[72], player.Registers[14] | (player.Registers[15] << 8));
+        player.Play();
+        Assert.Equal(0x21, player.Registers[14 + 4]); // gate still on (frame 2)
+        player.Play();
+        Assert.Equal(0x20, player.Registers[14 + 4]); // released
+        var f = player.Registers[14] | (player.Registers[15] << 8);
+        Assert.Equal(SoundTables.PalFrequencies[72] - (2 * 120), f); // slides down 120 a frame
+
+        for (var i = 0; i < 11; i++)
+        {
+            player.Play();
+        }
+
+        Assert.False(player.EffectPlaying);
+        Assert.NotEqual(0, musicVoice3);
+    }
+
+    [Fact]
+    public void LowerPriorityEffectsWait()
+    {
+        var bank = SoundBank.CreateDefault(); // shoot (priority 0), explosion (priority 1), pickup (priority 0)
+        var t = SoundTables.Compile(null, [bank]);
+        var player = new SoundPlayer(t);
+        player.PlayEffect(1);
+        player.Play();
+        var explosion = player.Registers[14 + 4];
+        player.PlayEffect(2);
+        player.Play();
+        Assert.Equal(explosion & 0xf0, player.Registers[14 + 4] & 0xf0); // still noise
+        player.PlayEffect(1);
+        player.Play();
+        Assert.Equal(0x81, player.Registers[14 + 4]); // same priority restarts it
+    }
+
+    [Fact]
+    public void FilterAndPulseSweepsRun()
+    {
+        var ins = new Instrument { Filter = SidFilter.LowPass, Resonance = 10, Cutoff = 100, CutoffSpeed = 5, Wave = [new WaveStep()], PulseStart = 0x800, PulseSpeed = 64, PulseHigh = 0x880 };
+        var bank = new SoundBank { Effects = [new SoundEffect { Instrument = ins, Voice = 1, LengthFrames = 50, GateFrames = 50 }] };
+        bank.Normalize();
+        var player = new SoundPlayer(SoundTables.Compile(null, [bank]));
+        player.PlayEffect(0);
+        player.Play();
+        Assert.Equal(100, player.Registers[0x16]);
+        Assert.Equal(0xa2, player.Registers[0x17]); // resonance 10, voice 2 filtered
+        Assert.Equal(0x1f, player.Registers[0x18]);
+        player.Play();
+        Assert.Equal(105, player.Registers[0x16]);
+        Assert.Equal(0x40, player.Registers[7 + 2]);
+        Assert.Equal(0x08, player.Registers[7 + 3]);
+        player.Play();
+        Assert.Equal(0x80, player.Registers[7 + 2]); // reached the high limit
+        player.Play();
+        Assert.Equal(0x40, player.Registers[7 + 2]); // and bounces back
+    }
+
+    [Fact]
+    public void ExportHasThePlayerLabelsAndConstants()
+    {
+        var asm = SoundExporter.ToAssembly(SoundTables.Compile(Song.CreateDefault(), [SoundBank.CreateDefault()]), "x");
+        foreach (var label in new[] { "sound_init:", "sound_play:", "music_start:", "music_stop:", "sfx_play:", ".label SFX_SHOOT = 0", ".label SFX_PICKUP = 2", ".label SUBTUNE_MAIN = 0", "kp_detect1:" })
+        {
+            Assert.Contains(label, asm);
+        }
+
+        Assert.Contains(".label kp_ptr = $fb", asm);
+        Assert.DoesNotContain("DETECT", asm);
+        var pal = SoundExporter.ToAssembly(SoundTables.Compile(new Song { Timing = VideoTiming.Pal }, []), "x", "$1000");
+        Assert.DoesNotContain("kp_detect1", pal);
+        Assert.Contains("* = $1000 \"sound player\"", pal);
+    }
+
+    [Fact]
+    public void SidFilesHaveAPsidHeader()
+    {
+        byte[] prg = [0x00, 0x10, 0x4c, 0x00, 0x10];
+        var sid = SidFile.FromPrg(prg, 3, VideoTiming.Pal, "tune", "me", "2026");
+        Assert.Equal("PSID"u8.ToArray(), sid[..4]);
+        Assert.Equal(0x7c, sid[7]);
+        Assert.Equal([0x10, 0x00, 0x10, 0x03, 0x00, 0x03], sid[0x0a..0x10]);
+        Assert.Equal((byte)'t', sid[0x16]);
+        Assert.Equal(0x34, sid[0x77]); // PAL, 6581 or 8580
+        Assert.Equal(prg, sid[0x7c..]);
+    }
+
+    [Fact]
+    public void TheEmulatorPlaysTheRightPitch()
+    {
+        var ins = new Instrument { AttackDecay = 0, SustainRelease = 0xf0, Wave = [new WaveStep { Wave = SidWave.Pulse }] };
+        var bank = new SoundBank { Effects = [new SoundEffect { Instrument = ins, Note = 57, GateFrames = 200, LengthFrames = 200 }] };
+        bank.Normalize();
+        var preview = new SoundPreview(SoundTables.Compile(null, [bank]));
+        preview.PlayEffect(0);
+        var samples = preview.RenderFrames(100);
+        var crossings = 0;
+        for (var i = 44100 / 2; i < 44100 * 3 / 2; i++)
+        {
+            if (samples[i - 1] < 0 && samples[i] >= 0)
+            {
+                crossings++;
+            }
+        }
+
+        Assert.InRange(crossings, 438, 442); // A-4
+        Assert.True(samples.Max() > 10000);
+    }
+
+    [Fact]
+    public void PreviewKeepsItsPlaceAcrossEdits()
+    {
+        var song = Song.CreateDefault();
+        var preview = new SoundPreview(SoundTables.Compile(song, []));
+        preview.StartMusic(0);
+        preview.RenderFrames(20);
+        var before = preview.Position(0);
+        song.Patterns[0].Rows[10] = new PatternRow { Note = 60, Instrument = 1 };
+        preview.Update(SoundTables.Compile(song, []));
+        Assert.True(preview.MusicPlaying);
+        Assert.Equal(before, preview.Position(0));
+
+        preview.StartMusicAt(0, 0);
+        preview.RenderFrames(1);
+        Assert.Equal(0, preview.OrderEntry(0));
+    }
+
+    [Fact]
+    public void PipelineWritesSoundAsm()
+    {
+        var dir = Directory.CreateTempSubdirectory("kickstudio-sound-").FullName;
+        try
+        {
+            var project = KickProject.Create(dir, "demo");
+            Song.CreateDefault().Save(Path.Combine(dir, "assets", "music.song.json"));
+            SoundBank.CreateDefault().Save(Path.Combine(dir, "assets", "sfx.sound.json"));
+            Assert.Empty(AssetPipeline.Run(project));
+            Assert.Contains("#import \"sound.asm\"", File.ReadAllText(Path.Combine(project.GeneratedDirectory, "assets.asm")));
+            Assert.Contains("music_start:", File.ReadAllText(Path.Combine(project.GeneratedDirectory, "sound.asm")));
+
+            Song.CreateDefault().Save(Path.Combine(dir, "assets", "other.song.json"));
+            var problems = AssetPipeline.Run(project);
+            Assert.Contains(problems, d => d.Message.Contains("one song", StringComparison.Ordinal));
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
+    }
+}

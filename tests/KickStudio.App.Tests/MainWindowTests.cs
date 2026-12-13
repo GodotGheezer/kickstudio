@@ -547,4 +547,89 @@ public class MainWindowTests
         window.Show();
         Assert.Contains("Using Java:", window.DetectedText.Text);
     }
+
+    [AvaloniaFact]
+    public void SoundEditorEditsAndPreviewsEffects()
+    {
+        var dir = Directory.CreateTempSubdirectory("kickstudio-app-").FullName;
+        try
+        {
+            KickProject.Create(dir, "demo");
+            var window = new MainWindow();
+            window.Show();
+            window.TryOpenProject(dir);
+            window.CreateSoundBank(Path.Combine(dir, "assets", "sfx"));
+            var editor = Assert.IsType<KickStudio.App.Sound.SoundEditorView>(window.CurrentAssetEditor);
+            Assert.EndsWith("sfx.sound.json", editor.FilePath);
+            Assert.Equal(3, editor.Bank.Effects.Count);
+            Assert.Equal(0, editor.SelectedIndex);
+
+            editor.PlayCurrent();
+            var samples = new float[4000];
+            editor.Preview.Render(samples);
+            Assert.Contains(samples, s => Math.Abs(s) > 0.01f);
+
+            editor.Save();
+            Assert.False(editor.IsDirty);
+            Assert.Equal(3, KickStudio.Core.Sound.SoundBank.Load(editor.FilePath).Effects.Count);
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
+    }
+
+    [AvaloniaFact]
+    public void TrackerTypesNotesAndPlays()
+    {
+        var dir = Directory.CreateTempSubdirectory("kickstudio-app-").FullName;
+        try
+        {
+            KickProject.Create(dir, "demo");
+            var window = new MainWindow();
+            window.Show();
+            window.TryOpenProject(dir);
+            window.CreateSong(Path.Combine(dir, "assets", "music"));
+            var editor = Assert.IsType<KickStudio.App.Sound.SongEditorView>(window.CurrentAssetEditor);
+            var grid = editor.Grid;
+            Assert.Equal([0, 1, 2], grid.Patterns);
+
+            // Z at octave 4 types C-4 with the current instrument and moves down a row.
+            grid.SetCursor(0, 1, 0);
+            Assert.True(grid.HandleKey(Avalonia.Input.Key.Z, Avalonia.Input.KeyModifiers.None));
+            Assert.Equal(48, editor.Song.Patterns[0].Rows[1].Note);
+            Assert.Equal(0, editor.Song.Patterns[0].Rows[1].Instrument);
+            Assert.Equal(2, grid.CursorRow);
+            Assert.True(editor.IsDirty);
+
+            // A command: F (speed) 03 on row 2.
+            grid.SetCursor(0, 2, 3);
+            grid.HandleKey(Avalonia.Input.Key.F, Avalonia.Input.KeyModifiers.None);
+            grid.SetCursor(0, 2, 5);
+            grid.HandleKey(Avalonia.Input.Key.D3, Avalonia.Input.KeyModifiers.None);
+            Assert.Equal(0xf, editor.Song.Patterns[0].Rows[2].Command);
+            Assert.Equal(3, editor.Song.Patterns[0].Rows[2].Param);
+
+            grid.SetCursor(0, 1, 0);
+            grid.HandleKey(Avalonia.Input.Key.Delete, Avalonia.Input.KeyModifiers.None);
+            Assert.Equal(-1, editor.Song.Patterns[0].Rows[1].Note);
+            editor.Undo();
+            Assert.Equal(48, editor.Song.Patterns[0].Rows[1].Note);
+
+            editor.PlayFromStart();
+            Assert.True(editor.Preview.MusicPlaying);
+            var samples = new float[8000];
+            editor.Preview.Render(samples);
+            Assert.Contains(samples, s => Math.Abs(s) > 0.01f);
+            editor.Stop();
+            Assert.False(editor.Preview.MusicPlaying);
+
+            editor.Save();
+            Assert.Equal(48, KickStudio.Core.Sound.Song.Load(editor.FilePath).Patterns[0].Rows[1].Note);
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
+    }
 }
