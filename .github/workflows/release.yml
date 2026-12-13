@@ -188,13 +188,17 @@ jobs:
           curl -fsSL "https://api.adoptium.net/v3/binary/latest/21/ga/mac/${{ matrix.jre }}/jre/hotspot/normal/eclipse" -o "$RUNNER_TEMP/jre.tar.gz"
           mkdir "$RUNNER_TEMP/jre"
           tar -xzf "$RUNNER_TEMP/jre.tar.gz" -C "$RUNNER_TEMP/jre"
-          mv "$RUNNER_TEMP"/jre/*/Contents/Home "$app/Contents/MacOS/jre"
-          "$app/Contents/MacOS/jre/bin/java" -version
-          # Not notarized: an ad-hoc signature is what lets the app run on Apple Silicon at all.
-          # The JRE's files are read-only, and codesign must rewrite them.
+          # The JRE goes in Contents/Resources: Contents/MacOS may hold only code, and the JRE has licence folders too.
+          mv "$RUNNER_TEMP"/jre/*/Contents/Home "$app/Contents/Resources/jre"
+          "$app/Contents/Resources/jre/bin/java" -version
+          # Not notarized: an ad-hoc signature is what lets the app run on Apple Silicon at all. Sign the code inside
+          # first (the JRE's files are read-only), then the bundle.
           chmod -R u+w "$app"
-          codesign --force --deep --sign - "$app"
-          codesign --verify --deep "$app"
+          find "$app/Contents" -type f -print0 | while IFS= read -r -d '' f; do
+            if file -b "$f" | grep -q "Mach-O"; then codesign --force --sign - "$f"; fi
+          done
+          codesign --force --sign - "$app"
+          codesign --verify --strict --verbose=2 "$app"
       - name: Samples, licence and read-me
         run: |
           mkdir publish/KickStudio/examples
