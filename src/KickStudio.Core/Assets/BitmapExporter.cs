@@ -41,7 +41,7 @@ public static class BitmapExporter
     public const int FliBitmap = 0x6000;
 
     /// <summary>The most the FLI colour data, tables and display code can reach.</summary>
-    public const int FliCodeEnd = 0x87ff;
+    public const int FliCodeEnd = 0x8bff;
 
     /// <summary>
     /// Raster lines the FLI loop runs for: 200 picture lines start at raster $33, the loop at $30, and the VIC-II stops
@@ -138,6 +138,7 @@ public static class BitmapExporter
         Line($".label {upper}_BORDER = {bitmap.BorderColor}          // $d020");
         Line($".label {upper}_BG = {bitmap.BackgroundColor}              // $d021");
         Line($".label {upper}_D016 = ${(multicolor ? 0x18 : 0x08):x2}");
+        Line($"// Timing: {bitmap.Timing switch { VideoTiming.Pal => "PAL only", VideoTiming.Ntsc => "NTSC only", _ => "detects PAL or NTSC at start" }}.");
         sb.AppendLine();
         Line($"* = ${FliScreens:x4} \"{baseName} FLI screens\"");
         Line($"{id}_screens: .import binary \"{files.Screen}\"   // 8 screens of 1 KB");
@@ -148,10 +149,26 @@ public static class BitmapExporter
             Line($"{id}_colors: .import binary \"{files.Colors}\"");
         }
 
-        Code(".align $100");
-        Line($"{id}_fli_d018: .fill {FliLoopLines}, $08 | (((i + 3) & 7) << 4)   // screen for each line, bitmap at +$2000");
-        Code(".align $100");
-        Line($"{id}_fli_d011: .fill {FliLoopLines}, $38 | ((i + 6) & 7)          // force a badline on the next line, early enough to avoid a DMA delay");
+        // Timing per machine, found with a sweep in VICE x64sc: PAL lines have 63 cycles, NTSC 65 (one extra nop in the loop).
+        var variants = new List<(string Name, int Ldx, int D018Offset, int D011Offset, int Nops)>();
+        if (bitmap.Timing != VideoTiming.Ntsc)
+        {
+            variants.Add(("pal", 8, 3, 6, 0));
+        }
+
+        if (bitmap.Timing != VideoTiming.Pal)
+        {
+            variants.Add(("ntsc", 9, 6, 1, 1));
+        }
+
+        foreach (var v in variants)
+        {
+            Code(".align $100");
+            Line($"{id}_fli_d018_{v.Name}: .fill {FliLoopLines}, $08 | (((i + {v.D018Offset}) & 7) << 4)   // {v.Name.ToUpperInvariant()}: screen for each line");
+            Code(".align $100");
+            Line($"{id}_fli_d011_{v.Name}: .fill {FliLoopLines}, $38 | ((i + {v.D011Offset}) & 7)          // {v.Name.ToUpperInvariant()}: force a badline on the next line");
+        }
+
         Code(".align $100    // keeps the timed code inside one page, so no branch or table read costs an extra cycle");
         Line($"{id}_fli_irq1:            // raster $2d: set up a second interrupt to get a stable start");
         Code("        pha");
@@ -159,33 +176,46 @@ public static class BitmapExporter
         Code("        pha");
         Code("        tya");
         Code("        pha");
-        Line($"        lda #<{id}_fli_irq2");
+        Line($"{id}_fli_irq2_lo:");
+        Line($"        lda #<{id}_fli_irq2_{variants[0].Name}");
         Code("        sta $fffe");
-        Line($"        lda #>{id}_fli_irq2");
+        Line($"{id}_fli_irq2_hi:");
+        Line($"        lda #>{id}_fli_irq2_{variants[0].Name}");
         Code("        sta $ffff");
         Code("        inc $d012");
         Code("        asl $d019");
         Code("        tsx");
         Code("        cli");
         Code("        .fill 20, $ea      // nop: the second interrupt hits one of these");
-        Line($"{id}_fli_irq2:");
-        Code("        txs");
-        Code("        ldx #8");
-        Code("!:      dex");
-        Code("        bne !-");
-        Code("        bit $ea");
-        Code("        lda $d012");
-        Code("        cmp $d012          // one cycle more or less: removes the last cycle of jitter");
-        Code("        beq !+");
-        Code("!:      ldx #0");
-        Line($"{id}_fli_loop:              // 23 cycles: one raster line with a badline");
-        Line($"        lda {id}_fli_d018, x");
-        Code("        sta $d018");
-        Line($"        lda {id}_fli_d011, x");
-        Code("        sta $d011");
-        Code("        inx");
-        Line($"        cpx #{FliLoopLines}");
-        Line($"        bne {id}_fli_loop");
+        foreach (var v in variants)
+        {
+            Line($"{id}_fli_irq2_{v.Name}:");
+            Code("        txs");
+            Line($"        ldx #{v.Ldx}");
+            Code("!:      dex");
+            Code("        bne !-");
+            Code("        bit $ea");
+            Code("        lda $d012");
+            Code("        cmp $d012          // one cycle more or less: removes the last cycle of jitter");
+            Code("        beq !+");
+            Code("!:      ldx #0");
+            Line($"{id}_fli_loop_{v.Name}:              // {23 + (2 * v.Nops)} cycles: one {v.Name.ToUpperInvariant()} raster line with a badline");
+            Line($"        lda {id}_fli_d018_{v.Name}, x");
+            Code("        sta $d018");
+            Line($"        lda {id}_fli_d011_{v.Name}, x");
+            Code("        sta $d011");
+            for (var n = 0; n < v.Nops; n++)
+            {
+                Code("        nop");
+            }
+
+            Code("        inx");
+            Line($"        cpx #{FliLoopLines}");
+            Line($"        bne {id}_fli_loop_{v.Name}");
+            Line($"        jmp {id}_fli_done");
+        }
+
+        Line($"{id}_fli_done:");
         Code("        lda #$3b");
         Code("        sta $d011");
         Code("        lda #$08");
@@ -203,6 +233,7 @@ public static class BitmapExporter
         Code("        tax");
         Code("        pla");
         Code("        rti");
+        sb.AppendLine();
         Line($"{id}_fli_init:");
         Code("        sei");
         Code("        lda #$35");
@@ -212,6 +243,22 @@ public static class BitmapExporter
         Code("        sta $dd0d");
         Code("        lda $dc0d");
         Code("        lda $dd0d");
+        if (variants.Count > 1)
+        {
+            Code("!:      lda $d012          // find the last raster line: $37 on PAL (312 lines), $06 or $05 on NTSC");
+            Code("!:      cmp $d012");
+            Code("        beq !-");
+            Code("        bmi !--");
+            Code("        and #3");
+            Code("        cmp #3");
+            Code("        beq !+             // PAL: keep the PAL routine");
+            Line($"        lda #<{id}_fli_irq2_ntsc");
+            Line($"        sta {id}_fli_irq2_lo + 1");
+            Line($"        lda #>{id}_fli_irq2_ntsc");
+            Line($"        sta {id}_fli_irq2_hi + 1");
+            Code("!:");
+        }
+
         if (multicolor)
         {
             Code("        ldx #0");
@@ -251,7 +298,6 @@ public static class BitmapExporter
         Code("        asl $d019");
         Code("        cli");
         Code("        rts");
-        sb.AppendLine();
         sb.AppendLine();
         Line($".macro {id}_show() {{");
         Line($"        jsr {id}_fli_init");

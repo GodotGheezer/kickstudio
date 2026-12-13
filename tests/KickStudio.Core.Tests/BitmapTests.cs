@@ -292,12 +292,25 @@ public sealed class BitmapTests
         var asm = BitmapExporter.ToAssembly(bitmap, "pic", new BitmapExporter.Files("a.bin", "b.bin", "c.bin"), "x");
         Assert.Contains("* = $4000 \"pic FLI screens\"", asm);
         Assert.Contains("* = $6000 \"pic bitmap\"", asm);
-        Assert.Contains("pic_fli_d018: .fill 211, $08 | (((i + 3) & 7) << 4)", asm);
-        Assert.Contains("pic_fli_d011: .fill 211, $38 | ((i + 6) & 7)", asm);
+        Assert.Contains("pic_fli_d018_pal: .fill 211, $08 | (((i + 3) & 7) << 4)", asm);
+        Assert.Contains("pic_fli_d011_pal: .fill 211, $38 | ((i + 6) & 7)", asm);
+        Assert.Contains("pic_fli_d018_ntsc: .fill 211, $08 | (((i + 6) & 7) << 4)", asm);
+        Assert.Contains("pic_fli_d011_ntsc: .fill 211, $38 | ((i + 1) & 7)", asm);
+        Assert.Contains("sta pic_fli_irq2_lo + 1", asm);
         Assert.Contains("cpx #211", asm);
         Assert.Contains("jsr pic_fli_init", asm);
         Assert.Contains("pic_colors:", asm);
         Assert.Equal([(0x4000, BitmapExporter.FliCodeEnd)], BitmapExporter.ReservedRanges(bitmap));
+
+        bitmap.Timing = VideoTiming.Pal;
+        asm = BitmapExporter.ToAssembly(bitmap, "pic", new BitmapExporter.Files("a.bin", "b.bin", "c.bin"), "x");
+        Assert.Contains("pic_fli_irq2_pal:", asm);
+        Assert.DoesNotContain("_ntsc", asm);
+        bitmap.Timing = VideoTiming.Ntsc;
+        asm = BitmapExporter.ToAssembly(bitmap, "pic", new BitmapExporter.Files("a.bin", "b.bin", "c.bin"), "x");
+        Assert.Contains("lda #<pic_fli_irq2_ntsc", asm);
+        Assert.DoesNotContain("_pal", asm);
+        Assert.Equal(VideoTiming.Ntsc, C64Bitmap.FromJson(bitmap.ToJson()).Timing);
 
         bitmap.ChangeMode(BitmapMode.Afli);
         asm = BitmapExporter.ToAssembly(bitmap, "pic", new BitmapExporter.Files("a.bin", "b.bin", "c.bin"), "x");

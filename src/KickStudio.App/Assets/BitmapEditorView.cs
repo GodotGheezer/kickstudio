@@ -40,6 +40,8 @@ public sealed class BitmapEditorView : UserControl, IAssetEditor
     private readonly ComboBox _borderColour = ColourBox();
     private readonly ComboBox _address = new() { ItemsSource = Addresses, Width = 90 };
     private Control? _addressPanel;
+    private readonly ComboBox _timing = new() { ItemsSource = new[] { "Auto", "PAL", "NTSC" }, Width = 90 };
+    private Control? _timingPanel;
     private readonly ComboBox _zoom = new() { ItemsSource = new[] { "1x", "2x", "3x", "4x" }, SelectedIndex = 1, Width = 70 };
     private readonly CheckBox _grid = new() { Content = "Cell grid" };
     private readonly ComboBox _dither = new() { ItemsSource = new[] { "No dithering", "Ordered", "Floyd-Steinberg" }, SelectedIndex = 1, Width = 150 };
@@ -115,6 +117,9 @@ public sealed class BitmapEditorView : UserControl, IAssetEditor
         Add(top, Labelled("Border", _borderColour));
         _addressPanel = Labelled("Bitmap at", _address);
         Add(top, _addressPanel);
+        _timingPanel = Labelled("Timing", _timing);
+        Add(top, _timingPanel);
+        ToolTip.SetTip(_timing, "The FLI interrupt is timed to the cycle, and PAL (63 cycles a line) and NTSC (65) machines differ. Auto detects the machine when the picture starts; PAL or NTSC leaves out the other routine.");
         Add(top, Labelled("Zoom", _zoom));
         Add(top, _grid);
         ToolTip.SetTip(_address, "The VIC-II reads a bitmap from an 8 KB boundary in its 16 KB bank. $6000 (bank 1) leaves bank 0 for text, charsets and sprites; the show macro puts the colours at bank + $0400.");
@@ -271,6 +276,13 @@ public sealed class BitmapEditorView : UserControl, IAssetEditor
                 {
                     Edit(b => b.Address = value);
                 }
+            }
+        };
+        _timing.SelectionChanged += (_, _) =>
+        {
+            if (!_updating && _timing.SelectedIndex >= 0 && (VideoTiming)_timing.SelectedIndex != _bitmap.Timing)
+            {
+                Edit(b => b.Timing = (VideoTiming)_timing.SelectedIndex);
             }
         };
         _zoom.SelectionChanged += (_, _) =>
@@ -694,6 +706,12 @@ public sealed class BitmapEditorView : UserControl, IAssetEditor
         if (_addressPanel is not null)
         {
             _addressPanel.IsVisible = !_bitmap.IsFli;
+        }
+
+        _timing.SelectedIndex = (int)_bitmap.Timing;
+        if (_timingPanel is not null)
+        {
+            _timingPanel.IsVisible = _bitmap.IsFli;
         }
         _updating = false;
     }

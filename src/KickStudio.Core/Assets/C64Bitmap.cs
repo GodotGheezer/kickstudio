@@ -21,6 +21,15 @@ public enum BitmapMode
     Afli,
 }
 
+/// <summary>Which machine the FLI display routine is timed for: PAL has 63 cycles per raster line, NTSC 65.</summary>
+public enum VideoTiming
+{
+    /// <summary>Detect PAL or NTSC when the routine starts (costs two extra pages of tables).</summary>
+    Auto,
+    Pal,
+    Ntsc,
+}
+
 /// <summary>
 /// A <c>.bitmap.json</c> asset: a full-screen VIC-II bitmap in the exact C64 layout: 8000 bitmap bytes, 1000 screen RAM bytes
 /// (two colours per cell, high nibble first) and, for multicolour, 1000 colour RAM bytes.
@@ -50,6 +59,9 @@ public sealed class C64Bitmap
     /// normal text screen, charsets and sprites.
     /// </summary>
     public string? Address { get; set; }
+
+    /// <summary>FLI and AFLI: the machine the display routine is timed for.</summary>
+    public VideoTiming Timing { get; set; } = VideoTiming.Auto;
 
     /// <summary>8 bytes per cell, cells row by row, like the VIC-II reads them.</summary>
     public byte[] Bitmap { get; set; } = new byte[BitmapSize];
