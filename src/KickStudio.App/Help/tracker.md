@@ -1,0 +1,62 @@
+# Tracker
+
+Create a song with **File > New Song**. A song (`*.song.json`) holds instruments, patterns and one or more tunes (subtunes), such as title music, in-game music and jingles. A project has one song; put every tune in it.
+
+## How a song is built
+
+- **Patterns** are runs of up to 128 rows for one voice. Any voice can play any pattern.
+- **Order lists**: each of the three voices has a list of steps. A step plays a pattern with a **Transpose** (semitones added to every note). **Loop here** marks the step a voice jumps back to at its end; **No loop** stops the voice.
+- **Tunes**: each tune has its own three order lists and a starting **Speed** (frames per row: 6 at 50 Hz is 125 BPM with 4 rows per beat). **New tune**, **Delete tune**.
+- **Instruments**: shared by all tunes and by nothing else. Click one to type notes with it. The instrument panel is the same as in the [sound effects editor](sound-effects.md).
+
+## Typing notes
+
+A row reads `C-4 01 A20`: note, instrument, command.
+
+The computer keyboard is a piano. The lower row is the current octave, the upper row one octave up:
+
+```
+ S D   G H J   L         2 3   5 6 7   9 0
+Z X C V B N M , .       Q W E R T Y U I O P
+```
+
+- **Octave** sets the base octave; the keypad `/` and `*` keys move it down and up.
+- **1** or **A** in the note column writes a note off (gate off).
+- In the instrument and command columns, type hex digits 0-9 and A-F.
+- **Delete** or **.** clears the field under the cursor. **Insert** inserts a row, **Backspace** deletes the row above.
+- Arrow keys move, **Tab** and **Shift+Tab** jump between voices, **Page Up**/**Page Down** move 16 rows, **Home**/**End** go to the top and bottom.
+- **Step** is how many rows the cursor moves down after typing.
+- Ctrl+Z and Ctrl+Y undo and redo.
+
+## Commands
+
+| Command | Meaning |
+| --- | --- |
+| `1xx` | Slide up by xx per frame |
+| `2xx` | Slide down by xx per frame |
+| `3xx` | Slide to the row's note at xx per frame (no retrigger) |
+| `Axx` | Set attack/decay to xx |
+| `Bxx` | Set sustain/release to xx |
+| `Cxx` | Set the master volume to x (0-F) |
+| `Fxx` | Set the speed to xx frames per row |
+| `000` | Stop a slide |
+
+## Playing
+
+| Key | What it does |
+| --- | --- |
+| F5 (in the grid) | Play the tune from the start |
+| F6 | Play from the selected order step |
+| Space | Play from the selected order step, or stop |
+| Esc or F8 | Stop |
+
+**Follow** keeps the cursor on the playing row. Music keeps playing while you edit.
+
+**Timing** picks the PAL or NTSC note table, or **Auto**, which checks the machine in `sound_init`. **Player at** sets where the player and its data go, such as `$1000` (empty means wherever `assets.asm` is imported).
+
+## Exporting
+
+- **Export WAV** renders the tune (up to 5 minutes) to a .wav file.
+- **Export .sid** saves every tune as a PSID file for SID players, with title, author and release. It needs Kick Assembler (set its path in Tools > Settings). The .sid has init at $1000 and play at $1003.
+
+In your code: `lda #SUBTUNE_MAIN` / `jsr music_start`. See [Sound player in your code](sound-player.md).

@@ -1,0 +1,40 @@
+# How assets become code
+
+Every asset is a JSON file in the project (usually in `assets/`):
+
+| File | Editor |
+| --- | --- |
+| `*.sprites.json` | [Sprite editor](sprites.md) |
+| `*.charset.json` | [Charset editor](charsets.md) |
+| `*.map.json` | [Tile map editor](tilemaps.md) |
+| `*.screen.json` | [PETSCII screen editor](screens.md) |
+| `*.bitmap.json` | [Bitmap editor](bitmaps.md) |
+| `*.sound.json` | [Sound effects editor](sound-effects.md) |
+| `*.song.json` | [Tracker](tracker.md) (one song per project) |
+
+## What a build writes
+
+Before every build, KickStudio exports each asset to `build/gen`: binary files plus an `.asm` include with labels. It then writes `build/gen/assets.asm`, which imports them all. Pull everything in with one line (new projects already have it, at the end of `main.asm`):
+
+```
+#import "assets.asm"
+```
+
+All sound (the song and every sound effects bank) goes into one `build/gen/sound.asm` with the player, which `assets.asm` imports too.
+
+## Names
+
+Labels come from the file name. `assets/hero.sprites.json` gives `hero`, `HERO_COUNT` and so on. A file in a subfolder gets the folder in its name: `assets/enemies/bat.sprites.json` gives `enemies_bat`. Names become lower case, and anything that is not a letter or digit becomes `_`. Sprites, animations, objects, sound effects and tunes are named the same way from the names you give them in the editors; duplicates get `_2`, `_3`.
+
+Lower case names are data (`hero_walk_frames`). Upper case names are constants (`HERO_POINTER`). See [Generated labels and macros](labels.md) for the full list.
+
+## Where data goes
+
+Each editor has an **Address** box.
+
+- **Empty**: the data is placed where `assets.asm` is imported, aligned as the VIC-II needs (64 bytes for sprites, 2 KB for charsets). KickStudio skips the char ROM shadow at $1000-$1FFF and $9000-$9FFF (the VIC-II sees the character ROM there, so sprites and charsets would never show) and any memory a bitmap uses.
+- **An address** such as `$2000` (or `#8192` in decimal): the data goes exactly there.
+
+Bitmaps always sit at a fixed address ($6000 unless you choose $2000, $a000 or $e000). FLI pictures use $4000-$8bff.
+
+Sprites and charsets must be in the same 16 KB VIC bank as the screen that shows them. Check the **Memory Map** after a build to see where everything landed.

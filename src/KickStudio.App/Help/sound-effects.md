@@ -1,0 +1,37 @@
+# Sound effects editor
+
+Create a bank of effects with **File > New Sound Effects**. A bank (`*.sound.json`) holds any number of effects; a project can have several banks.
+
+Each effect is an instrument played on one SID voice for a set number of frames. It borrows the voice from the music and gives it back when it ends.
+
+## Effect settings
+
+| Setting | Meaning |
+| --- | --- |
+| Name | The effect's label in code: `SFX_NAME` |
+| Note | The note the instrument plays: 0 is C-0, 48 is C-4, 95 is B-7 |
+| Voice | The SID voice it takes over from the music. Voice 3 is usual |
+| Gate frames | Frames the note is held (attack, decay, sustain) before release |
+| Length frames | Frames the effect owns the voice, including release. 50 frames is 1 second on PAL |
+| Slide | Pitch change per frame: positive slides up, negative down. Lasers and falling bombs |
+| Priority | An effect only cuts off a playing effect on its voice with the same or a lower priority |
+
+## The instrument
+
+The same instrument panel is used in the [tracker](tracker.md):
+
+- **Envelope (ADSR)**: attack (0 = 2 ms to 15 = 8 s), decay and release (0 = 6 ms to 15 = 24 s) and sustain level (0 silent to 15 full).
+- **Wave program**: one step per frame. Each step has a waveform (triangle, saw, pulse, noise, combinations, or silent), and either semitones above the played note or a **Fixed** note (for drums). Turn on **Sync** (hard sync to the previous voice) or **Ring** (ring modulation, triangle only: bells and metallic sounds). **Loop to step** jumps back after the last step; 0 stays on the last step. Drums, arpeggios and chords are wave programs.
+- **Pulse width**: start width, a sweep speed added every frame, and low and high limits it bounces between.
+- **Filter**: one filter for all three voices. Off, low pass, band pass, high pass, low+band, or notch. Cutoff, resonance and a sweep added every frame.
+- **Vibrato**: delay (frames before it starts), speed (frames per half wave) and depth (0 is off).
+- **Preset** loads a ready-made instrument.
+
+## Playing
+
+- **Space** plays the effect, **Esc** silences it. With **Play on change** on, every change plays at once.
+- Sound comes from KickStudio's built-in SID emulator, running a C# twin of the same player your game uses.
+- **Export WAV** saves the effect as a .wav file.
+- **New**, **Duplicate**, **Up**, **Down** and **Delete** manage the list. Ctrl+Z and Ctrl+Y undo and redo.
+
+In your code: `lda #SFX_SHOOT` / `jsr sfx_play`. See [Sound player in your code](sound-player.md).
