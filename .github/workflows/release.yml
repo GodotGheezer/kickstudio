@@ -1,13 +1,27 @@
 name: Release
 
-# Push a tag such as v0.9.0-beta.1 to build the Windows package and publish it as a GitHub release.
-# A tag with a hyphen (beta, rc) makes a pre-release. Release notes come from docs/releases/<version>.md.
+# Builds KickStudio for Windows, Linux and macOS and publishes a GitHub release. Two ways to start it:
+# - Actions > Release > Run workflow on main: releases the version in Directory.Build.props (or the one typed in),
+#   tagging the commit it runs on as v<version>.
+# - Push a tag such as v0.9.0-beta.1.
+# A version with a hyphen (beta, rc) makes a pre-release. Release notes come from docs/releases/<version>.md.
 # Pull requests that change this workflow or the release notes run it as a dry run: everything but publishing.
 on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version, such as 0.9.0-beta.1. Leave empty for the one in Directory.Build.props.'
+        required: false
+        default: ''
   push:
     tags: ['v*']
   pull_request:
     paths: ['.github/workflows/release.yml', 'docs/releases/**', 'Directory.Build.props']
+
+# A newer push to the same pull request cancels the older run.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: write
@@ -18,29 +32,63 @@ env:
   AVALONIA_TELEMETRY_OPTOUT: 1
 
 jobs:
-  windows:
-    runs-on: windows-latest
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          if [ "${{ github.ref_type }}" = "tag" ]; then
+            version="${GITHUB_REF_NAME#v}"
+          elif [ -n "$INPUT_VERSION" ]; then
+            version="$(echo "$INPUT_VERSION" | tr -d '[:space:]')"
+            version="${version#v}"
+          else
+            prefix=$(sed -n 's:.*<VersionPrefix>\(.*\)</VersionPrefix>.*:\1:p' Directory.Build.props)
+            suffix=$(sed -n 's:.*<VersionSuffix>\(.*\)</VersionSuffix>.*:\1:p' Directory.Build.props)
+            version="$prefix${suffix:+-$suffix}"
+          fi
+          echo "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$' || { echo "::error::Version $version is not MAJOR.MINOR.PATCH[-suffix]"; exit 1; }
+          [ -f "docs/releases/$version.md" ] || { echo "::error::Missing release notes docs/releases/$version.md"; exit 1; }
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            [ "${{ github.ref }}" = "refs/heads/main" ] || { echo "::error::Run releases from main."; exit 1; }
+            if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
+              echo "::error::Tag v$version already exists: raise the version in Directory.Build.props."; exit 1
+            fi
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Releasing $version"
+
+  test:
+    needs: version
+    strategy:
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
-      - name: Version from the tag
-        shell: pwsh
-        run: |
-          if ("${{ github.ref_type }}" -eq "tag") {
-            $version = "${{ github.ref_name }}".TrimStart('v')
-          } else {
-            [xml]$props = Get-Content Directory.Build.props
-            $group = $props.Project.PropertyGroup
-            $version = "$($group.VersionPrefix)-$($group.VersionSuffix)".TrimEnd('-')
-          }
-          if ($version -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$') { throw "Version $version is not MAJOR.MINOR.PATCH[-suffix]" }
-          if (-not (Test-Path "docs/releases/$version.md")) { throw "Missing release notes docs/releases/$version.md" }
-          "VERSION=$version" >> $env:GITHUB_ENV
-      - name: Test
-        run: dotnet test -c Release
-      - name: Publish self-contained Windows build
+      - run: dotnet test -c Release
+
+  windows:
+    needs: [version, test]
+    runs-on: windows-latest
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Publish
         run: dotnet publish src/KickStudio.App -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:Version=${{ env.VERSION }} -o publish/KickStudio
       - name: Bundle Eclipse Temurin 21 JRE
         shell: pwsh
@@ -52,7 +100,7 @@ jobs:
           $root = Get-ChildItem $unpack -Directory | Select-Object -First 1
           Move-Item $root.FullName "publish/KickStudio/jre"
           & "publish/KickStudio/jre/bin/java.exe" -version
-      - name: Add the samples, licence and read-me
+      - name: Samples, licence and read-me
         shell: pwsh
         run: |
           Remove-Item publish/KickStudio/*.pdb
@@ -63,27 +111,132 @@ jobs:
           }
           Copy-Item LICENSE publish/KickStudio/LICENSE.txt
           Copy-Item docs/releases/README-windows.txt publish/KickStudio/README.txt
-      - name: Zip and checksum
+      - name: Zip
         shell: pwsh
-        run: |
-          $name = "KickStudio-$env:VERSION-win-x64.zip"
-          Compress-Archive publish/KickStudio/* $name
-          $hash = (Get-FileHash $name -Algorithm SHA256).Hash.ToLowerInvariant()
-          "$hash  $name" | Out-File "$name.sha256" -Encoding ascii -NoNewline
-          "ZIP=$name" >> $env:GITHUB_ENV
-          Get-Content "$name.sha256"
-      - name: Keep the dry run's zip
-        if: github.ref_type != 'tag'
-        uses: actions/upload-artifact@v4
+        run: Compress-Archive publish/KickStudio/* "KickStudio-$env:VERSION-win-x64.zip"
+      - uses: actions/upload-artifact@v4
         with:
-          name: release-dry-run
-          path: KickStudio-*-win-x64.zip*
-      - name: Publish the release
-        if: github.ref_type == 'tag'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        shell: pwsh
+          name: package-windows
+          path: KickStudio-*-win-x64.zip
+
+  linux:
+    needs: [version, test]
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Publish
+        run: dotnet publish src/KickStudio.App -c Release -r linux-x64 --self-contained true -p:PublishSingleFile=true -p:Version=$VERSION -o publish/KickStudio
+      - name: Bundle Eclipse Temurin 21 JRE
         run: |
-          $options = @("${{ github.ref_name }}", $env:ZIP, "$env:ZIP.sha256", "--title", "KickStudio $env:VERSION", "--notes-file", "docs/releases/$env:VERSION.md")
-          if ($env:VERSION.Contains('-')) { $options += "--prerelease" }
-          gh release create @options
+          curl -fsSL "https://api.adoptium.net/v3/binary/latest/21/ga/linux/x64/jre/hotspot/normal/eclipse" -o "$RUNNER_TEMP/jre.tar.gz"
+          mkdir "$RUNNER_TEMP/jre"
+          tar -xzf "$RUNNER_TEMP/jre.tar.gz" -C "$RUNNER_TEMP/jre"
+          mv "$RUNNER_TEMP"/jre/*/ publish/KickStudio/jre
+          publish/KickStudio/jre/bin/java -version
+      - name: Samples, licence and read-me
+        run: |
+          rm -f publish/KickStudio/*.pdb
+          mkdir publish/KickStudio/examples
+          for example in examples/*/; do
+            cp -r "$example" publish/KickStudio/examples/
+            rm -rf "publish/KickStudio/examples/$(basename "$example")/build"
+          done
+          cp LICENSE publish/KickStudio/LICENSE.txt
+          cp docs/releases/README-linux.txt publish/KickStudio/README.txt
+          chmod +x publish/KickStudio/KickStudio
+      - name: Tar
+        run: tar -czf "KickStudio-$VERSION-linux-x64.tar.gz" -C publish KickStudio
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-linux
+          path: KickStudio-*-linux-x64.tar.gz
+
+  macos:
+    needs: [version, test]
+    strategy:
+      matrix:
+        include:
+          - arch: arm64
+            rid: osx-arm64
+            jre: aarch64
+          - arch: x64
+            rid: osx-x64
+            jre: x64
+    runs-on: macos-latest
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Publish
+        run: dotnet publish src/KickStudio.App -c Release -r ${{ matrix.rid }} --self-contained true -p:PublishSingleFile=true -p:Version=$VERSION -o publish/app
+      - name: Build KickStudio.app
+        run: |
+          app=publish/KickStudio/KickStudio.app
+          mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+          rm -f publish/app/*.pdb
+          cp -R publish/app/ "$app/Contents/MacOS/"
+          chmod +x "$app/Contents/MacOS/KickStudio"
+          sed "s/@VERSION@/$VERSION/g; s/@SHORTVERSION@/${VERSION%%-*}/g" docs/releases/Info.plist > "$app/Contents/Info.plist"
+          curl -fsSL "https://api.adoptium.net/v3/binary/latest/21/ga/mac/${{ matrix.jre }}/jre/hotspot/normal/eclipse" -o "$RUNNER_TEMP/jre.tar.gz"
+          mkdir "$RUNNER_TEMP/jre"
+          tar -xzf "$RUNNER_TEMP/jre.tar.gz" -C "$RUNNER_TEMP/jre"
+          # The JRE goes in Contents/Resources: Contents/MacOS may hold only code, and the JRE has licence folders too.
+          mv "$RUNNER_TEMP"/jre/*/Contents/Home "$app/Contents/Resources/jre"
+          "$app/Contents/Resources/jre/bin/java" -version
+          # Not notarized: an ad-hoc signature is what lets the app run on Apple Silicon at all. Sign the code inside
+          # first (the JRE's files are read-only), then the bundle.
+          chmod -R u+w "$app"
+          find "$app/Contents" -type f -print0 | while IFS= read -r -d '' f; do
+            if file -b "$f" | grep -q "Mach-O"; then codesign --force --sign - "$f"; fi
+          done
+          codesign --force --sign - "$app"
+          codesign --verify --strict --verbose=2 "$app"
+      - name: Samples, licence and read-me
+        run: |
+          mkdir publish/KickStudio/examples
+          for example in examples/*/; do
+            cp -R "$example" publish/KickStudio/examples/
+            rm -rf "publish/KickStudio/examples/$(basename "$example")/build"
+          done
+          cp LICENSE publish/KickStudio/LICENSE.txt
+          cp docs/releases/README-macos.txt publish/KickStudio/README.txt
+      - name: Zip
+        run: ditto -c -k --keepParent publish/KickStudio "KickStudio-$VERSION-macos-${{ matrix.arch }}.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-macos-${{ matrix.arch }}
+          path: KickStudio-*-macos-*.zip
+
+  publish:
+    needs: [version, windows, linux, macos]
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: package-*
+          path: packages
+          merge-multiple: true
+      - name: Checksums
+        working-directory: packages
+        run: |
+          sha256sum KickStudio-* > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - name: Publish the release
+        run: |
+          options=(--title "KickStudio $VERSION" --notes-file "docs/releases/$VERSION.md")
+          case "$VERSION" in *-*) options+=(--prerelease) ;; esac
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then options+=(--target "${{ github.sha }}"); fi
+          gh release create "v$VERSION" packages/* "${options[@]}"

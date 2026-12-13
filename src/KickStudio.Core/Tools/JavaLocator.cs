@@ -1,6 +1,6 @@
 namespace KickStudio.Core.Tools;
 
-/// <summary>Finds a Java runtime: explicit setting, bundled JRE, JAVA_HOME, then PATH.</summary>
+/// <summary>Finds a Java runtime: explicit setting, bundled JRE (jre next to the app, or in the macOS bundle's Resources), JAVA_HOME, then PATH.</summary>
 public static class JavaLocator
 {
     public static string? Find(string? configuredPath = null)
@@ -11,10 +11,15 @@ public static class JavaLocator
         }
 
         var java = ExecutableSearch.ExecutableName("java");
-        var bundled = Path.Combine(AppContext.BaseDirectory, "jre", "bin", java);
-        if (File.Exists(bundled))
+        // Next to the app, or in Contents/Resources of the macOS app bundle (the executable is in Contents/MacOS).
+        string[] bundled =
+        [
+            Path.Combine(AppContext.BaseDirectory, "jre", "bin", java),
+            Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "Resources", "jre", "bin", java)),
+        ];
+        if (bundled.FirstOrDefault(File.Exists) is { } found)
         {
-            return bundled;
+            return found;
         }
 
         var javaHome = Environment.GetEnvironmentVariable("JAVA_HOME");
