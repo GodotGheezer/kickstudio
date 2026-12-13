@@ -92,10 +92,11 @@ public sealed class SidChip
     public void Render(Span<float> output)
     {
         var cutoff = (_cutoffHi << 3) | _cutoffLo;
-        var fc = Math.Min(30 + (cutoff * 5.8), _sampleRate * 0.2);
-        var f = 2 * Math.Sin(Math.PI * fc / _sampleRate);
+        // The filter runs twice per sample. A Chamberlin filter blows up when f + damping nears 2, so f is capped below that.
         var q = 0.707 + ((_resFilt >> 4) * 0.12);
         var damping = 1 / q;
+        var fc = Math.Min(30 + (cutoff * 5.8), 12000);
+        var f = Math.Min(2 * Math.Sin(Math.PI * fc / (2.0 * _sampleRate)), 1.85 - damping);
         var volume = (_modeVol & 15) / 15.0;
         var voice3Off = (_modeVol & 0x80) != 0;
         for (var s = 0; s < output.Length; s++)
@@ -118,17 +119,27 @@ public sealed class SidChip
                 direct /= cycles;
             }
 
-            // Chamberlin state-variable filter, once per sample.
-            var high = filtered - _low - (damping * _band);
-            _band += f * high;
-            _low += f * _band;
+            // Chamberlin state-variable filter, oversampled 2x.
+            var high = 0.0;
+            for (var pass = 0; pass < 2; pass++)
+            {
+                high = filtered - _low - (damping * _band);
+                _band += f * high;
+                _low += f * _band;
+            }
+
+            if (!double.IsFinite(_low) || !double.IsFinite(_band))
+            {
+                _low = _band = 0;
+                high = 0;
+            }
             double filterOut = 0;
             if ((_modeVol & 0x10) != 0) { filterOut += _low; }
             if ((_modeVol & 0x20) != 0) { filterOut += _band; }
             if ((_modeVol & 0x40) != 0) { filterOut += high; }
 
-            var mix = (direct + filterOut) * volume / (3 * 2048.0 * 255.0) * 2.4;
-            output[s] = (float)Math.Clamp(mix, -1, 1);
+            var mix = (direct + filterOut) * volume / (3 * 2048.0 * 255.0) * 1.8;
+            output[s] = double.IsFinite(mix) ? (float)Math.Tanh(mix) : 0f; // soft clip: three loud filtered voices can exceed full scale
         }
     }
 

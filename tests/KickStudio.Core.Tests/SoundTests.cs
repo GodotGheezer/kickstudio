@@ -260,4 +260,28 @@ public class SoundTests
             Directory.Delete(dir, true);
         }
     }
+
+    [Theory]
+    [InlineData(0, SidFilter.LowPass, 127)]
+    [InlineData(0, SidFilter.HighPass, 127)]
+    [InlineData(15, SidFilter.BandPass, -127)]
+    public void TheFilterStaysStableAtEveryCutoff(int resonance, SidFilter filter, int sweep)
+    {
+        // A filter sweeping to full cutoff with no resonance once made the emulator output NaN, silencing it for good.
+        var song = Song.CreateDefault();
+        foreach (var i in song.Instruments)
+        {
+            i.Filter = filter;
+            i.Resonance = resonance;
+            i.CutoffSpeed = sweep;
+            i.PulseSpeed = 127;
+        }
+
+        var preview = new SoundPreview(SoundTables.Compile(song, []));
+        preview.StartMusic(0);
+        var samples = new float[44100 * 3];
+        preview.Render(samples);
+        Assert.All(samples, s => Assert.True(float.IsFinite(s)));
+        Assert.True(samples.Skip(44100 * 2).Max(Math.Abs) > 0.05f);
+    }
 }
