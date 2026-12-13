@@ -27,7 +27,7 @@ Recommendation: a **desktop app in C# on .NET 10 with Avalonia UI**, all open so
 | Language service | KickAss language service in C# (in-process, background thread) | Highlighting data, completion, hover and navigation without a build; could later be wrapped as an LSP server for VS Code users |
 | Assembler | Kick Assembler 5.x jar + bundled JRE (Eclipse Temurin 17) | Users do not need to install Java; jar path can be overridden |
 | Emulator | VICE 3.x (x64sc) over the binary monitor protocol | Accurate, free, scriptable; user-supplied or downloaded on first run |
-| In-app audio | reSID (C++) via a small native wrapper, output through SDL2 (Silk.NET bindings) | Cycle-accurate SID preview in the sound and music editors without starting VICE |
+| In-app audio | A managed SID emulator (cycle-stepped oscillators and envelopes, state-variable filter) in KickStudio.Core, output through SDL2's audio queue (native SDL2 from `Ultz.Native.SDL`) | SID preview in the sound and music editors without starting VICE or building a native wrapper; reSID can replace it later if a more exact filter is wanted |
 | In-app video | Own VIC-II preview renderer in C# (SkiaSharp) | Instant preview of charset, sprite and bitmap modes; VICE stays the source of truth at run time |
 | Project files | JSON (assets) + plain `.asm` (code) in a git-friendly folder | Diffable, scriptable, no lock-in |
 | Scripting (later) | Python plug-ins via pythonnet | Lets users write custom converters and exporters in Python without the core being Python |
