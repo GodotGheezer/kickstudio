@@ -28,7 +28,7 @@ In ECM charsets, choose a background before you place chars: chars placed then u
 ## Export layout
 
 - **Tile table**: **Table per cell** stores one table per cell position, each with one byte per tile, so `ldx tile` / `lda level1_tiles + k * LEVEL1_TILE_COUNT, x` reads cell k of a tile. **Tile by tile** stores each tile's cells together.
-- **Map bytes by**: **Rows** (row by row) or **Columns** (column by column). Columns suits sideways scrollers, because each map column is together in memory.
+- **Map bytes by**: **Rows** (row by row) or **Columns** (column by column). Columns suits sideways scrollers, because each map column is together in memory. `examples/scroll-sample` (Cave Runner) scrolls a map stored this way.
 
 ## In your code
 
@@ -47,3 +47,14 @@ For `assets/level1.map.json`:
 | `LEVEL1_TILES_CELL_MAJOR` | 1 when the tiles are stored as a table per cell |
 
 The tile at (x, y) is at `level1_map + y * LEVEL1_MAP_W + x` (rows) or `level1_map + x * LEVEL1_MAP_H + y` (columns). The generated include has these formulas as comments too.
+
+## Drawing the map
+
+`level1_draw(screen, colors)` is a macro that draws the map: as many tiles as fit on a 40x25 screen, from the top-left of the map. Give it where the top-left char goes in screen RAM and in colour RAM:
+
+```
+        level1_draw($0400, $d800)           // the whole screen
+        level1_draw($0400 + 40, $d800 + 40) // from row 1, under a score line
+```
+
+It writes at most 25 rows of chars, counted from where you start, so if you start lower, keep the map short enough to end at row 24. It uses A, X and Y and takes about a frame (the include says how many cycles), so draw with the screen blanked or before it shows. A map stored by columns gets the macro when the part on screen has at most 256 tiles; tiles stored tile by tile need at most 256 cells in all.

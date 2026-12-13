@@ -1,0 +1,18 @@
+{
+  "formatVersion": 1,
+  "name": "Cave Runner",
+  "entry": "src/main.asm",
+  "outputDirectory": "build",
+  "outputName": "caverunner",
+  "libraryDirectories": [],
+  "target": {
+    "format": "d64",
+    "diskName": "CAVE RUNNER",
+    "diskId": "ks"
+  },
+  "activeProfile": "Release",
+  "profiles": {
+    "Debug": { "defines": ["DEBUG"], "viceArguments": [], "kickArguments": [] },
+    "Release": { "defines": [], "viceArguments": [], "kickArguments": [] }
+  }
+}

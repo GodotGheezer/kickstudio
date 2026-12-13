@@ -22,6 +22,7 @@ Create a charset with **File > New Charset**. A charset (`*.charset.json`) holds
 
 - **ROM font (upper)** and **ROM font (lower)** load the C64's own upper case/graphics or lower case font from your VICE install.
 - **Import .bin** loads raw charset bytes (8 per char) starting at the selected char.
+- **Import PNG** cuts a picture into 8x8 chars, left to right and top to bottom, and puts them in the set from the selected char on (growing it if needed). Transparent pixels, or the top-left pixel's colour if there are none, become the background. In a multicolour set each char becomes hires or multicolour, whichever matches better; a set with no multicolour chars yet takes $d022 and $d023 from the picture. Hires chars in a multicolour set can only use colours 0-7.
 
 ## In your code
 

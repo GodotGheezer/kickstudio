@@ -108,6 +108,7 @@ internal static class PlayerSource
 
         // ---- sound_play: call once per frame, from the raster interrupt.
         sound_play:
+        TEMPO
                 lda kp_cutspd
                 beq kp_nosweep
                 bmi kp_sweepdown
@@ -712,6 +713,21 @@ internal static class PlayerSource
         kp_vbit:  .byte 1, 2, 4
         """;
 
+    /// <summary>
+    /// Keeps the PAL tempo on NTSC: every sixth sound_play returns at once, so the player runs 50 times a second on a
+    /// 60 Hz machine. kp_ntsc is set by sound_init (detected, or 1 for NTSC-only timing).
+    /// </summary>
+    public const string Tempo = """
+                lda kp_ntsc
+                beq kp_tempo_ok
+                dec kp_skip
+                bpl kp_tempo_ok
+                lda #5
+                sta kp_skip
+                rts
+        kp_tempo_ok:
+        """;
+
     /// <summary>Checks PAL or NTSC once in sound_init by finding the last raster line (PAL has 312 lines, NTSC 263).</summary>
     public const string Detect = """
         kp_detect1:
@@ -725,6 +741,13 @@ internal static class PlayerSource
                 beq kp_detect_pal
                 lda #96
                 sta kp_ftoff
+        NTSCFLAG
         kp_detect_pal:
+        """;
+
+    /// <summary>Marks the machine as NTSC for <see cref="Tempo"/>.</summary>
+    public const string NtscFlag = """
+                lda #1
+                sta kp_ntsc
         """;
 }

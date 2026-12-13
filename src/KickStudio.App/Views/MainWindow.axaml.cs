@@ -133,12 +133,17 @@ public partial class MainWindow : Window
 
     private async void OnOpenProject(object? sender, RoutedEventArgs e)
     {
-        var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = "Open a KickStudio project folder",
+            Title = "Open a KickStudio project (kickstudio.json)",
             AllowMultiple = false,
+            FileTypeFilter =
+            [
+                new FilePickerFileType("KickStudio project") { Patterns = [ProjectManifest.FileName] },
+                new FilePickerFileType("All files") { Patterns = ["*"] },
+            ],
         });
-        if (folders.Count > 0 && folders[0].TryGetLocalPath() is { } path)
+        if (files.Count > 0 && files[0].TryGetLocalPath() is { } path)
         {
             TryOpenProject(path);
         }

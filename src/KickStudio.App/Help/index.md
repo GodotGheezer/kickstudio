@@ -11,6 +11,12 @@ Press **F1** anywhere to open this help. In an editor, F1 opens the page for tha
 3. Press **F5**. The starter program builds and runs in VICE with a flashing border.
 4. Add assets from the **File** menu (sprite sheet, charset, tile map, PETSCII screen, bitmap, sound effects, song) and use the labels they export in your code.
 
+## A whole game
+
+`examples/sample-game` in the KickStudio source is a small shooter, Nebula Guard, made only with these editors and the labels they export: a bitmap title, a multicolour charset, a tile map playfield, sprites with a two-layer object, a PETSCII game over screen, three tunes and four sound effects. Open its `kickstudio.json` with **File > Open Project** and press F5.
+
+`examples/scroll-sample` is Cave Runner, a sideways scroller: a tile map stored by columns, scrolled a pixel a frame with two screens, a multicolour charset, a crash animation, music and effects, built to a D64 disk image.
+
 ## Pages
 
 - [Projects and building](projects.md): the project folder, building, profiles and Project Options (PRG, D64, CRT, machine, REU)

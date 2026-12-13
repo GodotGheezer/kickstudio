@@ -58,9 +58,15 @@ public sealed class KickProject
     public string Resolve(string relativePath) =>
         Path.GetFullPath(Path.Combine(RootDirectory, relativePath));
 
+    /// <summary>Loads the project in a folder, or the project whose folder holds the given file (its kickstudio.json).</summary>
     public static KickProject Load(string rootDirectory)
     {
         var root = Path.GetFullPath(rootDirectory);
+        if (File.Exists(root))
+        {
+            root = Path.GetDirectoryName(root)!;
+        }
+
         var manifestPath = Path.Combine(root, ProjectManifest.FileName);
         if (!File.Exists(manifestPath))
         {

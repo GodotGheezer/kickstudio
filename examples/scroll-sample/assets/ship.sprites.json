@@ -1,0 +1,51 @@
+{
+  "formatVersion": 1,
+  "backgroundColor": 0,
+  "multiColor1": 11,
+  "multiColor2": 7,
+  "sprites": [
+    {
+      "name": "ship",
+      "multicolor": true,
+      "color": 14,
+      "data": "AAAAAAAAAAAAAAAAAAAAAAAAAUAABpAAGqpA6r6k+qqq6qqkGqpABpAAAUAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    },
+    {
+      "name": "crash0",
+      "multicolor": true,
+      "color": 2,
+      "data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAAMAAKgAAO8AADwAALMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    },
+    {
+      "name": "crash1",
+      "multicolor": true,
+      "color": 2,
+      "data": "AAAAAAAAACwAAKsAA/gAAP4AD7sgD4OgAMCgDgDwDgCwCwCgC4AgA4LAD+AwALDAAiLAAPMAADAAAAAAAAAA"
+    },
+    {
+      "name": "crash2",
+      "multicolor": true,
+      "color": 2,
+      "data": "D6uwKLLIDOogLoDgAAA7vAAI8AA8LAA/wAAMwAAIwAAMgAAL8AAO+AAMsAAA8AArAAADDACsD8LsAIjsCiDA"
+    },
+    {
+      "name": "crash3",
+      "multicolor": true,
+      "color": 2,
+      "data": "IAAAIAADAAAAwAAAAAAAAAADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAAwAADwAAAwAAAoAADwAAM"
+    }
+  ],
+  "animations": [
+    {
+      "name": "crash",
+      "frames": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "fps": 12
+    }
+  ],
+  "objects": []
+}

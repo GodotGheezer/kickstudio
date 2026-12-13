@@ -40,6 +40,7 @@ All of them use `.label`, so code can use them before `#import "assets.asm"`. Fi
 | `NAME_TILE_W`, `NAME_TILE_H`, `NAME_TILE_SIZE`, `NAME_TILE_COUNT` | Tile size, cells per tile, number of tiles |
 | `NAME_MAP_W`, `NAME_MAP_H` | Map size in tiles |
 | `NAME_MAP_COLUMN_MAJOR`, `NAME_TILES_CELL_MAJOR` | Layout flags (0 or 1) |
+| `name_draw(screen, colors)` | Macro: draws the part of the map that fits a 40x25 screen at `screen` and `colors` |
 
 ## PETSCII screens (`*.screen.json`)
 
@@ -49,7 +50,8 @@ All of them use `.label`, so code can use them before `#import "assets.asm"`. Fi
 | `NAME_W`, `NAME_H` | Size in chars |
 | `NAME_BORDER`, `NAME_BG` | $d020 and $d021 |
 | `NAME_D018` | $d018 for a screen at $0400 with its font |
-| `name_show()` | Macro: shows a 40x25 screen at $0400 |
+| `NAME_D011`, `NAME_D016` | $d011 and $d016 for text mode with its font |
+| `name_show()` | Macro: shows a 40x25 screen at $0400 (also sets text mode and VIC bank 0) |
 
 ## Bitmaps (`*.bitmap.json`)
 

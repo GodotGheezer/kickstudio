@@ -29,6 +29,10 @@ public static class SoundExporter
         sb.AppendLine("//   lda #SUBTUNE_MAIN / jsr music_start    start a tune        jsr music_stop    stop it");
         sb.AppendLine("//   lda #SFX_SHOOT / jsr sfx_play          play a sound effect on its voice (it takes the voice from the music)");
         Line($"// Timing: {t.Timing switch { VideoTiming.Pal => "PAL note table", VideoTiming.Ntsc => "NTSC note table", _ => "picks the PAL or NTSC note table in sound_init" }}.");
+        if (t.KeepPalTempo && t.Timing != VideoTiming.Pal)
+        {
+            sb.AppendLine("// On NTSC, sound_play skips every sixth call, so music and effects keep their PAL speed at 60 frames a second.");
+        }
         Line($".label kp_ptr = ${zeroPage:x2}          // 2 zero-page bytes, used only inside the player");
         var sfxIds = AssetNames.UniqueIdentifiers(t.SfxNames);
         for (var i = 0; i < sfxIds.Count; i++)
@@ -55,8 +59,16 @@ public static class SoundExporter
             sb.Append(AssetNames.AvoidReserved(size, "sound player"));
         }
 
-        var detect = t.Timing == VideoTiming.Auto ? PlayerSource.Detect : t.Timing == VideoTiming.Ntsc ? "        lda #0\n        sta kp_ftoff\n" : "";
-        sb.AppendLine(PlayerSource.Code.Replace("DETECT\n", detect, StringComparison.Ordinal).Replace("DETECT", detect, StringComparison.Ordinal));
+        // Keeping the PAL tempo only matters when the player can run on NTSC.
+        var tempo = t.KeepPalTempo && t.Timing != VideoTiming.Pal;
+        var flag = tempo ? PlayerSource.NtscFlag + "\n" : "";
+        var detect = t.Timing == VideoTiming.Auto ? PlayerSource.Detect.Replace("NTSCFLAG\n", flag, StringComparison.Ordinal).Replace("NTSCFLAG", flag, StringComparison.Ordinal)
+            : t.Timing == VideoTiming.Ntsc ? "        lda #0\n        sta kp_ftoff\n" + flag : "";
+        var code = PlayerSource.Code.Replace("DETECT\n", detect, StringComparison.Ordinal).Replace("DETECT", detect, StringComparison.Ordinal);
+        // Source files may have CRLF line ends (Windows checkouts), so replace the marker with and without its newline.
+        var tempoCode = tempo ? PlayerSource.Tempo + "\n" : "";
+        code = code.Replace("TEMPO\n", tempoCode, StringComparison.Ordinal).Replace("TEMPO", tempoCode, StringComparison.Ordinal);
+        sb.AppendLine(code);
         sb.AppendLine();
 
         // Note tables: PAL, then NTSC (Auto has both; sound_init sets kp_ftoff to 96 on NTSC).
@@ -113,7 +125,7 @@ public static class SoundExporter
         }
 
         sb.AppendLine("kp_slotvars_end:");
-        foreach (var name in new[] { "playing", "tick", "speed", "volume", "cutoff", "cutspd", "fmode", "fres", "ftoff", "route", "ysave", "rowcmd", "v" })
+        foreach (var name in new[] { "playing", "tick", "speed", "volume", "cutoff", "cutspd", "fmode", "fres", "ftoff", "route", "ysave", "rowcmd", "v", "ntsc", "skip" })
         {
             sb.AppendLine(CultureInfo.InvariantCulture, $"kp_{name}: .byte 0");
         }

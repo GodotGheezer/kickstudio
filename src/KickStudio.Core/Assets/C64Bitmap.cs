@@ -313,6 +313,27 @@ public sealed class C64Bitmap
         return clash;
     }
 
+    /// <summary>
+    /// Whether (x, y) can show <paramref name="colour"/> without changing any of its cell's colours: the "lock cell colours"
+    /// brush only paints there, so touching up a converted picture never recolours other pixels.
+    /// </summary>
+    public bool HasColourInCell(int x, int y, byte colour) => FindSlot(CellOf(x, y), y, (byte)(colour & 15)) >= 0;
+
+    /// <summary>
+    /// Paints (x, y) only if its cell already shows <paramref name="colour"/>. Returns false (and paints nothing) otherwise.
+    /// </summary>
+    public bool PaintLocked(int x, int y, byte colour, out bool changed)
+    {
+        changed = false;
+        if (InFliBug(x) || !HasColourInCell(x, y, colour))
+        {
+            return false;
+        }
+
+        Paint(x, y, colour, out changed);
+        return true;
+    }
+
     /// <summary>The slot of a cell that shows <paramref name="colour"/>, or -1.</summary>
     public int FindSlot(int cell, byte colour) => FindSlot(cell, cell / Columns * 8, colour);
 
@@ -332,7 +353,13 @@ public sealed class C64Bitmap
     }
 
     /// <summary>Flood fills the 4-connected area of the same colour as (x, y). Returns the number of pixels painted.</summary>
-    public int Fill(int x, int y, byte colour)
+    public int Fill(int x, int y, byte colour) => Fill(x, y, colour, false);
+
+    /// <summary>
+    /// Flood fills the 4-connected area of the same colour as (x, y). With <paramref name="locked"/>, pixels whose cell
+    /// doesn't already show the colour are left alone (the fill still spreads through them). Returns the pixels painted.
+    /// </summary>
+    public int Fill(int x, int y, byte colour, bool locked)
     {
         var target = GetColor(x, y);
         if (target == (colour & 15))
@@ -353,8 +380,19 @@ public sealed class C64Bitmap
             }
 
             seen[(py * Width) + px] = true;
-            Paint(px, py, colour, out _);
-            count++;
+            if (locked)
+            {
+                if (PaintLocked(px, py, colour, out _))
+                {
+                    count++;
+                }
+            }
+            else
+            {
+                Paint(px, py, colour, out _);
+                count++;
+            }
+
             stack.Push((px + 1, py));
             stack.Push((px - 1, py));
             stack.Push((px, py + 1));

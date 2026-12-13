@@ -170,6 +170,7 @@ public sealed class SpriteEditorView : UserControl, IAssetEditor
         AddListButton("Delete", "Delete this sprite", DeleteSprite);
         AddListButton("▲", "Move up", () => MoveSprite(-1));
         AddListButton("▼", "Move down", () => MoveSprite(1));
+        AddListButton("Import PNG...", "Cut a picture into 24x21 sprites and add them after the others (transparent or top-left colour = background)", ImportPictureAsync);
 
         var left = new DockPanel { Width = 190, Margin = new Thickness(8, 4) };
         DockPanel.SetDock(_nameBox, Dock.Top);
@@ -533,6 +534,47 @@ public sealed class SpriteEditorView : UserControl, IAssetEditor
             ? string.Create(CultureInfo.InvariantCulture, $"at ${a:X4}-${a + bytes - 1:X4}")
             : "placed where assets.asm is imported";
         _info.Text = $"{where}{_sheet.Sprites.Count} sprites, {bytes} bytes, {address}. Left click paints, right click erases.";
+    }
+
+    private async void ImportPictureAsync()
+    {
+        if (await PictureFile.PickAsync(this, "Import sprites from a picture") is not { } path)
+        {
+            return;
+        }
+
+        try
+        {
+            var pixels = PictureFile.Decode(path, out var w, out var h);
+            ImportPixels(pixels, w, h, Path.GetFileNameWithoutExtension(path));
+        }
+        catch (Exception ex) when (ex is IOException or ArgumentException or InvalidOperationException or NotSupportedException or UnauthorizedAccessException)
+        {
+            _info.Text = $"Could not read {Path.GetFileName(path)}: {ex.Message}";
+        }
+    }
+
+    /// <summary>Adds the sprites cut from 0xAARRGGBB pixels after the existing ones (Import PNG).</summary>
+    internal void ImportPixels(int[] pixels, int width, int height, string name)
+    {
+        PushUndo();
+        var first = _sheet.Sprites.Count;
+
+        // A sheet without multicolour art yet takes its shared colours from the picture; otherwise it keeps them.
+        var pick = !_sheet.Sprites.Any(s => s.Multicolor && s.Data.Any(b => b != 0));
+        var added = PictureImporter.AddSprites(_sheet, pixels, width, height, name, pick);
+        if (added == 0)
+        {
+            _undo.RemoveAt(_undo.Count - 1);
+            _info.Text = "The picture has nothing but background, so no sprites were added.";
+            return;
+        }
+
+        SetDirty(true);
+        LoadSheetFields();
+        RefreshSpriteList(first);
+        _info.Text = string.Create(CultureInfo.InvariantCulture,
+            $"Added {added} sprite(s) from {name}: each is hires or multicolour, whichever matches better.{(pick ? " Shared colours were taken from the picture." : string.Empty)}");
     }
 
     private void AddSprite()

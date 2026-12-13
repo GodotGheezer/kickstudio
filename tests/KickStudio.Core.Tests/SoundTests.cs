@@ -98,6 +98,56 @@ public class SoundTests
     }
 
     [Fact]
+    public void NtscKeepsThePalTempo()
+    {
+        var song = Song.CreateDefault();
+        song.Timing = VideoTiming.Ntsc;
+        Assert.True(song.KeepPalTempo);
+        var palSong = song.Clone();
+        palSong.Timing = VideoTiming.Pal;
+        var pal = new SoundPlayer(SoundTables.Compile(palSong, []));
+        var ntsc = new SoundPlayer(SoundTables.Compile(song, []));
+        pal.StartMusic(0);
+        ntsc.StartMusic(0);
+
+        // 60 NTSC frames play exactly what 50 PAL frames do (apart from the note table): one frame in six does nothing.
+        var ntscRegisters = new List<byte[]>();
+        for (var f = 0; f < 60; f++)
+        {
+            ntsc.Play();
+            ntscRegisters.Add((byte[])ntsc.Registers.Clone());
+        }
+
+        for (var f = 0; f < 50; f++)
+        {
+            pal.Play();
+        }
+
+        Assert.Equal(pal.Position(2), ntsc.Position(2));
+        Assert.All(ntscRegisters[0], b => Assert.Equal(0, b));   // calls 1, 7, 13 ... do nothing
+        Assert.Equal(ntscRegisters[5], ntscRegisters[6]);
+        Assert.NotEqual(ntscRegisters[1], ntscRegisters[0]);
+        song.KeepPalTempo = false;
+        var fast = new SoundPlayer(SoundTables.Compile(song, []));
+        fast.StartMusic(0);
+        for (var f = 0; f < 60; f++)
+        {
+            fast.Play();
+        }
+
+        Assert.NotEqual(pal.Position(2), fast.Position(2));
+
+        // The exported player has the skip only where it can run on NTSC.
+        var asm = SoundExporter.ToAssembly(SoundTables.Compile(new Song(), []), "x");
+        Assert.Contains("kp_tempo_ok:", asm);
+        Assert.Contains("sta kp_ntsc", asm);
+        asm = SoundExporter.ToAssembly(SoundTables.Compile(new Song { Timing = VideoTiming.Pal }, []), "x");
+        Assert.DoesNotContain("kp_tempo_ok:", asm);
+        asm = SoundExporter.ToAssembly(SoundTables.Compile(new Song { KeepPalTempo = false }, []), "x");
+        Assert.DoesNotContain("kp_tempo_ok:", asm);
+    }
+
+    [Fact]
     public void EffectsTakeTheirVoiceAndGiveItBack()
     {
         var song = Song.CreateDefault();
