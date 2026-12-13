@@ -1,0 +1,37 @@
+# C64 rules and troubleshooting
+
+Many "why does it look wrong?" moments are the C64's own rules. Here are the common ones.
+
+## Colours
+
+- **Multicolour sprites**: pixels are double wide (12 across). Two of the three colours, MC 1 ($d025) and MC 2 ($d026), are shared by all sprites; only the third is the sprite's own.
+- **Multicolour chars**: a char is only multicolour when its colour RAM value is 8-15, and its own colour is that value minus 8. So multicolour chars can only use colours 0-7 for their own colour. MC 1 ($d022) and MC 2 ($d023) are shared.
+- **ECM**: the top two bits of the screen code pick one of four backgrounds, so only chars 0-63 can be shown. ECM and multicolour can't be on together.
+- **Bitmaps**: hires has 2 colours per 8x8 cell, multicolour 3 per 4x8 cell plus one shared background. The editor keeps to these and tells you when a colour had to be replaced.
+
+## Sprites or a charset don't show, or show garbage
+
+- They must be in the same 16 KB VIC bank as the screen.
+- In banks 0 and 2, the VIC-II sees the character ROM at $1000-$1fff and $9000-$9fff, never your data. Automatic placement avoids these; a fixed **Address** there won't work.
+- Sprite pointers are the last 8 bytes of the screen ($07f8-$07ff for a screen at $0400). Use the `_POINTER` labels.
+- Turn the sprite on in $d015, and set multicolour in $d01c.
+
+## Building
+
+- **A build says Kick Assembler is missing**: set the path to `KickAss.jar` in Tools > Settings.
+- **An asset can't be exported**: the error is in the Problems list with the file name. A broken JSON file is usually a hand edit.
+- **"A project has one song"**: put each tune in one song as a subtune.
+- **Labels not found**: check that `main.asm` has `#import "assets.asm"`, and look at `build/gen/*.asm` for the exact names.
+- **Zero page labels give long instructions**: define zero-page labels before you use them.
+- **Wrong letters from `.text`**: add `.encoding "screencode_upper"` (or `screencode_mixed`) before it.
+
+## Running and debugging
+
+- **VICE not found**: set its path in Tools > Settings, or click Download VICE.
+- **Music too fast or out of tune on NTSC**: set the song's Timing to Auto or NTSC, and Machine to an NTSC model in Project Options to test.
+- **FLI picture shifted or flickering**: check the bitmap's Timing matches the machine (Auto detects it).
+
+## Files
+
+- KickStudio rewrites everything in `build/gen` on every build. Edit the assets, not the generated files.
+- Assets are JSON, so they work well with git.

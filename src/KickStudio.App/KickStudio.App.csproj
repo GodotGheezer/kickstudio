@@ -18,6 +18,9 @@
     <PackageReference Include="Ultz.Native.SDL" Version="2.32.10" />
   </ItemGroup>
   <ItemGroup>
+    <EmbeddedResource Include="Help\*.md" LogicalName="Help.%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="KickStudio.App.Tests" />
   </ItemGroup>
   <ItemGroup>

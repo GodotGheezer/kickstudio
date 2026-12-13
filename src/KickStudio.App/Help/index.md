@@ -1,0 +1,30 @@
+# Welcome to KickStudio
+
+KickStudio is an IDE for making Commodore 64 games with Kick Assembler. Your code and all of your graphics and sound live in one project folder. One keypress exports every asset as Kick Assembler data, assembles the game and runs it in VICE, with source-level debugging.
+
+Press **F1** anywhere to open this help. In an editor, F1 opens the page for that editor.
+
+## First steps
+
+1. Open **Tools > Settings** and point KickStudio at your `KickAss.jar`. Java is found automatically (or set its path). VICE is found automatically too; if it isn't installed, click **Download VICE**.
+2. Choose **File > New Project**. KickStudio makes a project folder with `kickstudio.json`, `src/main.asm` and an `assets` folder.
+3. Press **F5**. The starter program builds and runs in VICE with a flashing border.
+4. Add assets from the **File** menu (sprite sheet, charset, tile map, PETSCII screen, bitmap, sound effects, song) and use the labels they export in your code.
+
+## Pages
+
+- [Projects and building](projects.md): the project folder, building, profiles and Project Options (PRG, D64, CRT, machine, REU)
+- [Code editor](code-editor.md): highlighting, completion, live error checking
+- [Debugging](debugging.md): breakpoints, stepping, registers, memory viewer, memory map
+- [How assets become code](assets.md): `assets.asm`, generated files, naming and placement
+- [Sprite editor](sprites.md)
+- [Charset editor](charsets.md)
+- [Tile map editor](tilemaps.md)
+- [PETSCII screen editor](screens.md)
+- [Bitmap editor and converter](bitmaps.md)
+- [Sound effects editor](sound-effects.md)
+- [Tracker](tracker.md)
+- [Sound player in your code](sound-player.md)
+- [Generated labels and macros](labels.md): every label each editor exports, in one place
+- [Keyboard shortcuts](shortcuts.md)
+- [C64 rules and troubleshooting](troubleshooting.md)

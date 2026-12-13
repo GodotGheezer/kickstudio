@@ -75,6 +75,7 @@ public partial class MainWindow : Window
         KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.O, KeyModifiers.Control | KeyModifiers.Shift), Command = new RelayCommand(() => OnOpenProject(null, new RoutedEventArgs())) });
         KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.N, KeyModifiers.Control), Command = new RelayCommand(() => OnNewFile(null, new RoutedEventArgs())) });
         KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.OemComma, KeyModifiers.Control), Command = new RelayCommand(() => OnSettings(null, new RoutedEventArgs())) });
+        KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.F1), Command = new RelayCommand(() => OnHelp(null, new RoutedEventArgs())) });
 
         Opened += (_, _) =>
         {
@@ -374,6 +375,31 @@ public partial class MainWindow : Window
             SetStatus($"Saved project options. Builds make {Path.GetFileName(_project.RunImagePath)}.");
         }
     }
+
+    // ----- Help -----
+
+    /// <summary>The help page for what is on screen: the open asset editor's page, the debugger, or the contents.</summary>
+    internal string ContextHelpPage() => _currentAsset switch
+    {
+        KickStudio.App.Assets.SpriteEditorView => "sprites.md",
+        KickStudio.App.Assets.CharsetEditorView => "charsets.md",
+        KickStudio.App.Assets.TileMapEditorView => "tilemaps.md",
+        KickStudio.App.Assets.ScreenEditorView => "screens.md",
+        KickStudio.App.Assets.BitmapEditorView => "bitmaps.md",
+        KickStudio.App.Sound.SoundEditorView => "sound-effects.md",
+        KickStudio.App.Sound.SongEditorView => "tracker.md",
+        _ when IsDebugging => "debugging.md",
+        _ when _project is not null && AssetHost.IsVisible == false && Editor.Document.TextLength > 0 => "code-editor.md",
+        _ => "index.md",
+    };
+
+    private void OnHelp(object? sender, RoutedEventArgs e) => KickStudio.App.Help.HelpWindow.Open(this, ContextHelpPage());
+
+    private void OnHelpLabels(object? sender, RoutedEventArgs e) => KickStudio.App.Help.HelpWindow.Open(this, "labels.md");
+
+    private void OnHelpShortcuts(object? sender, RoutedEventArgs e) => KickStudio.App.Help.HelpWindow.Open(this, "shortcuts.md");
+
+    private void OnHelpTroubleshooting(object? sender, RoutedEventArgs e) => KickStudio.App.Help.HelpWindow.Open(this, "troubleshooting.md");
 
     private async void OnSettings(object? sender, RoutedEventArgs e) => await new SettingsWindow(_settings).ShowDialog<bool?>(this);
 

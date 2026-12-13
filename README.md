@@ -25,6 +25,7 @@ Phases 1 (the code loop), 2 (the debugger) and 3 (graphics editors) are done, an
 - Sound effects editor for `assets/*.sound.json`: each effect is an instrument (envelope, a per-frame wave program for drums and arpeggios, pulse sweep, filter and sweep, vibrato) played on one voice for a set number of frames, with a slide and a priority. Space plays it through the built-in SID emulator, and every change plays at once. Exports WAV
 - Tracker for `assets/*.song.json`: three voices with order lists (transpose and loop per voice), patterns of up to 128 rows typed from the computer keyboard as a piano (Z-M and Q-U), commands for slides, slide to note, envelope, volume and speed, shared instruments, and several tunes (subtunes) per song. Plays live with follow mode, keeps playing while you edit, and exports WAV and PSID `.sid` files
 - The KickStudio sound player: every build writes `build/gen/sound.asm` with the player (about 1.4 KB of code, at most about 2,200 cycles a frame) and all music and effects. Call `jsr sound_init`, then `jsr sound_play` once per frame; `lda #SUBTUNE_MAIN / jsr music_start`, `jsr music_stop` and `lda #SFX_SHOOT / jsr sfx_play`. Effects borrow a voice from the music and give it back. The in-app preview runs a C# twin of the 6502 player that writes the same SID registers every frame. A song's Timing picks the PAL or NTSC note table, or Auto detects the machine
+- Built-in help (F1, or the Help menu): a page for every editor and feature, the labels and macros each asset exports, keyboard shortcuts and C64 rules. The pages are Markdown in `src/KickStudio.App/Help`, so they read on GitHub too
 - VICE auto-detection, or a one-click download of the official VICE 3.10 Windows build (checksum verified)
 
 See [docs/design.md](docs/design.md) for the full design and roadmap.
@@ -53,6 +54,7 @@ Each CI run on GitHub Actions also uploads a self-contained Windows build as the
 | `src/KickStudio.Core` | Project model, Kick Assembler runner, asminfo parser, language data and TextMate grammar, VICE tools |
 | `src/KickStudio.App` | Avalonia desktop app (audio through SDL2, from the `Ultz.Native.SDL` package) |
 | `tests/` | xUnit tests for the core and headless UI tests for the app. Set `KICKASS_JAR` to run end-to-end tests against a real Kick Assembler, and `VICE_PATH` (x64sc) as well for the debugger test |
+| `src/KickStudio.App/Help` | The user help, as Markdown pages shown in the app's Help window |
 | `docs/design.md` | Design document |
 
 ## Licence
