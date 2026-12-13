@@ -14,6 +14,7 @@
         <MenuItem Header="New _Charset..." Click="OnNewCharset" />
         <MenuItem Header="New _Tile Map..." Click="OnNewTileMap" />
         <MenuItem Header="New _PETSCII Screen..." Click="OnNewScreen" />
+        <MenuItem Header="New _Bitmap..." Click="OnNewBitmap" />
         <Separator />
         <MenuItem Header="_Save" Click="OnSave" InputGesture="Ctrl+S" />
         <MenuItem Header="Save _All" Click="OnSaveAll" InputGesture="Ctrl+Shift+S" />
