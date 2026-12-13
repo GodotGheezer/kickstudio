@@ -1,6 +1,6 @@
 # Cave Runner: a KickStudio scrolling sample
 
-A sideways scroller made only with KickStudio's own editors, the labels and macros the build exports, and its sound player. Open this folder with **File > Open Project** and press F5. The project's output is a D64 disk image, so the build writes `build/caverunner.d64` and VICE starts the game from disk.
+A sideways scroller made only with KickStudio's own editors, the labels and macros the build exports, and its sound player. Open its `kickstudio.json` with **File > Open Project** and press F5. The project's output is a D64 disk image, so the build writes `build/caverunner.d64` and VICE starts the game from disk.
 
 Fly through a cave that scrolls one pixel a frame. Steer up and down with the joystick in port 2. Touching the rock ends the run. The score is the distance flown, and the title screen shows the best one. The cave gets narrower as it goes, and after 128 tiles it starts again with a lap bonus.
 

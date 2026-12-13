@@ -1,6 +1,6 @@
 # Nebula Guard: a KickStudio sample game
 
-A small one-screen shooter made only with KickStudio's own editors, the labels and macros the build exports, and its sound player. Open this folder with **File > Open Project** and press F5.
+A small one-screen shooter made only with KickStudio's own editors, the labels and macros the build exports, and its sound player. Open its `kickstudio.json` with **File > Open Project** and press F5.
 
 Aliens swoop down over the city. Move with the joystick in port 2 and fire at them. Touching an alien or one of their bombs costs a ship; after three, the game is over. Every 10 aliens the next wave falls faster and bombs more often.
 
