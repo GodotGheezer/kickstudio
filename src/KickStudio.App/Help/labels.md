@@ -36,6 +36,7 @@ All of them use `.label`, so code can use them before `#import "assets.asm"`. Fi
 | --- | --- |
 | `name_tiles`, `name_tile_colors` | Screen codes and colours of each tile |
 | `name_tile_flags` | Flag byte per tile |
+| `name_char_flags` | Flags per screen code (256 bytes), when some tile has flags |
 | `name_map` | Tile numbers |
 | `NAME_TILE_W`, `NAME_TILE_H`, `NAME_TILE_SIZE`, `NAME_TILE_COUNT` | Tile size, cells per tile, number of tiles |
 | `NAME_MAP_W`, `NAME_MAP_H` | Map size in tiles |

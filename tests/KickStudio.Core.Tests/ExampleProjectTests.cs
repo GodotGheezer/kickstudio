@@ -19,7 +19,7 @@ public sealed class ExampleProjectTests : IDisposable
 
     [Theory]
     [InlineData("sample-game", new[] { "title_show", "playfield_draw", "gameover_show", "SUBTUNE_GAME", "SFX_SHOOT", "FONT_D018" })]
-    [InlineData("scroll-sample", new[] { "cave_draw", "title_show", "CAVE_MAP_H", "ship_crash_frames", "SUBTUNE_RUN", "SFX_CRASH", "ROCK_D018" })]
+    [InlineData("scroll-sample", new[] { "cave_draw", "cave_char_flags", "title_show", "CAVE_MAP_H", "ship_crash_frames", "SUBTUNE_RUN", "SFX_CRASH", "ROCK_D018" })]
     public void ExampleExportsItsAssets(string name, string[] names)
     {
         var source = Path.Combine(FindExamples(), name);
