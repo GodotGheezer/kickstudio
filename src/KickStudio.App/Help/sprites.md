@@ -107,3 +107,24 @@ Show an object at (x, y), parts in sprites 0 up:
 ```
 
 The pointer values assume the sprites are in the same 16 KB VIC bank as the screen. Leave **Address** empty to place the sheet automatically, or give a 64-byte aligned address such as `$2000`.
+
+## More than 8 sprites: the multiplexer
+
+Every project with a sprite sheet also gets `build/gen/multiplexer.asm`: up to 24 sprites on the 8 hardware sprites. It is not in `assets.asm`, so import it where its code should go (about 670 bytes):
+
+```
+#import "multiplexer.asm"
+
+        lda #<frame             // your routine, called once a frame (or lda #0 / ldx #0)
+        ldx #>frame
+        jsr mpx_start           // takes over the raster interrupt at $0314
+loop:   lda mpx_frame
+!:      cmp mpx_frame           // wait for the next frame
+        beq !-
+        // set mpx_x, mpx_xhi, mpx_y, mpx_ptr and mpx_color for sprites 0-23
+        jmp loop
+frame:  jsr sound_play
+        rts
+```
+
+Each frame, below the text area, it sorts the sprites by y, shows the first 8, then calls your routine. Raster interrupts move each hardware sprite further down as soon as the sprite 8 places before it in y order has finished. So at most 8 sprites can share a band of 23 lines; a sprite that doesn't fit is left out for that frame. Set `mpx_y` to `MPX_HIDE` to hide a sprite, add `MPX_MULTICOLOR` to its colour for multicolour, and set `mpx_screen` to the high byte of the shown screen when it isn't $0400. `examples/sprite-swarm` shows 24 balls with it.

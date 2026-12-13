@@ -1,0 +1,23 @@
+{
+  "formatVersion": 1,
+  "name": "Swarm",
+  "entry": "src/main.asm",
+  "outputDirectory": "build",
+  "outputName": "swarm",
+  "libraryDirectories": [],
+  "activeProfile": "Release",
+  "profiles": {
+    "Debug": {
+      "defines": [
+        "DEBUG"
+      ],
+      "viceArguments": [],
+      "kickArguments": []
+    },
+    "Release": {
+      "defines": [],
+      "viceArguments": [],
+      "kickArguments": []
+    }
+  }
+}

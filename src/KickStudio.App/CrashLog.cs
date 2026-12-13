@@ -36,7 +36,7 @@ internal static class CrashLog
         try
         {
             Directory.CreateDirectory(AppSettings.DataDirectory);
-            File.AppendAllText(LogPath, $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {kind} error in KickStudio {typeof(CrashLog).Assembly.GetName().Version}{Environment.NewLine}{exception}{Environment.NewLine}{Environment.NewLine}");
+            File.AppendAllText(LogPath, $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {kind} error in KickStudio {KickStudio.App.Views.AboutWindow.VersionText}{Environment.NewLine}{exception}{Environment.NewLine}{Environment.NewLine}");
         }
         catch (Exception)
         {

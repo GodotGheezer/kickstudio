@@ -19,6 +19,16 @@ All of them use `.label`, so code can use them before `#import "assets.asm"`. Fi
 | `NAME_OBJ_MULTICOLOR` | Each object's $d01c bits, parts in sprites 0 up |
 | `name_obj_pointers`, `name_obj_x`, `name_obj_y`, `name_obj_colors` | Each object's tables, one entry per part, front layer first |
 
+The multiplexer (`multiplexer.asm`, written when the project has a sprite sheet; [Sprites](sprites.md) explains it):
+
+| Label | Meaning |
+| --- | --- |
+| `mpx_start` | A/X = routine to call once a frame (or 0/0); takes over the raster interrupt |
+| `mpx_x`, `mpx_xhi`, `mpx_y`, `mpx_ptr`, `mpx_color` | Tables of `MPX_COUNT` (24) sprites: x low byte, x bit 8, y, pointer, colour |
+| `mpx_frame` | Counts frames: wait for it to change before moving sprites |
+| `mpx_screen` | High byte of the shown screen ($04) |
+| `MPX_HIDE`, `MPX_MULTICOLOR`, `MPX_BOTTOM`, `MPX_GAP` | y that hides a sprite, colour bit for multicolour, the frame interrupt's line, lines needed between a sprite and the one 8 before it |
+
 ## Charsets (`*.charset.json`)
 
 | Label | Meaning |
@@ -36,6 +46,7 @@ All of them use `.label`, so code can use them before `#import "assets.asm"`. Fi
 | --- | --- |
 | `name_tiles`, `name_tile_colors` | Screen codes and colours of each tile |
 | `name_tile_flags` | Flag byte per tile |
+| `name_char_flags` | Flags per screen code (256 bytes), when some tile has flags |
 | `name_map` | Tile numbers |
 | `NAME_TILE_W`, `NAME_TILE_H`, `NAME_TILE_SIZE`, `NAME_TILE_COUNT` | Tile size, cells per tile, number of tiles |
 | `NAME_MAP_W`, `NAME_MAP_H` | Map size in tiles |

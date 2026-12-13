@@ -27,7 +27,6 @@
 .label JOY      = $dc00
 .label SHIP_X   = 64            // ship's left edge in screen pixels (sprite x 88)
 .label PLAY_COLOR = 8 | 2       // colour RAM of every playfield cell: multicolour, red
-.label DUST     = 69            // the one see-through char that isn't a space (rock.charset.json)
 
 BasicUpstart2(start)
 
@@ -409,13 +408,9 @@ solid_at:
         sta ptr + 1
         ldy #0
         lda (ptr), y
-        cmp #32
-        beq !+
-        cmp #DUST
-        beq !+
-        sec
-        rts
-!:      clc
+        tax
+        lda cave_char_flags, x  // the tile flags of that char: bit 0 = solid (set in the tile map editor)
+        lsr                     // bit 0 into carry
         rts
 
 show_ship:

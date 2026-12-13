@@ -53,7 +53,7 @@ public static class TileMapExporter
         else
         {
             // Tiles, colours, flags, the map, and the draw macro's index tables.
-            var size = (map.Tiles.Count * ((2 * map.TileSize) + 2)) + map.Map.Length + ScreenColumns;
+            var size = (map.Tiles.Count * ((2 * map.TileSize) + 2)) + map.Map.Length + ScreenColumns + (HasFlags(map) ? 256 : 0);
             sb.Append(AssetNames.AvoidReserved(size, $"{baseName} map"));
         }
 
@@ -61,8 +61,61 @@ public static class TileMapExporter
         Line($"{id}_tile_colors: .import binary \"{files.Colors}\"");
         Line($"{id}_tile_flags: .import binary \"{files.Flags}\"");
         Line($"{id}_map: .import binary \"{files.Map}\"");
+        CharFlagsTable(sb, map, id);
         DrawMacro(sb, map, id);
         return sb.ToString();
+    }
+
+    public static bool HasFlags(TileMap map) => map.Tiles.Any(t => t.Flags != 0);
+
+    /// <summary>
+    /// Flags per screen code: for each char, the flags of the tiles that use it, ORed together. Lets code test what is on
+    /// screen (lda (screen), y / tax / lda name_char_flags, x). Mixed lists the chars whose tiles have different flags.
+    /// </summary>
+    public static byte[] CharFlags(TileMap map, out List<int> mixed)
+    {
+        var flags = new byte[256];
+        var seen = new bool[256];
+        var mixedSet = new SortedSet<int>();
+        foreach (var tile in map.Tiles)
+        {
+            foreach (var ch in tile.Chars)
+            {
+                if (seen[ch] && flags[ch] != tile.Flags)
+                {
+                    mixedSet.Add(ch);
+                }
+
+                flags[ch] |= tile.Flags;
+                seen[ch] = true;
+            }
+        }
+
+        mixed = [.. mixedSet];
+        return flags;
+    }
+
+    private static void CharFlagsTable(StringBuilder sb, TileMap map, string id)
+    {
+        if (!HasFlags(map))
+        {
+            return;
+        }
+
+        var flags = CharFlags(map, out var mixed);
+        sb.AppendLine();
+        sb.AppendLine(CultureInfo.InvariantCulture, $"// {id}_char_flags: 256 bytes, the tile flags of each screen code (ORed over the tiles that use it), so code");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"// can test what is on screen: lda (screen), y / tax / lda {id}_char_flags, x / and #1.");
+        if (mixed.Count > 0)
+        {
+            sb.AppendLine(CultureInfo.InvariantCulture, $"// These chars are in tiles with different flags, so they get all of them: {string.Join(", ", mixed)}.");
+        }
+
+        sb.AppendLine(CultureInfo.InvariantCulture, $"{id}_char_flags:");
+        for (var row = 0; row < 256; row += 16)
+        {
+            sb.AppendLine("        .byte " + string.Join(", ", flags.Skip(row).Take(16).Select(f => "$" + f.ToString("x2", CultureInfo.InvariantCulture))));
+        }
     }
 
     /// <summary>Screen size the draw macro clips to.</summary>

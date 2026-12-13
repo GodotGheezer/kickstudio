@@ -3,12 +3,14 @@
         xmlns:ae="https://github.com/avaloniaui/avaloniaedit"
         xmlns:ed="using:KickStudio.App.Editor"
         x:Class="KickStudio.App.Views.MainWindow"
-        Title="KickStudio" Width="1280" Height="800" MinWidth="800" MinHeight="500">
+        Title="KickStudio" Width="1280" Height="800" MinWidth="800" MinHeight="500"
+        DragDrop.AllowDrop="True">
   <DockPanel>
     <Menu DockPanel.Dock="Top">
       <MenuItem Header="_File">
         <MenuItem Header="_New Project..." Click="OnNewProject" InputGesture="Ctrl+Shift+N" />
         <MenuItem Header="_Open Project..." Click="OnOpenProject" InputGesture="Ctrl+Shift+O" />
+        <MenuItem x:Name="RecentMenu" Header="_Recent Projects" />
         <MenuItem Header="New _File..." Click="OnNewFile" InputGesture="Ctrl+N" />
         <MenuItem Header="New S_prite Sheet..." Click="OnNewSpriteSheet" />
         <MenuItem Header="New _Charset..." Click="OnNewCharset" />
@@ -49,6 +51,8 @@
         <MenuItem Header="_Generated Labels and Macros" Click="OnHelpLabels" />
         <MenuItem Header="_Keyboard Shortcuts" Click="OnHelpShortcuts" />
         <MenuItem Header="C64 _Rules and Troubleshooting" Click="OnHelpTroubleshooting" />
+        <Separator />
+        <MenuItem Header="_About KickStudio" Click="OnAbout" />
       </MenuItem>
     </Menu>
 

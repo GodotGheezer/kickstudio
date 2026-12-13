@@ -1,0 +1,89 @@
+name: Release
+
+# Push a tag such as v0.9.0-beta.1 to build the Windows package and publish it as a GitHub release.
+# A tag with a hyphen (beta, rc) makes a pre-release. Release notes come from docs/releases/<version>.md.
+# Pull requests that change this workflow or the release notes run it as a dry run: everything but publishing.
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+    paths: ['.github/workflows/release.yml', 'docs/releases/**', 'Directory.Build.props']
+
+permissions:
+  contents: write
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  AVALONIA_TELEMETRY_OPTOUT: 1
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Version from the tag
+        shell: pwsh
+        run: |
+          if ("${{ github.ref_type }}" -eq "tag") {
+            $version = "${{ github.ref_name }}".TrimStart('v')
+          } else {
+            [xml]$props = Get-Content Directory.Build.props
+            $group = $props.Project.PropertyGroup
+            $version = "$($group.VersionPrefix)-$($group.VersionSuffix)".TrimEnd('-')
+          }
+          if ($version -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$') { throw "Version $version is not MAJOR.MINOR.PATCH[-suffix]" }
+          if (-not (Test-Path "docs/releases/$version.md")) { throw "Missing release notes docs/releases/$version.md" }
+          "VERSION=$version" >> $env:GITHUB_ENV
+      - name: Test
+        run: dotnet test -c Release
+      - name: Publish self-contained Windows build
+        run: dotnet publish src/KickStudio.App -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:Version=${{ env.VERSION }} -o publish/KickStudio
+      - name: Bundle Eclipse Temurin 21 JRE
+        shell: pwsh
+        run: |
+          $zip = "$env:RUNNER_TEMP\jre.zip"
+          Invoke-WebRequest "https://api.adoptium.net/v3/binary/latest/21/ga/windows/x64/jre/hotspot/normal/eclipse" -OutFile $zip
+          $unpack = "$env:RUNNER_TEMP\jre"
+          Expand-Archive $zip -DestinationPath $unpack
+          $root = Get-ChildItem $unpack -Directory | Select-Object -First 1
+          Move-Item $root.FullName "publish/KickStudio/jre"
+          & "publish/KickStudio/jre/bin/java.exe" -version
+      - name: Add the samples, licence and read-me
+        shell: pwsh
+        run: |
+          Remove-Item publish/KickStudio/*.pdb
+          New-Item -ItemType Directory publish/KickStudio/examples | Out-Null
+          foreach ($example in Get-ChildItem examples -Directory) {
+            Copy-Item $example.FullName publish/KickStudio/examples -Recurse
+            Remove-Item "publish/KickStudio/examples/$($example.Name)/build" -Recurse -ErrorAction SilentlyContinue
+          }
+          Copy-Item LICENSE publish/KickStudio/LICENSE.txt
+          Copy-Item docs/releases/README-windows.txt publish/KickStudio/README.txt
+      - name: Zip and checksum
+        shell: pwsh
+        run: |
+          $name = "KickStudio-$env:VERSION-win-x64.zip"
+          Compress-Archive publish/KickStudio/* $name
+          $hash = (Get-FileHash $name -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $name" | Out-File "$name.sha256" -Encoding ascii -NoNewline
+          "ZIP=$name" >> $env:GITHUB_ENV
+          Get-Content "$name.sha256"
+      - name: Keep the dry run's zip
+        if: github.ref_type != 'tag'
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-dry-run
+          path: KickStudio-*-win-x64.zip*
+      - name: Publish the release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $options = @("${{ github.ref_name }}", $env:ZIP, "$env:ZIP.sha256", "--title", "KickStudio $env:VERSION", "--notes-file", "docs/releases/$env:VERSION.md")
+          if ($env:VERSION.Contains('-')) { $options += "--prerelease" }
+          gh release create @options

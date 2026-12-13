@@ -77,6 +77,10 @@ public partial class MainWindow : Window
         KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.OemComma, KeyModifiers.Control), Command = new RelayCommand(() => OnSettings(null, new RoutedEventArgs())) });
         KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.F1), Command = new RelayCommand(() => OnHelp(null, new RoutedEventArgs())) });
 
+        AddHandler(DragDrop.DragOverEvent, OnDragOver);
+        AddHandler(DragDrop.DropEvent, OnDrop);
+        RefreshRecentMenu();
+
         Opened += (_, _) =>
         {
             if (_settings.LastProject is { } last && File.Exists(Path.Combine(last, ProjectManifest.FileName)))
@@ -149,6 +153,80 @@ public partial class MainWindow : Window
         }
     }
 
+    // ----- Recent projects and drag and drop -----
+
+    internal void RefreshRecentMenu()
+    {
+        var items = new List<object>();
+        var number = 1;
+        foreach (var dir in _settings.RecentProjects.Where(d => File.Exists(Path.Combine(d, ProjectManifest.FileName))))
+        {
+            var path = dir;
+            var item = new MenuItem { Header = $"_{number} {path.Replace("_", "__")}" };
+            item.Click += (_, _) => TryOpenProject(path);
+            items.Add(item);
+            number++;
+        }
+
+        if (items.Count == 0)
+        {
+            items.Add(new MenuItem { Header = "(none yet)", IsEnabled = false });
+        }
+        else
+        {
+            items.Add(new Separator());
+            var clear = new MenuItem { Header = "_Clear List" };
+            clear.Click += (_, _) =>
+            {
+                _settings.RecentProjects.Clear();
+                _settings.Save();
+                RefreshRecentMenu();
+            };
+            items.Add(clear);
+        }
+
+        RecentMenu.ItemsSource = items;
+    }
+
+    /// <summary>The project a dropped path opens: a kickstudio.json, or a folder that holds one.</summary>
+    internal static string? ProjectFromDrop(IEnumerable<string> paths)
+    {
+        foreach (var path in paths)
+        {
+            if (File.Exists(path) && string.Equals(Path.GetFileName(path), ProjectManifest.FileName, StringComparison.OrdinalIgnoreCase))
+            {
+                return path;
+            }
+
+            if (Directory.Exists(path) && File.Exists(Path.Combine(path, ProjectManifest.FileName)))
+            {
+                return path;
+            }
+        }
+
+        return null;
+    }
+
+    private static IEnumerable<string> DroppedPaths(DragEventArgs e) =>
+        e.DataTransfer.TryGetFiles()?.Select(f => f.TryGetLocalPath()).OfType<string>() ?? [];
+
+    private void OnDragOver(object? sender, DragEventArgs e)
+    {
+        e.DragEffects = ProjectFromDrop(DroppedPaths(e)) is null ? DragDropEffects.None : DragDropEffects.Copy;
+    }
+
+    private void OnDrop(object? sender, DragEventArgs e)
+    {
+        if (ProjectFromDrop(DroppedPaths(e)) is { } path)
+        {
+            TryOpenProject(path);
+        }
+        else
+        {
+            SetStatus($"Drop a project's {ProjectManifest.FileName} (or its folder) here to open it.");
+        }
+    }
+
     internal void TryOpenProject(string path)
     {
         try
@@ -168,6 +246,7 @@ public partial class MainWindow : Window
         ProblemList.ItemsSource = null;
         _settings.AddRecentProject(_project.RootDirectory);
         _settings.Save();
+        RefreshRecentMenu();
         Title = $"{_project.Manifest.Name} - KickStudio";
         ProjectTitle.Text = _project.Manifest.Name;
         RefreshProfileMenu();
@@ -405,6 +484,8 @@ public partial class MainWindow : Window
     private void OnHelpShortcuts(object? sender, RoutedEventArgs e) => KickStudio.App.Help.HelpWindow.Open(this, "shortcuts.md");
 
     private void OnHelpTroubleshooting(object? sender, RoutedEventArgs e) => KickStudio.App.Help.HelpWindow.Open(this, "troubleshooting.md");
+
+    private async void OnAbout(object? sender, RoutedEventArgs e) => await new AboutWindow().ShowDialog(this);
 
     private async void OnSettings(object? sender, RoutedEventArgs e) => await new SettingsWindow(_settings).ShowDialog<bool?>(this);
 
