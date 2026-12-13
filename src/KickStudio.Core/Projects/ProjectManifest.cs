@@ -11,6 +11,9 @@ public sealed class BuildProfile
 
     /// <summary>Extra VICE command line arguments used when running this profile.</summary>
     public List<string> ViceArguments { get; set; } = [];
+
+    /// <summary>Extra Kick Assembler command line arguments for this profile.</summary>
+    public List<string> KickArguments { get; set; } = [];
 }
 
 /// <summary>The kickstudio.json file at the root of a project folder.</summary>
@@ -34,6 +37,9 @@ public sealed class ProjectManifest
     /// <summary>Extra library folders, relative to the project folder.</summary>
     public List<string> LibraryDirectories { get; set; } = [];
 
+    /// <summary>What the build makes (PRG, D64 or CRT) and the machine VICE emulates.</summary>
+    public TargetSettings Target { get; set; } = new();
+
     public string ActiveProfile { get; set; } = "Debug";
 
     public Dictionary<string, BuildProfile> Profiles { get; set; } = new()
@@ -41,6 +47,9 @@ public sealed class ProjectManifest
         ["Debug"] = new BuildProfile { Defines = ["DEBUG"] },
         ["Release"] = new BuildProfile(),
     };
+
+    /// <summary>VICE arguments for a run: the target's machine settings, then the active profile's own arguments.</summary>
+    public IReadOnlyList<string> ViceRunArguments() => [.. Target.ViceArguments(), .. GetActiveProfile().ViceArguments];
 
     public BuildProfile GetActiveProfile() =>
         Profiles.TryGetValue(ActiveProfile, out var profile) ? profile : new BuildProfile();
@@ -52,11 +61,26 @@ public sealed class ProjectManifest
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
         ReadCommentHandling = JsonCommentHandling.Skip,
         AllowTrailingCommas = true,
+        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
     };
 
-    public static ProjectManifest FromJson(string json) =>
-        JsonSerializer.Deserialize<ProjectManifest>(json, JsonOptions)
-        ?? throw new InvalidDataException("The project manifest is empty.");
+    public static ProjectManifest FromJson(string json)
+    {
+        var manifest = JsonSerializer.Deserialize<ProjectManifest>(json, JsonOptions)
+            ?? throw new InvalidDataException("The project manifest is empty.");
+        manifest.Target ??= new TargetSettings();
+        manifest.LibraryDirectories ??= [];
+        manifest.Profiles ??= [];
+        foreach (var profile in manifest.Profiles.Values)
+        {
+            profile.Defines ??= [];
+            profile.ViceArguments ??= [];
+            profile.KickArguments ??= [];
+        }
+
+        manifest.Target.Normalize();
+        return manifest;
+    }
 
     public string ToJson() => JsonSerializer.Serialize(this, JsonOptions);
 }

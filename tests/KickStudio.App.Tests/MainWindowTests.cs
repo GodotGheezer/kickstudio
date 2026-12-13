@@ -116,6 +116,60 @@ public class MainWindowTests
     }
 
     [AvaloniaFact]
+    public void ProjectOptionsSaveOutputMachineAndProfiles()
+    {
+        var dir = Directory.CreateTempSubdirectory("kickstudio-app-").FullName;
+        try
+        {
+            var project = KickProject.Create(dir, "demo");
+            var options = new ProjectOptionsWindow(project);
+            options.Show();
+            Assert.False(options.DiskPanelVisible);
+
+            options.SetFormat(KickStudio.Core.Projects.OutputFormat.D64);
+            Assert.True(options.DiskPanelVisible);
+            options.SetDisk("my disk", "x", "build/music.prg");
+            Assert.False(options.Apply());
+            Assert.Contains("two characters", options.Error.Text);
+            options.SetDisk("my disk", "01", "build/music.prg");
+
+            options.SetMachine("ntsc", sidIndex: 2, reuKb: 512);
+            options.SetProfileFields("DEBUG, CHEATS", "-bytedump", "-warp");
+            Assert.Equal("-model c64ntsc -sidenginemodel 257 -reu -reusize 512 -warp", options.ViceLineForTest);
+            options.AddProfileForTest("Test");
+            options.SetProfileFields("TEST", string.Empty, string.Empty);
+            Assert.True(options.Apply());
+            options.Close();
+
+            var saved = KickProject.Load(dir).Manifest;
+            Assert.Equal(KickStudio.Core.Projects.OutputFormat.D64, saved.Target.Format);
+            Assert.Equal(["build/music.prg"], saved.Target.DiskFiles);
+            Assert.Equal("ntsc", saved.Target.Machine);
+            Assert.Equal("8580", saved.Target.Sid);
+            Assert.Equal(512, saved.Target.ReuSizeKb);
+            Assert.Equal(["DEBUG", "CHEATS"], saved.Profiles["Debug"].Defines);
+            Assert.Equal(["-bytedump"], saved.Profiles["Debug"].KickArguments);
+            Assert.Equal(["TEST"], saved.Profiles["Test"].Defines);
+            Assert.Equal("Debug", saved.ActiveProfile);
+            Assert.EndsWith("demo.d64", project.RunImagePath);
+
+            var crt = new ProjectOptionsWindow(project);
+            crt.SetFormat(KickStudio.Core.Projects.OutputFormat.Crt);
+            Assert.True(crt.CartPanelVisible);
+            crt.SetCartridge(KickStudio.Core.Projects.CartridgeType.Ultimax);
+            crt.SetOutputName("bad/name");
+            Assert.False(crt.Apply());
+            crt.SetOutputName("cart");
+            Assert.True(crt.Apply());
+            Assert.EndsWith("cart.crt", project.RunImagePath);
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [AvaloniaFact]
     public void CharsetEditorPreviewsEcmBackgrounds()
     {
         var dir = Directory.CreateTempSubdirectory("kickstudio-app-").FullName;

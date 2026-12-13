@@ -87,6 +87,11 @@ public sealed class KickAssemblerRunner
             // Some Kick errors (such as overlapping memory blocks) have no source position, so they are not in the asminfo file.
             diagnostics = [.. diagnostics, new Diagnostic(DiagnosticSeverity.Error, KickErrorMessage(text, exitCode), project.EntryPath, 1, 1, 1, 1)];
         }
+        if (mode == BuildMode.Full && exitCode == 0 && !diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error))
+        {
+            diagnostics = [.. diagnostics, .. Images.OutputPackager.Package(project)];
+        }
+
         var success = exitCode == 0 && !diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error);
         var memory = mode == BuildMode.Full ? MemoryMap.Parse(text) : [];
         return new BuildResult(success, exitCode, text, diagnostics, info, stopwatch.Elapsed) { MemoryBlocks = memory };
