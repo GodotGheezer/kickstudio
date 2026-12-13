@@ -485,6 +485,8 @@ public partial class MainWindow : Window
 
     private void OnHelpTroubleshooting(object? sender, RoutedEventArgs e) => KickStudio.App.Help.HelpWindow.Open(this, "troubleshooting.md");
 
+    private async void OnAbout(object? sender, RoutedEventArgs e) => await new AboutWindow().ShowDialog(this);
+
     private async void OnSettings(object? sender, RoutedEventArgs e) => await new SettingsWindow(_settings).ShowDialog<bool?>(this);
 
     // ----- Build, check and run -----

@@ -51,6 +51,8 @@
         <MenuItem Header="_Generated Labels and Macros" Click="OnHelpLabels" />
         <MenuItem Header="_Keyboard Shortcuts" Click="OnHelpShortcuts" />
         <MenuItem Header="C64 _Rules and Troubleshooting" Click="OnHelpTroubleshooting" />
+        <Separator />
+        <MenuItem Header="_About KickStudio" Click="OnAbout" />
       </MenuItem>
     </Menu>
 

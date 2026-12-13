@@ -78,6 +78,16 @@ public class MainWindowTests
     }
 
     [AvaloniaFact]
+    public void AboutShowsTheVersionAndCommit()
+    {
+        Assert.Matches(@"^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?( \([0-9a-f]{7}\))?$", AboutWindow.VersionText);
+        var about = new AboutWindow();
+        about.Show();
+        Assert.Equal("About KickStudio", about.Title);
+        about.Close();
+    }
+
+    [AvaloniaFact]
     public void BreakpointsToggleAndFollowTheirLine()
     {
         var dir = Directory.CreateTempSubdirectory("kickstudio-app-").FullName;

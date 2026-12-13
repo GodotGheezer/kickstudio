@@ -1,0 +1,27 @@
+KickStudio for Windows
+======================
+
+1. Unzip this folder anywhere, for example to Documents\KickStudio.
+2. Run KickStudio.exe.
+
+This beta is not code-signed. Windows SmartScreen may say "Windows protected your PC": click
+"More info", then "Run anyway". To check that the zip is the one we published, open PowerShell
+in the folder with the zip and run:
+
+    Get-FileHash KickStudio-*-win-x64.zip -Algorithm SHA256
+
+The hash must match the .sha256 file on the release page.
+
+What you need
+- Kick Assembler: download KickAss.jar from http://theweb.dk/KickAssembler/ and set its path in
+  Tools > Settings. Java is included (the jre folder).
+- VICE: KickStudio finds an installed VICE, or downloads it from Tools > Settings.
+
+Start with the samples: File > Open Project, then pick kickstudio.json in examples\sample-game,
+examples\scroll-sample or examples\sprite-swarm, and press F5. Press F1 for help.
+
+Reporting a problem: Help > About KickStudio > Copy Version, and include it with what you did,
+what you expected and what happened. If KickStudio crashed, attach crash.log from the folder
+shown in the About window.
+
+KickStudio is free software under the GNU GPL, version 3 or later (LICENSE.txt).

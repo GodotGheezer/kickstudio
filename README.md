@@ -60,6 +60,10 @@ Each CI run on GitHub Actions also uploads a self-contained Windows build as the
 | `src/KickStudio.App/Help` | The user help, as Markdown pages shown in the app's Help window |
 | `docs/design.md` | Design document |
 
+## Releases
+
+Push a tag such as `v0.9.0-beta.1`, with `docs/releases/0.9.0-beta.1.md` in the tagged commit. `.github/workflows/release.yml` then runs the tests, builds the Windows package with a Java runtime and the samples, and publishes it as a GitHub release with a SHA-256 checksum. A tag with a hyphen makes a pre-release. Builds are not code-signed yet. **Help > About KickStudio** shows the version and commit.
+
 ## Licence
 
 GPL-3.0-or-later. See [LICENSE](LICENSE).
