@@ -12,6 +12,15 @@ Open or create a sprite sheet with **File > New Sprite Sheet**. A sheet (`*.spri
 
 The sprite list on the left names each sprite (type a name and press Enter). **New** adds an empty sprite, **Duplicate** copies the selected one, **Move up** and **Move down** reorder, **Delete** removes it. Animations and objects follow when sprites move or go.
 
+## Importing a picture
+
+**Import PNG** (under the sprite list) cuts a picture (PNG, GIF, BMP or JPG) into 24x21 pieces, left to right and top to bottom, and adds each as a sprite after the others. Draw multicolour sprites at their on-screen size (each pixel two wide).
+
+- Transparent pixels are background. A picture without transparency uses its top-left pixel's colour as the background.
+- Every pixel is matched to the nearest C64 colour. Each sprite becomes hires or multicolour, whichever matches the picture better, and gets its own colour.
+- A sheet with no multicolour sprites yet takes the two shared colours ($d025, $d026) from the picture; otherwise it keeps them.
+- Empty pieces are skipped. Ctrl+Z undoes the import.
+
 ## Preview and animations
 
 The preview shows the sprite at real size, with **Expand X** and **Expand Y** (the $d01d and $d017 doubling).

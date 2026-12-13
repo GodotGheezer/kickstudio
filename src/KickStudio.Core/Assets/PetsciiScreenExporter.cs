@@ -22,6 +22,8 @@ public static class PetsciiScreenExporter
         {
             var d018 = screen.RomFont == RomCharset.Lower ? 0x17 : 0x15;
             Line($".label {upper}_D018 = ${d018:x2}         // screen at $0400 with the {(screen.RomFont == RomCharset.Lower ? "lower case" : "upper case")} ROM font");
+            Line($".label {upper}_D011 = $1b         // text mode, screen on, 25 rows");
+            Line($".label {upper}_D016 = $08         // 40 columns, no multicolour");
         }
         else
         {
@@ -33,18 +35,25 @@ public static class PetsciiScreenExporter
 
             var charsetId = AssetNames.Identifier(charsetName).ToUpperInvariant();
             Line($".label {upper}_D018 = {charsetId}_D018 | %00010000   // screen at $0400 with charset {screen.Charset}");
+            Line($".label {upper}_D011 = $1b | ({charsetId}_ECM << 6)        // text mode (ECM if the charset is), screen on, 25 rows");
+            Line($".label {upper}_D016 = $08 | ({charsetId}_MULTICOLOR << 4) // 40 columns, multicolour if the charset is");
         }
 
         sb.AppendLine();
         Line($"// {id}_screen is {upper}_W x {upper}_H screen codes, row by row; {id}_colors is the colour RAM values in the same order.");
         if (screen.Width == PetsciiScreen.DefaultWidth && screen.Height == PetsciiScreen.DefaultHeight)
         {
-            Line($"// {id}_show() copies the screen to $0400 and $d800 and sets $d020, $d021 and $d018 (VIC bank 0).");
+            Line($"// {id}_show() copies the screen to $0400 and $d800 and sets $d020, $d021, $d011, $d016, $d018 and VIC bank 0 ($dd00),");
+            Line($"// so it works straight after a bitmap or another mode.");
         }
 
         if (AssetNames.TryParseAddress(screen.Address, out var address))
         {
             Line($"* = ${address:x4} \"{baseName} screen\"");
+        }
+        else
+        {
+            sb.Append(AssetNames.AvoidReserved(screen.ByteCount, $"{baseName} screen"));
         }
 
         Line($"{id}_screen: .import binary \"{charsFile}\"");
@@ -75,6 +84,13 @@ public static class PetsciiScreenExporter
 
         sb.AppendLine("        inx");
         sb.AppendLine("        bne !-");
+        sb.AppendLine("        lda $dd00");
+        sb.AppendLine("        ora #%00000011          // VIC bank 0");
+        sb.AppendLine("        sta $dd00");
+        Line($"        lda #{upper}_D016");
+        sb.AppendLine("        sta $d016");
+        Line($"        lda #{upper}_D011");
+        sb.AppendLine("        sta $d011");
         sb.AppendLine("}");
         return sb.ToString();
     }

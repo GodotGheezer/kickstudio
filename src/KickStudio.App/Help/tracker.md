@@ -52,7 +52,7 @@ Z X C V B N M , .       Q W E R T Y U I O P
 
 **Follow** keeps the cursor on the playing row. Music keeps playing while you edit.
 
-**Timing** picks the PAL or NTSC note table, or **Auto**, which checks the machine in `sound_init`. **Player at** sets where the player and its data go, such as `$1000` (empty means wherever `assets.asm` is imported).
+**Timing** picks the PAL or NTSC note table, or **Auto**, which checks the machine in `sound_init`. **PAL tempo on NTSC** (on by default) makes the player skip every sixth frame on NTSC machines, so tunes keep the speed you hear here; off, they play 20% faster there. **Player at** sets where the player and its data go, such as `$1000` (empty means wherever `assets.asm` is imported).
 
 ## Exporting
 

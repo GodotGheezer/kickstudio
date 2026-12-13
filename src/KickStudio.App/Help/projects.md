@@ -14,7 +14,7 @@ A project is a folder with a `kickstudio.json` manifest. New projects look like 
 
 The file list on the left shows the project's files. Click a `.asm` file to edit it as code, or an asset file to open its editor. **File > New File** (Ctrl+N) adds a source file.
 
-KickStudio reopens the last project when it starts.
+**File > Open Project** (Ctrl+Shift+O) opens a project: pick its `kickstudio.json`. **File > New Project** asks for an empty folder and creates the project there. KickStudio reopens the last project when it starts.
 
 ## Building and running
 

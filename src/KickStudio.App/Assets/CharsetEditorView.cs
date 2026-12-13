@@ -141,6 +141,7 @@ public sealed class CharsetEditorView : UserControl, IAssetEditor
         Action("ROM font (upper)", "Load the C64's built-in uppercase/graphics font from your VICE install", () => ImportRom(0));
         Action("ROM font (lower)", "Load the C64's built-in lowercase font from your VICE install", () => ImportRom(1));
         Action("Import .bin...", "Load raw charset bytes (8 per char) into the set, starting at the selected char", ImportBinaryFile);
+        Action("Import PNG...", "Cut a picture into 8x8 chars and put them in the set from the selected char on (transparent or top-left colour = background)", ImportPictureAsync);
 
         var left = new StackPanel { Margin = new Thickness(8, 4), Spacing = 4 };
         left.Children.Add(new TextBlock { Text = "Chars", FontWeight = FontWeight.SemiBold });
@@ -429,6 +430,43 @@ public sealed class CharsetEditorView : UserControl, IAssetEditor
                 _set.Colors[i] = colour;
             });
         }
+    }
+
+    private async void ImportPictureAsync()
+    {
+        if (await PictureFile.PickAsync(this, "Import chars from a picture") is not { } path)
+        {
+            return;
+        }
+
+        try
+        {
+            var pixels = PictureFile.Decode(path, out var w, out var h);
+            ImportPixels(pixels, w, h, Path.GetFileName(path));
+        }
+        catch (Exception ex) when (ex is IOException or ArgumentException or InvalidOperationException or NotSupportedException or UnauthorizedAccessException)
+        {
+            _info.Text = $"Could not read {Path.GetFileName(path)}: {ex.Message}";
+        }
+    }
+
+    /// <summary>Puts the chars cut from 0xAARRGGBB pixels into the set from the selected char on (Import PNG).</summary>
+    internal void ImportPixels(int[] pixels, int width, int height, string name)
+    {
+        var start = SelectedChar;
+        var count = 0;
+        var mode = _set.Mode;
+
+        // A charset with no multicolour art yet takes $d022/$d023 from the picture; otherwise it keeps them.
+        var pick = mode == CharSetMode.Multicolor && !Enumerable.Range(0, _set.Count).Any(i => _set.IsMulticolorChar(i) && _set.GetChar(i).Any(b => b != 0));
+        EditSet(s => count = PictureImporter.AddChars(s, pixels, width, height, start, pick));
+        var how = mode switch
+        {
+            CharSetMode.Multicolor => " Each char is hires or multicolour, whichever matches better" + (pick ? "; $d022 and $d023 were taken from the picture." : "."),
+            CharSetMode.Ecm => " ECM chars are hires shapes: pick their background with the char number (64-255).",
+            _ => string.Empty,
+        };
+        _info.Text = string.Create(CultureInfo.InvariantCulture, $"Imported {count} char(s) from {name} at ${start:X2}.{how}");
     }
 
     private void ImportRom(int half)

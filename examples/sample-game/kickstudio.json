@@ -1,0 +1,13 @@
+{
+  "formatVersion": 1,
+  "name": "Nebula Guard",
+  "entry": "src/main.asm",
+  "outputDirectory": "build",
+  "outputName": "nebulaguard",
+  "libraryDirectories": [],
+  "activeProfile": "Release",
+  "profiles": {
+    "Debug": { "defines": ["DEBUG"], "viceArguments": [], "kickArguments": [] },
+    "Release": { "defines": [], "viceArguments": [], "kickArguments": [] }
+  }
+}

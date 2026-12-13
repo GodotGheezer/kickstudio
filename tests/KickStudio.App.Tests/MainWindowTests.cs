@@ -326,6 +326,63 @@ public class MainWindowTests
         }
     }
 
+    [AvaloniaFact]
+    public void SpriteAndCharsetEditorsImportPictures()
+    {
+        var dir = Directory.CreateTempSubdirectory("kickstudio-app-").FullName;
+        try
+        {
+            KickProject.Create(dir, "demo");
+            var window = new MainWindow();
+            window.Show();
+            window.TryOpenProject(dir);
+            window.CreateSpriteSheet(Path.Combine(dir, "assets", "hero.sprites.json"));
+            var sprites = Assert.IsType<KickStudio.App.Assets.SpriteEditorView>(window.CurrentAssetEditor);
+            var before = sprites.Sheet.Sprites.Count;
+
+            // Two sprites wide, transparent, with a yellow block in each.
+            var pixels = new int[48 * 21];
+            var yellow = unchecked((int)(0xff000000 | KickStudio.Core.Assets.C64Palette.Rgb[7]));
+            for (var y = 4; y < 8; y++)
+            {
+                for (var x = 2; x < 6; x++)
+                {
+                    pixels[(y * 48) + x] = yellow;
+                    pixels[(y * 48) + 24 + x] = yellow;
+                }
+            }
+
+            sprites.ImportPixels(pixels, 48, 21, "blocks");
+            Assert.Equal(before + 2, sprites.Sheet.Sprites.Count);
+            Assert.Equal(7, sprites.Sheet.Sprites[before].Color);
+            Assert.Equal(1, sprites.Sheet.Sprites[before + 1].GetPixel(sprites.Sheet.Sprites[before + 1].Multicolor ? 1 : 2, 4));
+            sprites.Undo();
+            Assert.Equal(before, sprites.Sheet.Sprites.Count);
+
+            var path = Path.Combine(dir, "assets", "font.charset.json");
+            new KickStudio.Core.Assets.CharSet { Mode = KickStudio.Core.Assets.CharSetMode.Hires }.Save(path);
+            var charset = new KickStudio.App.Assets.CharsetEditorView(path, () => null);
+            var host = new Avalonia.Controls.Window { Content = charset };
+            host.Show();
+            var small = new int[16 * 8];
+            for (var y = 0; y < 8; y++)
+            {
+                Array.Copy(pixels, y * 48, small, y * 16, 16);
+            }
+
+            charset.ImportPixels(small, 16, 8, "blocks.png");
+            Assert.Equal(7, charset.Set.Colors[0]);
+            Assert.Equal(0b0011_1100, charset.Set.GetChar(0)[4]);
+            Assert.True(charset.IsDirty);
+            host.Close();
+            window.Close();
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
     [Fact]
     public void LiveCheckReusesOneScratchFilePerSource()
     {
@@ -576,6 +633,14 @@ public class MainWindowTests
             editor.SetModeForTest(KickStudio.Core.Assets.BitmapMode.Hires);
             Assert.Equal(KickStudio.Core.Assets.BitmapMode.Hires, editor.Bitmap.Mode);
             Assert.Equal(7, editor.Bitmap.GetColor(160, 100));
+
+            // Lock cell colours: a colour the cell doesn't show isn't painted.
+            editor.LockColoursForTest = true;
+            editor.Tool = KickStudio.App.Assets.BitmapTool.Pen;
+            editor.SetColour(2);
+            editor.PaintForTest(160, 100);
+            Assert.Equal(7, editor.Bitmap.GetColor(160, 100));
+            editor.LockColoursForTest = false;
             editor.Save();
 
             // FLI: every line of a cell can take its own two colours; the bug columns refuse paint.

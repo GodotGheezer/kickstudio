@@ -31,6 +31,7 @@ public sealed class SongEditorView : UserControl, IAssetEditor
     private readonly ComboBox _timing = new() { ItemsSource = new[] { "Auto", "PAL", "NTSC" }, Width = 90 };
     private readonly NumericUpDown _octave = SoundUi.Number(0, 7, 70), _step = SoundUi.Number(0, 16, 70), _rows = SoundUi.Number(1, Pattern.MaxRows, 80);
     private readonly CheckBox _follow = new() { Content = "Follow", IsChecked = true };
+    private readonly CheckBox _keepTempo = new() { Content = "PAL tempo on NTSC", IsChecked = true };
     private readonly ListBox _instruments = new() { Height = 150 };
     private readonly InstrumentPanel _instrument = new();
     private readonly TextBlock _info = new() { Opacity = 0.75, Margin = new Thickness(8, 4), TextWrapping = Avalonia.Media.TextWrapping.Wrap };
@@ -108,7 +109,9 @@ public sealed class SongEditorView : UserControl, IAssetEditor
         bar1.Children.Add(SoundUi.Button("New tune", "Add a tune", AddSubtune));
         bar1.Children.Add(SoundUi.Button("Delete tune", "Remove this tune", DeleteSubtune));
         bar1.Children.Add(SoundUi.Labelled("Speed", _speed, "Frames per row. 6 at 50 Hz is 125 BPM with 4 rows per beat. The F command changes it."));
-        bar1.Children.Add(SoundUi.Labelled("Timing", _timing, "Which note table the player uses. Auto checks PAL or NTSC in sound_init; NTSC machines also play 20% faster (60 frames a second)."));
+        bar1.Children.Add(SoundUi.Labelled("Timing", _timing, "Which note table the player uses. Auto checks PAL or NTSC in sound_init."));
+        ToolTip.SetTip(_keepTempo, "NTSC machines run 60 frames a second. On, the player skips every sixth frame there, so music and effects keep the speed you hear here. Off, they play 20% faster on NTSC.");
+        bar1.Children.Add(_keepTempo);
         var bar2 = new WrapPanel { Margin = new Thickness(8, 0, 8, 0) };
         bar2.Children.Add(SoundUi.Labelled("Octave", _octave, "The octave of the Z-M keys; Q-U is one higher. Page keys in the grid: / and * change it too."));
         bar2.Children.Add(SoundUi.Labelled("Step", _step, "Rows the cursor moves after typing."));
@@ -295,6 +298,12 @@ public sealed class SongEditorView : UserControl, IAssetEditor
             _preview = new SoundPreview(Compile(), ntsc: _song.Timing == VideoTiming.Ntsc);
             AudioOutput.Shared.Source = _preview;
         });
+        _keepTempo.IsCheckedChanged += (_, _) => SongEdit(() =>
+        {
+            _song.KeepPalTempo = _keepTempo.IsChecked == true;
+            _preview = new SoundPreview(Compile(), ntsc: _song.Timing == VideoTiming.Ntsc);
+            AudioOutput.Shared.Source = _preview;
+        });
         _octave.ValueChanged += (_, _) => _grid.Octave = SoundUi.Value(_octave);
         _step.ValueChanged += (_, _) => _grid.Step = SoundUi.Value(_step);
         _rows.ValueChanged += (_, _) =>
@@ -471,6 +480,7 @@ public sealed class SongEditorView : UserControl, IAssetEditor
         _instrument.Load(_song.Instruments.Count > 0 ? _song.Instruments[0] : null);
         _updating = true;
         _timing.SelectedIndex = (int)_song.Timing;
+        _keepTempo.IsChecked = _song.KeepPalTempo;
         _address.Text = _song.Address;
         _title.Text = _song.Title;
         _author.Text = _song.Author;

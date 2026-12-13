@@ -16,6 +16,19 @@ public sealed class ProjectTests : IDisposable
     }
 
     [Fact]
+    public void LoadAcceptsTheManifestFileOrItsFolder()
+    {
+        var created = KickProject.Create(_dir, "My Game");
+
+        var fromFile = KickProject.Load(created.ManifestPath);
+        var fromFolder = KickProject.Load(_dir);
+
+        Assert.Equal(created.RootDirectory, fromFile.RootDirectory);
+        Assert.Equal(created.RootDirectory, fromFolder.RootDirectory);
+        Assert.Equal("My Game", fromFile.Manifest.Name);
+    }
+
+    [Fact]
     public void CreateWritesManifestAndStarterProgram()
     {
         var project = KickProject.Create(_dir, "My Game");

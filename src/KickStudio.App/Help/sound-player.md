@@ -12,6 +12,8 @@ When a project has a song or a sound effects bank, every build writes `build/gen
 | `music_stop` | `jsr music_stop`: releases the music's notes. Sound effects carry on |
 | `sfx_play` | `lda #SFX_SHOOT` / `jsr sfx_play`: starts an effect on the next `sound_play` |
 
+All of them change A, X and Y. Save X and Y first if your code keeps loop counters in them. `music_start` and `sfx_play` are safe to call while the interrupt plays.
+
 ## Constants
 
 | Label | Meaning |
@@ -63,6 +65,6 @@ An effect takes its voice from the music, plays for its length, then gives the v
 
 ## PAL and NTSC
 
-NTSC machines run 60 frames a second and have a different clock, so notes need another table. With the song's **Timing** on **Auto**, `sound_init` checks the machine (PAL has 312 raster lines, NTSC 263) and picks the table. Music tempo follows the frame rate, so it plays about 20% faster on NTSC.
+NTSC machines run 60 frames a second and have a different clock, so notes need another table. With the song's **Timing** on **Auto**, `sound_init` checks the machine (PAL has 312 raster lines, NTSC 263) and picks the table. With **PAL tempo on NTSC** (in the tracker, on by default), `sound_play` does nothing on every sixth call on an NTSC machine, so music and effects keep the speed you hear in KickStudio at 60 frames a second. Keep calling it every frame as usual. Turn the option off and everything plays about 20% faster on NTSC. It needs Timing on Auto (to detect the machine) or NTSC; with Timing on PAL the player assumes a PAL machine.
 
 The in-app preview runs a C# twin of this same 6502 player, writing the same SID registers every frame, so what you hear in KickStudio is what the C64 plays.

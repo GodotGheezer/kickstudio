@@ -50,11 +50,146 @@ public static class TileMapExporter
         {
             Line($"* = ${address:x4} \"{baseName} map\"");
         }
+        else
+        {
+            // Tiles, colours, flags, the map, and the draw macro's index tables.
+            var size = (map.Tiles.Count * ((2 * map.TileSize) + 2)) + map.Map.Length + ScreenColumns;
+            sb.Append(AssetNames.AvoidReserved(size, $"{baseName} map"));
+        }
 
         Line($"{id}_tiles: .import binary \"{files.Tiles}\"");
         Line($"{id}_tile_colors: .import binary \"{files.Colors}\"");
         Line($"{id}_tile_flags: .import binary \"{files.Flags}\"");
         Line($"{id}_map: .import binary \"{files.Map}\"");
+        DrawMacro(sb, map, id);
         return sb.ToString();
+    }
+
+    /// <summary>Screen size the draw macro clips to.</summary>
+    public const int ScreenColumns = 40;
+
+    public const int ScreenRows = 25;
+
+    /// <summary>Tiles across and down that <c>name_draw()</c> draws: the map, clipped to a 40x25 screen.</summary>
+    public static (int Columns, int Rows) DrawSize(TileMap map) =>
+        (Math.Min(map.MapWidth, ScreenColumns / map.TileWidth), Math.Min(map.MapHeight, (ScreenRows + map.TileHeight - 1) / map.TileHeight));
+
+    /// <summary>
+    /// Whether <c>name_draw()</c> can be made: its index tables must fit in a byte, which holds for any map stored by rows
+    /// with up to 256 tile cells in tile-by-tile layout, and for maps stored by columns up to 256 tiles on screen.
+    /// </summary>
+    public static bool CanDraw(TileMap map)
+    {
+        var (columns, rows) = DrawSize(map);
+        if (map.Tiles.Count == 0 || columns == 0 || rows == 0)
+        {
+            return false;
+        }
+
+        if (map.Layout == TileLayout.TileMajor && map.Tiles.Count * map.TileSize > 256)
+        {
+            return false;
+        }
+
+        return map.Order == MapOrder.RowMajor || ((columns - 1) * map.MapHeight) + rows - 1 <= 255;
+    }
+
+    /// <summary>
+    /// The <c>name_draw(screen, colors)</c> macro: draws the top-left of the map (as much as fits on a 40x25 screen) with its
+    /// screen codes at <c>screen</c> and colours at <c>colors</c>. One loop per map row, unrolled over the tile's cells.
+    /// </summary>
+    private static void DrawMacro(StringBuilder sb, TileMap map, string id)
+    {
+        var upper = id.ToUpperInvariant();
+        void Line(FormattableString s) => sb.AppendLine(s.ToString(CultureInfo.InvariantCulture));
+        sb.AppendLine();
+        if (!CanDraw(map))
+        {
+            Line($"// No {id}_draw() macro: the map is too big for its byte-sized index tables (store it by rows, or use fewer tiles).");
+            return;
+        }
+
+        var (columns, rows) = DrawSize(map);
+        var width = columns * map.TileWidth;
+        Line($"// {id}_draw(screen, colors) draws {columns}x{rows} tiles (the top-left of the map that fits a 40x25 screen) with the");
+        Line($"// screen codes at screen and the colours at colors, such as {id}_draw($0400, $d800). Start lower on the screen only");
+        var cellsShown = Enumerable.Range(0, rows * map.TileHeight).Count(r => r < ScreenRows) * map.TileWidth;
+        var cycles = columns * ((cellsShown * 18) + (rows * 19));
+        Line($"// if the map still fits: it writes {Math.Min(rows * map.TileHeight, ScreenRows)} rows. Uses A, X and Y. It takes about {cycles} cycles");
+        Line($"// (a PAL frame has 19656), so draw with the screen blanked or before it shows.");
+        sb.Append(CultureInfo.InvariantCulture, $"{id}_draw_index: .byte ");
+        sb.AppendLine(string.Join(", ", Enumerable.Range(0, width).Select(c => (c / map.TileWidth * (map.Order == MapOrder.RowMajor ? 1 : map.MapHeight)).ToString(CultureInfo.InvariantCulture))));
+        if (map.Layout == TileLayout.TileMajor)
+        {
+            sb.Append(CultureInfo.InvariantCulture, $"{id}_draw_cells: .byte ");
+            sb.AppendLine(string.Join(", ", Enumerable.Range(0, map.Tiles.Count).Select(t => (t * map.TileSize).ToString(CultureInfo.InvariantCulture))));
+        }
+
+        sb.AppendLine();
+        Line($".macro {id}_draw(screen, colors) {{");
+        var bodyBytes = (map.TileSize * 12) + 12;
+        for (var ty = 0; ty < rows; ty++)
+        {
+            var rowStart = map.Order == MapOrder.RowMajor ? ty * map.MapWidth : ty;
+            sb.AppendLine("        ldx #0");
+            sb.AppendLine("!:");
+            Line($"        ldy {id}_draw_index, x");
+            Line($"        lda {id}_map + {rowStart}, y");
+            sb.AppendLine("        tay");
+            if (map.Layout == TileLayout.TileMajor)
+            {
+                Line($"        lda {id}_draw_cells, y");
+                sb.AppendLine("        tay");
+            }
+
+            for (var cy = 0; cy < map.TileHeight; cy++)
+            {
+                var row = (ty * map.TileHeight) + cy;
+                if (row >= ScreenRows)
+                {
+                    break;
+                }
+
+                for (var cx = 0; cx < map.TileWidth; cx++)
+                {
+                    var k = (cy * map.TileWidth) + cx;
+                    var table = map.Layout == TileLayout.CellMajor ? $"{k} * {upper}_TILE_COUNT" : k.ToString(CultureInfo.InvariantCulture);
+                    var at = (row * ScreenColumns) + cx;
+                    Line($"        lda {id}_tiles + {table}, y");
+                    Line($"        sta screen + {at}, x");
+                    Line($"        lda {id}_tile_colors + {table}, y");
+                    Line($"        sta colors + {at}, x");
+                }
+            }
+
+            if (map.TileWidth <= 3)
+            {
+                for (var i = 0; i < map.TileWidth; i++)
+                {
+                    sb.AppendLine("        inx");
+                }
+            }
+            else
+            {
+                sb.AppendLine("        txa");
+                sb.AppendLine("        clc");
+                Line($"        adc #{map.TileWidth}");
+                sb.AppendLine("        tax");
+            }
+
+            Line($"        cpx #{width}");
+            if (bodyBytes < 120)
+            {
+                sb.AppendLine("        bne !-");
+            }
+            else
+            {
+                sb.AppendLine("        beq !+");
+                sb.AppendLine("        jmp !-");
+                sb.AppendLine("!:");
+            }
+        }
+
+        sb.AppendLine("}");
     }
 }
