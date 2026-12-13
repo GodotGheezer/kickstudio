@@ -13,7 +13,7 @@ Create a map with **File > New Tile Map**. A map (`*.map.json`) is made of metat
 
 The tile list shows every tile. Select one, then pick chars from the charset and paint them into the tile's cells. **Clear tile** fills the tile with spaces. **Copy tile** (Ctrl+C) and **Paste tile** (Ctrl+V) copy a tile to another of the same size.
 
-**Flags** are 8 bits per tile for your game logic, such as solid, deadly, ladder or water. They are exported as one byte per tile.
+**Flags** are 8 bits per tile for your game logic, such as solid, deadly, ladder or water. They are exported as one byte per tile, and also per char in `NAME_char_flags`, so code can test what is on screen without knowing which tile it came from.
 
 In ECM charsets, choose a background before you place chars: chars placed then use it (screen code + 64 per background step).
 
@@ -39,6 +39,7 @@ For `assets/level1.map.json`:
 | `level1_tiles` | Screen codes of every tile (layout above) |
 | `level1_tile_colors` | Colour RAM values, in the same layout |
 | `level1_tile_flags` | One flag byte per tile |
+| `level1_char_flags` | 256 bytes: the flags of each screen code, ORed over the tiles that use it (only when some tile has flags). Use it as `lda (screen), y` / `tax` / `lda level1_char_flags, x` |
 | `level1_map` | Tile numbers, by rows or by columns |
 | `LEVEL1_TILE_W`, `LEVEL1_TILE_H`, `LEVEL1_TILE_SIZE` | Tile size in chars, and cells per tile |
 | `LEVEL1_TILE_COUNT` | Number of tiles |

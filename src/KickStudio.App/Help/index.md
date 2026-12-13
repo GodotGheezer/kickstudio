@@ -17,6 +17,8 @@ Press **F1** anywhere to open this help. In an editor, F1 opens the page for tha
 
 `examples/scroll-sample` is Cave Runner, a sideways scroller: a tile map stored by columns, scrolled a pixel a frame with two screens, a multicolour charset, a crash animation, music and effects, built to a D64 disk image.
 
+`examples/sprite-swarm` shows 24 sprites at once with the sprite multiplexer.
+
 ## Pages
 
 - [Projects and building](projects.md): the project folder, building, profiles and Project Options (PRG, D64, CRT, machine, REU)

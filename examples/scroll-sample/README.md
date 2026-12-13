@@ -10,7 +10,7 @@ It runs on PAL and NTSC machines. On NTSC the cave scrolls at 60 pixels a second
 
 | Asset | Editor | Used for | Labels in `src/main.asm` |
 | --- | --- | --- | --- |
-| `assets/cave.map.json` | Tile map | A 128x12 map of 2x2 tiles, **Map bytes by: Columns**, so the 12 tiles of one map column are together in memory. | `cave_draw()`, `cave_map`, `cave_tiles`, `CAVE_MAP_H`, `CAVE_TILE_COUNT` |
+| `assets/cave.map.json` | Tile map | A 128x12 map of 2x2 tiles, **Map bytes by: Columns**, so the 12 tiles of one map column are together in memory. Rock tiles have flag bit 0 set. | `cave_draw()`, `cave_map`, `cave_tiles`, `cave_char_flags`, `CAVE_MAP_H`, `CAVE_TILE_COUNT` |
 | `assets/rock.charset.json` | Charset | Multicolour rock chars, all with colour RAM 8 + red, plus the C64 font in chars 0-63 for the score line | `ROCK_D018`, `ROCK_BG`, `ROCK_MC1`, `ROCK_MC2` |
 | `assets/ship.sprites.json` | Sprites | The ship and its crash animation | `SHIP_SHIP_POINTER`, `SHIP_SHIP_COLOR`, `SHIP_MC1`, `ship_crash_frames`, `SHIP_CRASH_LENGTH` |
 | `assets/title.screen.json` | PETSCII screen | Title screen in the ROM font | `title_show()`, `TITLE_D018` |
@@ -24,4 +24,4 @@ It runs on PAL and NTSC machines. On NTSC the cave scrolls at 60 pixels a second
 - Every rock char uses the same colour RAM value, so colour RAM never has to scroll.
 - Because the map is stored by columns, the new screen column is 12 tile numbers in a row at `cave_map + column * CAVE_MAP_H`, and each tile gives the left or right half of its 2x2 chars.
 - A raster interrupt at the bottom of the screen plays the sound and starts the frame. A second one at the last line of row 0 sets the fine scroll and the shown screen for the cave, so the score line stays still.
-- Collision reads the chars under three points of the ship on the shown screen, allowing for the fine scroll.
+- Collision reads the chars under three points of the ship on the shown screen, allowing for the fine scroll, and looks each one up in `cave_char_flags`: the map exports the flags of the tiles that use each char, and the rock tiles have flag bit 0 (solid) set in the tile map editor.

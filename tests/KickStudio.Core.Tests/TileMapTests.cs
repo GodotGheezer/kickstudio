@@ -77,6 +77,29 @@ public sealed class TileMapTests
     }
 
     [Fact]
+    public void CharFlagsCombineTheFlagsOfTheTilesThatUseEachChar()
+    {
+        var map = TwoTiles();
+        map.Tiles[1].Flags = 0;
+        var files = new TileMapExporter.Files("t.bin", "c.bin", "f.bin", "m.bin");
+        Assert.DoesNotContain("level_char_flags", TileMapExporter.ToAssembly(map, "level", files, "x"));
+
+        map.Tiles[0].Chars = [32, 32, 32, 32];
+        map.Tiles[1].Chars = [32, 65, 65, 65];
+        map.Tiles[1].Flags = 3;
+        var flags = TileMapExporter.CharFlags(map, out var mixed);
+
+        Assert.Equal(3, flags[65]);
+        Assert.Equal(3, flags[32]);                 // in both tiles: gets the flags of both
+        Assert.Equal(0, flags[66]);
+        Assert.Equal([32], mixed);
+        var asm = TileMapExporter.ToAssembly(map, "level", files, "x");
+        Assert.Contains("level_char_flags:", asm);
+        Assert.Contains("different flags, so they get all of them: 32.", asm);
+        Assert.Contains("        .byte $00, $03, $00", asm);   // chars 64-66
+    }
+
+    [Fact]
     public void DrawMacroDrawsWhatFitsOnTheScreen()
     {
         var map = TwoTiles();

@@ -66,6 +66,12 @@ public static class AssetPipeline
             }
         }
 
+        if (FindAssets(project, SpriteSheet.Extension).Any())
+        {
+            // Not imported by assets.asm: game code imports it where the code should go.
+            WriteIfChanged(Path.Combine(project.GeneratedDirectory, MultiplexerSource.FileName), Encoding.UTF8.GetBytes(MultiplexerSource.ToAssembly()));
+        }
+
         foreach (var path in FindAssets(project, CharSet.Extension))
         {
             var relative = Path.GetRelativePath(project.RootDirectory, path).Replace('\\', '/');

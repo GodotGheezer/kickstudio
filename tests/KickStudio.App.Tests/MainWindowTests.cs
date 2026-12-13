@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using KickStudio.App.Views;
@@ -50,6 +51,40 @@ public class MainWindowTests
         {
             Directory.Delete(dir, recursive: true);
         }
+    }
+
+    [AvaloniaFact]
+    public void OpenedProjectsGoToTheRecentMenuAndDropsFindTheManifest()
+    {
+        var dir = Directory.CreateTempSubdirectory("kickstudio-app-").FullName;
+        try
+        {
+            var project = KickProject.Create(dir, "recent");
+            var window = new MainWindow();
+            window.Show();
+            window.TryOpenProject(project.ManifestPath);
+
+            var first = Assert.IsType<MenuItem>(((IEnumerable<object>)window.RecentMenu.ItemsSource!).First());
+            Assert.Equal("_1 " + project.RootDirectory.Replace("_", "__"), first.Header);
+
+            Assert.Equal(project.ManifestPath, MainWindow.ProjectFromDrop([project.EntryPath, project.ManifestPath]));
+            Assert.Equal(dir, MainWindow.ProjectFromDrop([dir]));
+            Assert.Null(MainWindow.ProjectFromDrop([project.EntryPath, Path.GetTempPath()]));
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [AvaloniaFact]
+    public void AboutShowsTheVersionAndCommit()
+    {
+        Assert.Matches(@"^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?( \([0-9a-f]{7}\))?$", AboutWindow.VersionText);
+        var about = new AboutWindow();
+        about.Show();
+        Assert.Equal("About KickStudio", about.Title);
+        about.Close();
     }
 
     [AvaloniaFact]

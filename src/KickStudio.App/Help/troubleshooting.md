@@ -35,3 +35,7 @@ Many "why does it look wrong?" moments are the C64's own rules. Here are the com
 
 - KickStudio rewrites everything in `build/gen` on every build. Edit the assets, not the generated files.
 - Assets are JSON, so they work well with git.
+
+## Reporting a problem
+
+**Help > About KickStudio** shows the version and commit; **Copy Version** puts them on the clipboard. Include them with what you did, what you expected and what happened. If KickStudio crashed, attach `crash.log` from the folder the About window shows.

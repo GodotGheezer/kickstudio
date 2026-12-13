@@ -27,6 +27,7 @@ Phases 1 (the code loop), 2 (the debugger) and 3 (graphics editors) are done, an
 - The KickStudio sound player: every build writes `build/gen/sound.asm` with the player (about 1.4 KB of code, at most about 2,200 cycles a frame) and all music and effects. Call `jsr sound_init`, then `jsr sound_play` once per frame; `lda #SUBTUNE_MAIN / jsr music_start`, `jsr music_stop` and `lda #SFX_SHOOT / jsr sfx_play`. Effects borrow a voice from the music and give it back. The in-app preview runs a C# twin of the 6502 player that writes the same SID registers every frame. A song's Timing picks the PAL or NTSC note table, or Auto detects the machine, and PAL tempo on NTSC (on by default) keeps tunes at their PAL speed on NTSC machines
 - A sample game, `examples/sample-game` (Nebula Guard): a one-screen shooter made only from KickStudio assets and their generated labels, with a bitmap title, a multicolour charset, a tile map playfield, a two-layer sprite object, a PETSCII game over screen, three tunes and four sound effects. Runs on PAL and NTSC
 - A scrolling sample, `examples/scroll-sample` (Cave Runner): a sideways scroller over a tile map stored by columns, with double-buffered pixel scrolling, a split score line and a D64 build. Runs on PAL and NTSC
+- A sprite multiplexer, `build/gen/multiplexer.asm` in every project with sprites: 24 sprites on the 8 hardware sprites, sorted by y each frame. `examples/sprite-swarm` shows it
 - Built-in help (F1, or the Help menu): a page for every editor and feature, the labels and macros each asset exports, keyboard shortcuts and C64 rules. The pages are Markdown in `src/KickStudio.App/Help`, so they read on GitHub too
 - VICE auto-detection, or a one-click download of the official VICE 3.10 Windows build (checksum verified)
 
@@ -58,6 +59,10 @@ Each CI run on GitHub Actions also uploads a self-contained Windows build as the
 | `tests/` | xUnit tests for the core and headless UI tests for the app. Set `KICKASS_JAR` to run end-to-end tests against a real Kick Assembler, and `VICE_PATH` (x64sc) as well for the debugger test |
 | `src/KickStudio.App/Help` | The user help, as Markdown pages shown in the app's Help window |
 | `docs/design.md` | Design document |
+
+## Releases
+
+Push a tag such as `v0.9.0-beta.1`, with `docs/releases/0.9.0-beta.1.md` in the tagged commit. `.github/workflows/release.yml` then runs the tests, builds the Windows package with a Java runtime and the samples, and publishes it as a GitHub release with a SHA-256 checksum. A tag with a hyphen makes a pre-release. Builds are not code-signed yet. **Help > About KickStudio** shows the version and commit.
 
 ## Licence
 
