@@ -92,6 +92,19 @@ public sealed class KickAssemblerRunner
         return new BuildResult(success, exitCode, text, diagnostics, info, stopwatch.Elapsed) { MemoryBlocks = memory };
     }
 
+    /// <summary>Assembles one stand-alone source file to a .prg (such as a .sid player), with a fresh JVM.</summary>
+    public async Task<(bool Success, string Output)> AssembleAsync(string sourcePath, string outputPath, CancellationToken cancellationToken = default)
+    {
+        if (!File.Exists(_kickAssJarPath))
+        {
+            throw new FileNotFoundException("Kick Assembler jar not found. Set its path in Settings.", _kickAssJarPath);
+        }
+
+        var directory = Path.GetDirectoryName(sourcePath)!;
+        var (exitCode, text) = await RunProcessAsync(directory, [sourcePath, "-o", outputPath, "-odir", Path.GetDirectoryName(outputPath)!], null, cancellationToken).ConfigureAwait(false);
+        return (exitCode == 0 && File.Exists(outputPath), text);
+    }
+
     /// <summary>The "Error: ..." line of Kick's output, or its last line when there is none.</summary>
     public static string KickErrorMessage(string output, int exitCode)
     {
@@ -100,15 +113,21 @@ public sealed class KickAssemblerRunner
         return error ?? (lines.Count > 0 ? lines[^1] : $"Kick Assembler stopped with exit code {exitCode}.");
     }
 
-    private async Task<(int ExitCode, string Output)> RunProcessAsync(
+    private Task<(int ExitCode, string Output)> RunProcessAsync(
         KickProject project,
+        IReadOnlyList<string> arguments,
+        Action<string>? onOutputLine,
+        CancellationToken cancellationToken) => RunProcessAsync(project.RootDirectory, arguments, onOutputLine, cancellationToken);
+
+    private async Task<(int ExitCode, string Output)> RunProcessAsync(
+        string workingDirectory,
         IReadOnlyList<string> arguments,
         Action<string>? onOutputLine,
         CancellationToken cancellationToken)
     {
         var startInfo = new ProcessStartInfo(_javaPath)
         {
-            WorkingDirectory = project.RootDirectory,
+            WorkingDirectory = workingDirectory,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             UseShellExecute = false,

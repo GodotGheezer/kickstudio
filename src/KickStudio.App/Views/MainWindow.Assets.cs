@@ -1,7 +1,9 @@
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using KickStudio.App.Assets;
+using KickStudio.App.Sound;
 using KickStudio.Core.Assets;
+using KickStudio.Core.Sound;
 using KickStudio.Core.Tools;
 
 namespace KickStudio.App.Views;
@@ -19,7 +21,9 @@ public partial class MainWindow
         || path.EndsWith(CharSet.Extension, StringComparison.OrdinalIgnoreCase)
         || path.EndsWith(TileMap.Extension, StringComparison.OrdinalIgnoreCase)
         || path.EndsWith(PetsciiScreen.Extension, StringComparison.OrdinalIgnoreCase)
-        || path.EndsWith(C64Bitmap.Extension, StringComparison.OrdinalIgnoreCase);
+        || path.EndsWith(C64Bitmap.Extension, StringComparison.OrdinalIgnoreCase)
+        || path.EndsWith(SoundBank.Extension, StringComparison.OrdinalIgnoreCase)
+        || path.EndsWith(Song.Extension, StringComparison.OrdinalIgnoreCase);
 
     private string? FindCharRom() => CharRom.Find(ViceLocator.Find(_settings.VicePath, KickStudio.Core.Settings.AppSettings.DataDirectory));
 
@@ -43,6 +47,16 @@ public partial class MainWindow
         if (path.EndsWith(C64Bitmap.Extension, StringComparison.OrdinalIgnoreCase))
         {
             return new BitmapEditorView(path);
+        }
+
+        if (path.EndsWith(SoundBank.Extension, StringComparison.OrdinalIgnoreCase))
+        {
+            return new SoundEditorView(path);
+        }
+
+        if (path.EndsWith(Song.Extension, StringComparison.OrdinalIgnoreCase))
+        {
+            return new SongEditorView(path, AssembleStandaloneAsync);
         }
 
         return new SpriteEditorView(path);
@@ -415,5 +429,103 @@ public partial class MainWindow
         OpenFile(path);
         var label = AssetNames.Identifier(Path.GetFileName(path)[..^SpriteSheet.Extension.Length]);
         SetStatus($"Created {Path.GetFileName(path)}. After a build, use {label}, {label.ToUpperInvariant()}_POINTER and friends in code (#import \"assets.asm\").");
+    }
+
+    private async void OnNewSoundBank(object? sender, RoutedEventArgs e)
+    {
+        if (await PickNewAsset("New sound effects: type a name such as sfx", "sfx", "Sound effects", SoundBank.Extension) is { } path)
+        {
+            CreateSoundBank(path);
+        }
+    }
+
+    private async void OnNewSong(object? sender, RoutedEventArgs e)
+    {
+        if (_project is not null && AssetPipeline.FindAssets(_project, Song.Extension).FirstOrDefault() is { } existing)
+        {
+            SetStatus($"The project already has a song ({Path.GetFileName(existing)}). A song holds several tunes: add one with New tune in the tracker.");
+            OpenFile(existing);
+            return;
+        }
+
+        if (await PickNewAsset("New song: type a name such as music", "music", "Song", Song.Extension) is { } path)
+        {
+            CreateSong(path);
+        }
+    }
+
+    private async Task<string?> PickNewAsset(string title, string suggested, string typeName, string extension)
+    {
+        if (_project is null)
+        {
+            SetStatus("Open a project first.");
+            return null;
+        }
+
+        var assets = Path.Combine(_project.RootDirectory, "assets");
+        Directory.CreateDirectory(assets);
+        var start = await StorageProvider.TryGetFolderFromPathAsync(assets);
+        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = title,
+            SuggestedStartLocation = start,
+            SuggestedFileName = suggested,
+            FileTypeChoices = [new FilePickerFileType(typeName) { Patterns = ["*" + extension] }],
+        });
+        return file?.TryGetLocalPath() is { } path ? AssetPath(path, extension) : null;
+    }
+
+    /// <summary>"sfx", "sfx.json" or "sfx.sound.json" all become "sfx.sound.json".</summary>
+    internal static string AssetPath(string path, string extension)
+    {
+        var name = Path.GetFileName(path);
+        var kind = extension[..^".json".Length];
+        foreach (var suffix in new[] { extension, ".json", kind })
+        {
+            while (name.EndsWith(suffix, StringComparison.OrdinalIgnoreCase) && name.Length > suffix.Length)
+            {
+                name = name[..^suffix.Length];
+            }
+        }
+
+        return Path.Combine(Path.GetDirectoryName(path) ?? string.Empty, name + extension);
+    }
+
+    internal void CreateSoundBank(string path)
+    {
+        path = AssetPath(path, SoundBank.Extension);
+        if (!File.Exists(path))
+        {
+            SoundBank.CreateDefault().Save(path);
+        }
+
+        RefreshFileList();
+        OpenFile(path);
+        SetStatus($"Created {Path.GetFileName(path)}. In code: jsr sound_init once, jsr sound_play every frame, and lda #SFX_SHOOT / jsr sfx_play.");
+    }
+
+    internal void CreateSong(string path)
+    {
+        path = AssetPath(path, Song.Extension);
+        if (!File.Exists(path))
+        {
+            Song.CreateDefault().Save(path);
+        }
+
+        RefreshFileList();
+        OpenFile(path);
+        SetStatus($"Created {Path.GetFileName(path)}. In code: jsr sound_init, lda #SUBTUNE_MAIN / jsr music_start, then jsr sound_play every frame.");
+    }
+
+    /// <summary>Assembles a stand-alone source (such as a .sid player) with the configured Kick Assembler.</summary>
+    private async Task<(bool Success, string Output)> AssembleStandaloneAsync(string source, string output)
+    {
+        var runner = await GetRunnerAsync(reportMissing: true);
+        if (runner is null)
+        {
+            return (false, "Error: Kick Assembler or Java was not found. Set their paths in Tools > Settings.");
+        }
+
+        return await runner.AssembleAsync(source, output);
     }
 }

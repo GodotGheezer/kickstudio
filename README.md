@@ -6,7 +6,7 @@ KickStudio keeps a game's code and all of its assets in one project folder. One 
 
 ## Status
 
-Phases 1 (the code loop) and 2 (the debugger) are done, and Phase 3 (graphics editors) is in progress. Working today:
+Phases 1 (the code loop), 2 (the debugger) and 3 (graphics editors) are done, and Phase 4 (sound and music) is in progress. Working today:
 
 - Project folders with a `kickstudio.json` manifest and Debug/Release build profiles
 - Code editor with Kick Assembler 5.x highlighting (every directive, preprocessor command, script function, illegal and 65C02 opcode) and completion
@@ -21,6 +21,9 @@ Phases 1 (the code loop) and 2 (the debugger) are done, and Phase 3 (graphics ed
 - PETSCII screen editor for `assets/*.screen.json`: 40x25 screens (or any size up to 256x256) in the upper or lower case ROM font or a project charset, with draw, colour-only, fill, line, box, filled box, text typing and rectangle copy/paste, RVS for inverse chars, border and background colours, wrap-around scrolling, and import of PETSCII editor `.c` files and raw 1000/2000-byte dumps. Builds export `title_screen`, `title_colors`, colour and `$d018` labels, and a `title_show()` macro that puts a 40x25 screen on display
 - Bitmap editor for `assets/*.bitmap.json`: hires (320x200) or multicolour (160x200) with pen, fill and recolour-cell tools that follow the VIC-II's per-cell colour rules, a cell colour inspector, and an image converter for PNG, JPG and BMP (palette matching, best colours per cell and best shared background, ordered or Floyd-Steinberg dithering, fit, fill or stretch). Imports and exports Koala Painter and Art Studio files. Builds export `picture_bitmap`, `picture_screen`, `picture_colors`, VIC-II register labels and a `picture_show()` macro
 - FLI (multicolour) and AFLI (hires) bitmap modes: colours per 4x1 or 8x1 strip, painted and converted with the same tools. Builds export the 8 screens at $4000, the bitmap at $6000 and a stable-raster display interrupt behind `picture_show()`, checked pixel for pixel against VICE on PAL and NTSC. A Timing setting picks Auto (detects the machine at start, the default), PAL only or NTSC only. The leftmost 3 columns (the FLI bug) and the colours of the last 3 lines are limited by the VIC-II
+- Sound effects editor for `assets/*.sound.json`: each effect is an instrument (envelope, a per-frame wave program for drums and arpeggios, pulse sweep, filter and sweep, vibrato) played on one voice for a set number of frames, with a slide and a priority. Space plays it through the built-in SID emulator, and every change plays at once. Exports WAV
+- Tracker for `assets/*.song.json`: three voices with order lists (transpose and loop per voice), patterns of up to 128 rows typed from the computer keyboard as a piano (Z-M and Q-U), commands for slides, slide to note, envelope, volume and speed, shared instruments, and several tunes (subtunes) per song. Plays live with follow mode, keeps playing while you edit, and exports WAV and PSID `.sid` files
+- The KickStudio sound player: every build writes `build/gen/sound.asm` with the player (about 1.4 KB of code, at most about 2,200 cycles a frame) and all music and effects. Call `jsr sound_init`, then `jsr sound_play` once per frame; `lda #SUBTUNE_MAIN / jsr music_start`, `jsr music_stop` and `lda #SFX_SHOOT / jsr sfx_play`. Effects borrow a voice from the music and give it back. The in-app preview runs a C# twin of the 6502 player that writes the same SID registers every frame. A song's Timing picks the PAL or NTSC note table, or Auto detects the machine
 - VICE auto-detection, or a one-click download of the official VICE 3.10 Windows build (checksum verified)
 
 See [docs/design.md](docs/design.md) for the full design and roadmap.
@@ -47,7 +50,7 @@ Each CI run on GitHub Actions also uploads a self-contained Windows build as the
 | Path | What it is |
 | --- | --- |
 | `src/KickStudio.Core` | Project model, Kick Assembler runner, asminfo parser, language data and TextMate grammar, VICE tools |
-| `src/KickStudio.App` | Avalonia desktop app |
+| `src/KickStudio.App` | Avalonia desktop app (audio through SDL2, from the `Ultz.Native.SDL` package) |
 | `tests/` | xUnit tests for the core and headless UI tests for the app. Set `KICKASS_JAR` to run end-to-end tests against a real Kick Assembler, and `VICE_PATH` (x64sc) as well for the debugger test |
 | `docs/design.md` | Design document |
 
