@@ -181,6 +181,10 @@ public class MainWindowTests
             var saved = KickStudio.Core.Assets.SpriteSheet.Load(path);
             var savedObj = Assert.Single(saved.Objects);
             Assert.Equal(3, savedObj.Layers.Count);
+
+            // Opening the file again lists its objects straight away.
+            var reopened = new KickStudio.App.Assets.SpriteEditorView(path);
+            Assert.Equal(1, reopened.ObjectListCountForTest);
             Assert.Equal(1, saved.Sprites[savedObj.Layers[0].Sprites[3]].GetPixel(6, 4));
             Assert.Equal(3, saved.Sprites[savedObj.Layers[1].Sprites[0]].GetPixel(2, 1));
         }

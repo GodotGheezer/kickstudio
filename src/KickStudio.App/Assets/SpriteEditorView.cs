@@ -79,6 +79,7 @@ public sealed class SpriteEditorView : UserControl, IAssetEditor
         Wire();
         RefreshSpriteList(0);
         RefreshAnimations(0);
+        RefreshObjects(-1);
         LoadSheetFields();
     }
 
@@ -1159,6 +1160,8 @@ public sealed class SpriteEditorView : UserControl, IAssetEditor
     internal ObjectCanvas ObjectCanvasForTest => _objectCanvas;
 
     internal SpriteObject? CurrentObjectForTest => CurrentObject;
+
+    internal int ObjectListCountForTest => (_objectList.ItemsSource as System.Collections.ICollection)?.Count ?? 0;
 
     internal void SetObjectKind(int kind, int columns, int rows)
     {
