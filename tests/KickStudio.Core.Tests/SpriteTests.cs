@@ -155,4 +155,104 @@ public sealed class AssetPipelineTests : IDisposable
         var loadAddress = prg[0] | (prg[1] << 8);
         Assert.Equal(0x80, prg[2 + 0x2000 - loadAddress]);
     }
+
+    [Fact]
+    public void ObjectsAddPanelsAndLayers()
+    {
+        var sheet = SpriteSheet.CreateDefault();
+        var obj = sheet.AddObject("ship", 2, 2, [false, true], [0, 1]);
+        Assert.Equal(1 + 8, sheet.Sprites.Count);
+        Assert.Equal(8, obj.SpriteCount);
+        Assert.Equal((48, 42), obj.Size);
+        Assert.Equal([1, 2, 3, 4], obj.Layers[0].Sprites);
+        Assert.False(sheet.Sprites[1].Multicolor);
+        Assert.True(sheet.Sprites[5].Multicolor);
+        Assert.Equal("ship_l1_0_1", sheet.Sprites[2].Name);
+        Assert.Equal("ship_l2_1_0", sheet.Sprites[7].Name);
+
+        // Bottom-right panel of the multicolour layer, pixel 30,25 is double-wide column (30-24)/2 = 3, row 4.
+        Assert.Equal((8, 3, 4), obj.Locate(sheet, 1, 30, 25));
+        Assert.Equal((4, 6, 4), obj.Locate(sheet, 0, 30, 25));
+        Assert.Null(obj.Locate(sheet, 0, 48, 0));
+
+        sheet.Sprites[8].SetPixel(3, 4, 3);
+        Assert.Equal(sheet.MultiColor2, obj.ColourAt(sheet, 30, 25));
+        sheet.Sprites[4].SetPixel(6, 4, 1);
+        Assert.Equal(sheet.Sprites[4].Color, obj.ColourAt(sheet, 30, 25));
+    }
+
+    [Fact]
+    public void LayerOffsetsGrowTheObject()
+    {
+        var sheet = SpriteSheet.CreateDefault();
+        var obj = sheet.AddObject("o", 1, 1, [false, true], [0, 1]);
+        obj.Layers[0].OffsetX = -2;
+        obj.Layers[1].OffsetY = 3;
+        Assert.Equal((26, 24), obj.Size);
+        Assert.Equal((-2, 0), obj.Origin);
+        var parts = SpriteExporter.ObjectParts(sheet, obj);
+        Assert.Equal([(1, 0, 0), (2, 2, 3)], parts);
+    }
+
+    [Fact]
+    public void RemovingSpritesRemapsObjects()
+    {
+        var sheet = SpriteSheet.CreateDefault();
+        sheet.Sprites.Add(new Sprite { Name = "extra" });
+        var obj = sheet.AddObject("o", 2, 1, [false], [1]);
+        Assert.Equal([2, 3], obj.Layers[0].Sprites);
+        sheet.RemoveSprites([1]);
+        Assert.Equal([1, 2], obj.Layers[0].Sprites);
+        sheet.RemoveSprites([1]);
+        Assert.Equal([-1, 1], obj.Layers[0].Sprites);
+        sheet.SwapSprites(0, 1);
+        Assert.Equal([-1, 0], obj.Layers[0].Sprites);
+    }
+
+    [Fact]
+    public void CopiedObjectsGetTheirOwnSprites()
+    {
+        var sheet = SpriteSheet.CreateDefault();
+        var obj = sheet.AddObject("ship", 1, 1, [true], [5]);
+        sheet.Sprites[1].SetPixel(0, 0, 2);
+        var copy = sheet.CopyObject(obj, "ship2");
+        Assert.Equal([2], copy.Layers[0].Sprites);
+        Assert.Equal("ship2_0_0", sheet.Sprites[2].Name);
+        Assert.Equal(sheet.Sprites[1].Data, sheet.Sprites[2].Data);
+        sheet.Sprites[2].Clear();
+        Assert.Equal(2, sheet.Sprites[1].GetPixel(0, 0));
+    }
+
+    [Fact]
+    public void ObjectsRoundTripAndExport()
+    {
+        var sheet = SpriteSheet.CreateDefault();
+        var obj = sheet.AddObject("big ship", 2, 1, [false, true], [1, 2]);
+        obj.Layers[0].OffsetX = 1;
+        var back = SpriteSheet.FromJson(sheet.ToJson());
+        Assert.Single(back.Objects);
+        Assert.Equal(obj.Layers[1].Sprites, back.Objects[0].Layers[1].Sprites);
+        Assert.Equal(1, back.Objects[0].Layers[0].OffsetX);
+
+        var asm = SpriteExporter.ToAssembly(sheet, "hero", "hero.sprites.bin", "assets/hero.sprites.json");
+        Assert.Contains(".label HERO_BIG_SHIP_SPRITES = 4", asm);
+        Assert.Contains(".label HERO_BIG_SHIP_WIDTH = 49", asm);
+        Assert.Contains(".label HERO_BIG_SHIP_MULTICOLOR = %00001100", asm);
+        Assert.Contains("hero_big_ship_pointers: .byte HERO_POINTER + 1, HERO_POINTER + 2, HERO_POINTER + 3, HERO_POINTER + 4", asm);
+        Assert.Contains("hero_big_ship_x: .byte 1, 25, 0, 24", asm);
+        Assert.Contains("hero_big_ship_colors: .byte 1, 1, 2, 2", asm);
+    }
+
+    [Fact]
+    public void BadObjectsInJsonAreTidied()
+    {
+        var json = SpriteSheet.CreateDefault().ToJson().TrimEnd().TrimEnd('}') +
+            ", \"objects\": [{ \"name\": \"x\", \"columns\": 9, \"rows\": 0, \"layers\": [{ \"sprites\": [0, 7], \"offsetX\": 99 }] }] }";
+        var sheet = SpriteSheet.FromJson(json);
+        var obj = Assert.Single(sheet.Objects);
+        Assert.Equal(4, obj.Columns);
+        Assert.Equal(1, obj.Rows);
+        Assert.Equal([0, -1, -1, -1], obj.Layers[0].Sprites);
+        Assert.Equal(24, obj.Layers[0].OffsetX);
+    }
 }
