@@ -12,6 +12,7 @@
         <MenuItem Header="New _File..." Click="OnNewFile" InputGesture="Ctrl+N" />
         <MenuItem Header="New S_prite Sheet..." Click="OnNewSpriteSheet" />
         <MenuItem Header="New _Charset..." Click="OnNewCharset" />
+        <MenuItem Header="New _Tile Map..." Click="OnNewTileMap" />
         <Separator />
         <MenuItem Header="_Save" Click="OnSave" InputGesture="Ctrl+S" />
         <MenuItem Header="Save _All" Click="OnSaveAll" InputGesture="Ctrl+Shift+S" />

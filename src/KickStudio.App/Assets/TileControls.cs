@@ -1,0 +1,218 @@
+using Marshal = System.Runtime.InteropServices.Marshal;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Platform;
+using KickStudio.Core.Assets;
+
+namespace KickStudio.App.Assets;
+
+/// <summary>A managed BGRA pixel buffer with a bitmap that shows it.</summary>
+public sealed class PixelImage : IDisposable
+{
+    private static readonly int[] Palette = C64Palette.Rgb.Select(c => unchecked((int)(0xff000000 | c))).ToArray();
+
+    public PixelImage(int width, int height)
+    {
+        Width = Math.Max(1, width);
+        Height = Math.Max(1, height);
+        Pixels = new int[Width * Height];
+        Bitmap = new WriteableBitmap(new PixelSize(Width, Height), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Opaque);
+    }
+
+    public int Width { get; }
+
+    public int Height { get; }
+
+    public int[] Pixels { get; }
+
+    public WriteableBitmap Bitmap { get; }
+
+    public void Set(int x, int y, byte colour) => Pixels[(y * Width) + x] = Palette[colour & 15];
+
+    public void Flush()
+    {
+        using var fb = Bitmap.Lock();
+        if (fb.RowBytes == Width * 4)
+        {
+            Marshal.Copy(Pixels, 0, fb.Address, Pixels.Length);
+            return;
+        }
+
+        for (var y = 0; y < Height; y++)
+        {
+            Marshal.Copy(Pixels, y * Width, fb.Address + (y * fb.RowBytes), Width);
+        }
+    }
+
+    public void Dispose() => Bitmap.Dispose();
+}
+
+/// <summary>Draws tiles and screen cells into a <see cref="PixelImage"/> the way the VIC-II shows them.</summary>
+public static class TileRender
+{
+    public static void DrawCell(PixelImage image, CharSet set, int screenCode, byte colour, int px, int py)
+    {
+        for (var y = 0; y < 8; y++)
+        {
+            for (var x = 0; x < 8; x++)
+            {
+                image.Set(px + x, py + y, set.ScreenPixel(screenCode, colour, x, y));
+            }
+        }
+    }
+
+    public static void DrawTile(PixelImage image, TileMap map, CharSet set, int tile, int px, int py)
+    {
+        var t = map.Tiles[tile];
+        for (var cy = 0; cy < map.TileHeight; cy++)
+        {
+            for (var cx = 0; cx < map.TileWidth; cx++)
+            {
+                var k = (cy * map.TileWidth) + cx;
+                DrawCell(image, set, t.Chars[k], map.CellColor(tile, k, set), px + (cx * 8), py + (cy * 8));
+            }
+        }
+    }
+}
+
+/// <summary>
+/// Shows a <see cref="PixelImage"/> made of equal cells, zoomed with sharp pixels, with an optional grid and a highlighted cell.
+/// Reports presses and drags by cell.
+/// </summary>
+public class CellImageControl : Control
+{
+    private static readonly IPen GridPen = new Pen(new SolidColorBrush(Color.FromArgb(0x60, 0x80, 0x80, 0x80)), 1);
+    private static readonly IPen SelectionPen = new Pen(Brushes.Yellow, 2);
+    private bool _dragging;
+
+    public CellImageControl()
+    {
+        RenderOptions.SetBitmapInterpolationMode(this, Avalonia.Media.Imaging.BitmapInterpolationMode.None);
+        ClipToBounds = true;
+    }
+
+    public PixelImage? Image { get; set; }
+
+    /// <summary>Size of one cell in image pixels.</summary>
+    public int CellWidth { get; set; } = 8;
+
+    public int CellHeight { get; set; } = 8;
+
+    /// <summary>Screen pixels per image pixel. 0 fits the control.</summary>
+    public double Zoom { get; set; } = 2;
+
+    public bool ShowGrid { get; set; } = true;
+
+    public (int X, int Y)? Highlight { get; set; }
+
+    public int Columns => Image is null ? 0 : Image.Width / CellWidth;
+
+    public int Rows => Image is null ? 0 : Image.Height / CellHeight;
+
+    /// <summary>Cell, right button, and whether this is the start of a drag.</summary>
+    public event Action<(int X, int Y), bool, bool>? CellPressed;
+
+    public event Action<(int X, int Y)?>? Hover;
+
+    protected double Scale => Zoom > 0 || Image is null
+        ? Zoom
+        : Math.Max(1, Math.Floor(Math.Min(Bounds.Width / Image.Width, Bounds.Height / Image.Height)));
+
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        if (Image is null)
+        {
+            return new Size(16, 16);
+        }
+
+        if (Zoom > 0)
+        {
+            return new Size(Image.Width * Zoom, Image.Height * Zoom);
+        }
+
+        var w = double.IsInfinity(availableSize.Width) ? Image.Width * 8 : availableSize.Width;
+        var h = double.IsInfinity(availableSize.Height) ? Image.Height * 8 : availableSize.Height;
+        var s = Math.Max(1, Math.Floor(Math.Min(w / Image.Width, h / Image.Height)));
+        return new Size(Image.Width * s, Image.Height * s);
+    }
+
+    public override void Render(DrawingContext context)
+    {
+        if (Image is null)
+        {
+            return;
+        }
+
+        var s = Scale;
+        var size = new Rect(0, 0, Image.Width * s, Image.Height * s);
+        context.DrawImage(Image.Bitmap, new Rect(0, 0, Image.Width, Image.Height), size);
+        var cw = CellWidth * s;
+        var ch = CellHeight * s;
+        if (ShowGrid && cw >= 6 && ch >= 6)
+        {
+            for (var x = 0; x <= Columns; x++)
+            {
+                context.DrawLine(GridPen, new Point((x * cw) + 0.5, 0), new Point((x * cw) + 0.5, size.Height));
+            }
+
+            for (var y = 0; y <= Rows; y++)
+            {
+                context.DrawLine(GridPen, new Point(0, (y * ch) + 0.5), new Point(size.Width, (y * ch) + 0.5));
+            }
+        }
+
+        if (Highlight is { } h && h.X < Columns && h.Y < Rows)
+        {
+            context.DrawRectangle(null, SelectionPen, new Rect(h.X * cw, h.Y * ch, cw, ch));
+        }
+    }
+
+    public (int X, int Y)? CellAt(Point p)
+    {
+        if (Image is null)
+        {
+            return null;
+        }
+
+        var s = Scale;
+        var x = (int)Math.Floor(p.X / (CellWidth * s));
+        var y = (int)Math.Floor(p.Y / (CellHeight * s));
+        return x >= 0 && y >= 0 && x < Columns && y < Rows ? (x, y) : null;
+    }
+
+    protected override void OnPointerPressed(PointerPressedEventArgs e)
+    {
+        base.OnPointerPressed(e);
+        if (CellAt(e.GetPosition(this)) is not { } cell)
+        {
+            return;
+        }
+
+        var right = e.GetCurrentPoint(this).Properties.IsRightButtonPressed;
+        _dragging = !right;
+        e.Pointer.Capture(this);
+        CellPressed?.Invoke(cell, right, true);
+        e.Handled = true;
+    }
+
+    protected override void OnPointerMoved(PointerEventArgs e)
+    {
+        base.OnPointerMoved(e);
+        var cell = CellAt(e.GetPosition(this));
+        Hover?.Invoke(cell);
+        if (_dragging && cell is { } c)
+        {
+            CellPressed?.Invoke(c, false, false);
+        }
+    }
+
+    protected override void OnPointerReleased(PointerReleasedEventArgs e)
+    {
+        base.OnPointerReleased(e);
+        _dragging = false;
+        e.Pointer.Capture(null);
+    }
+}

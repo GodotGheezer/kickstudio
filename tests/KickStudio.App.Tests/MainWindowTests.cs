@@ -213,6 +213,87 @@ public class MainWindowTests
     }
 
     [AvaloniaFact]
+    public void TileMapColoursFollowAMulticolourCharset()
+    {
+        var dir = Directory.CreateTempSubdirectory("kickstudio-app-").FullName;
+        try
+        {
+            var path = Path.Combine(dir, "x.map.json");
+            KickStudio.Core.Assets.TileMap.CreateDefault("font.charset.json").Save(path);
+            var set = new KickStudio.Core.Assets.CharSet { Mode = KickStudio.Core.Assets.CharSetMode.Multicolor };
+            var window = new Avalonia.Controls.Window();
+            var editor = new KickStudio.App.Assets.TileMapEditorView(path, _ => set, () => [], () => null);
+            window.Content = editor;
+            window.Show();
+
+            Assert.Equal("2 Red (hires)", editor.ColourLabelForTest(2));
+            Assert.Equal("10 MC Red", editor.ColourLabelForTest(10));
+            window.Close();
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [AvaloniaFact]
+    public void TileMapUsesTheProjectCharsetAndPaints()
+    {
+        var dir = Directory.CreateTempSubdirectory("kickstudio-app-").FullName;
+        try
+        {
+            KickProject.Create(dir, "demo");
+            var window = new MainWindow();
+            window.Show();
+            window.TryOpenProject(dir);
+            window.CreateCharset(Path.Combine(dir, "assets", "font"));
+            var charset = Assert.IsType<KickStudio.App.Assets.CharsetEditorView>(window.CurrentAssetEditor);
+            charset.Set.Data[8] = 0xff; // char 1, top row solid; unsaved, so the map must use the open editor's copy
+            charset.Set.Colors[1] = 2;
+
+            window.CreateTileMap(Path.Combine(dir, "assets", "level1.json"));
+            var editor = Assert.IsType<KickStudio.App.Assets.TileMapEditorView>(window.CurrentAssetEditor);
+            Assert.EndsWith("level1.map.json", editor.FilePath);
+            Assert.Equal("font.charset.json", editor.Map.Charset);
+            Assert.Equal("10 Light red", editor.ColourLabelForTest(10));
+
+            editor.SelectTile(3);
+            editor.SelectCharForTest(1);
+            editor.PaintTileCellForTest(0, 0);
+            Assert.Equal(1, editor.Map.Tiles[3].Chars[0]);
+            editor.PaintMapForTest(1, 0);
+            Assert.Equal(3, editor.Map.GetCell(1, 0));
+            var red = unchecked((int)(0xff000000 | KickStudio.Core.Assets.C64Palette.Rgb[2]));
+            Assert.Equal(red, editor.MapPixel(16, 0)); // map cell (1, 0) starts at x = 16 with 2x2 tiles
+
+            editor.SetCellColourForTest(7); // switches to per-cell colours, keeping what the cells showed
+            Assert.Equal(KickStudio.Core.Assets.TileColorMode.Cell, editor.Map.ColorMode);
+            Assert.Equal(2, editor.Map.Tiles[3].Colors[0]);
+            editor.PaintTileCellForTest(1, 0);
+            Assert.Equal(7, editor.Map.Tiles[3].Colors[1]);
+
+            editor.SelectTile(5);
+            editor.PaintMapForTest(0, 5, fill: true);
+            Assert.Equal(5, editor.Map.GetCell(19, 11));
+            Assert.Equal(3, editor.Map.GetCell(1, 0));
+            editor.PickFromMapForTest(1, 0);
+            Assert.Equal(3, editor.SelectedTile);
+            editor.Undo();
+            Assert.Equal(0, editor.Map.GetCell(19, 11));
+            editor.Save();
+
+            var saved = KickStudio.Core.Assets.TileMap.Load(editor.FilePath);
+            Assert.Equal(3, saved.GetCell(1, 0));
+            Assert.Equal(1, saved.Tiles[3].Chars[0]);
+            window.Close();
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [AvaloniaFact]
     public void CharsetOpensInTheCharsetEditorAndSaves()
     {
         var dir = Directory.CreateTempSubdirectory("kickstudio-app-").FullName;
