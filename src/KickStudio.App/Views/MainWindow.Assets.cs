@@ -15,11 +15,59 @@ public partial class MainWindow
     internal IAssetEditor? CurrentAssetEditor => _currentAsset;
 
     private static bool IsAssetFile(string path) =>
-        path.EndsWith(SpriteSheet.Extension, StringComparison.OrdinalIgnoreCase) || path.EndsWith(CharSet.Extension, StringComparison.OrdinalIgnoreCase);
+        path.EndsWith(SpriteSheet.Extension, StringComparison.OrdinalIgnoreCase)
+        || path.EndsWith(CharSet.Extension, StringComparison.OrdinalIgnoreCase)
+        || path.EndsWith(TileMap.Extension, StringComparison.OrdinalIgnoreCase);
 
-    private IAssetEditor CreateEditor(string path) => path.EndsWith(CharSet.Extension, StringComparison.OrdinalIgnoreCase)
-        ? new CharsetEditorView(path, () => CharRom.Find(ViceLocator.Find(_settings.VicePath, KickStudio.Core.Settings.AppSettings.DataDirectory)))
-        : new SpriteEditorView(path);
+    private string? FindCharRom() => CharRom.Find(ViceLocator.Find(_settings.VicePath, KickStudio.Core.Settings.AppSettings.DataDirectory));
+
+    private IAssetEditor CreateEditor(string path)
+    {
+        if (path.EndsWith(CharSet.Extension, StringComparison.OrdinalIgnoreCase))
+        {
+            return new CharsetEditorView(path, FindCharRom);
+        }
+
+        if (path.EndsWith(TileMap.Extension, StringComparison.OrdinalIgnoreCase))
+        {
+            return new TileMapEditorView(path, LiveCharset, ProjectCharsets, RomFont);
+        }
+
+        return new SpriteEditorView(path);
+    }
+
+    /// <summary>A charset as the user sees it now: the open editor's copy (with unsaved edits), else the file.</summary>
+    private CharSet? LiveCharset(string path)
+    {
+        if (_assetEditors.TryGetValue(path, out var editor) && editor is CharsetEditorView charsetEditor)
+        {
+            return charsetEditor.Set;
+        }
+
+        try
+        {
+            return File.Exists(path) ? CharSet.Load(path) : null;
+        }
+        catch (Exception ex) when (ex is IOException or System.Text.Json.JsonException or InvalidDataException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    private IEnumerable<string> ProjectCharsets() =>
+        _project is null ? [] : AssetPipeline.FindAssets(_project, CharSet.Extension).ToList();
+
+    private CharSet? RomFont()
+    {
+        if (FindCharRom() is not { } rom)
+        {
+            return null;
+        }
+
+        var set = new CharSet();
+        set.ImportBinary(File.ReadAllBytes(rom).AsSpan(0, 2048));
+        return set;
+    }
 
     private void OpenAsset(string path)
     {
@@ -168,6 +216,62 @@ public partial class MainWindow
         OpenFile(path);
         var label = AssetNames.Identifier(Path.GetFileName(path)[..^CharSet.Extension.Length]);
         SetStatus($"Created {Path.GetFileName(path)}. Use {label} and {label.ToUpperInvariant()}_D018 in code; ROM font buttons start you from the C64 font.");
+    }
+
+    private async void OnNewTileMap(object? sender, RoutedEventArgs e)
+    {
+        if (_project is null)
+        {
+            SetStatus("Open a project first.");
+            return;
+        }
+
+        var assets = Path.Combine(_project.RootDirectory, "assets");
+        Directory.CreateDirectory(assets);
+        var start = await StorageProvider.TryGetFolderFromPathAsync(assets);
+        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = "New tile map: type a name such as level1",
+            SuggestedStartLocation = start,
+            SuggestedFileName = "level1",
+            FileTypeChoices = [new FilePickerFileType("Tile map") { Patterns = ["*" + TileMap.Extension] }],
+        });
+        if (file?.TryGetLocalPath() is { } path)
+        {
+            CreateTileMap(path);
+        }
+    }
+
+    /// <summary>Like <see cref="SpriteSheetPath"/>: "level1", "level1.json" or "level1.map.json" all become "level1.map.json".</summary>
+    internal static string TileMapPath(string path)
+    {
+        var name = Path.GetFileName(path);
+        foreach (var suffix in new[] { TileMap.Extension, ".json", ".map" })
+        {
+            while (name.EndsWith(suffix, StringComparison.OrdinalIgnoreCase) && name.Length > suffix.Length)
+            {
+                name = name[..^suffix.Length];
+            }
+        }
+
+        return Path.Combine(Path.GetDirectoryName(path) ?? string.Empty, name + TileMap.Extension);
+    }
+
+    /// <summary>Creates a map that uses the project's first charset, if it has one.</summary>
+    internal void CreateTileMap(string path)
+    {
+        path = TileMapPath(path);
+        if (!File.Exists(path))
+        {
+            var charset = ProjectCharsets().FirstOrDefault();
+            var relative = charset is null ? null : Path.GetRelativePath(Path.GetDirectoryName(path) ?? string.Empty, charset).Replace('\\', '/');
+            TileMap.CreateDefault(relative).Save(path);
+        }
+
+        RefreshFileList();
+        OpenFile(path);
+        var label = AssetNames.Identifier(Path.GetFileName(path)[..^TileMap.Extension.Length]);
+        SetStatus($"Created {Path.GetFileName(path)}. Use {label}_tiles, {label}_map and {label.ToUpperInvariant()}_MAP_W in code.");
     }
 
     internal void CreateSpriteSheet(string path)
