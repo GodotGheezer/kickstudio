@@ -14,6 +14,33 @@ public static class AssetPipeline
 
     public static IReadOnlyList<Diagnostic> Run(KickProject project)
     {
+        // Bitmaps sit at fixed addresses, so sprites and charsets placed automatically must skip them.
+        var reserved = new List<(int Start, int End)>();
+        foreach (var path in FindAssets(project, C64Bitmap.Extension))
+        {
+            try
+            {
+                reserved.AddRange(BitmapExporter.ReservedRanges(C64Bitmap.Load(path)));
+            }
+            catch (Exception ex) when (ex is IOException or System.Text.Json.JsonException or InvalidDataException or UnauthorizedAccessException)
+            {
+                // Reported when the bitmap itself is exported below.
+            }
+        }
+
+        AssetNames.SetReserved(reserved);
+        try
+        {
+            return Export(project);
+        }
+        finally
+        {
+            AssetNames.SetReserved(null);
+        }
+    }
+
+    private static IReadOnlyList<Diagnostic> Export(KickProject project)
+    {
         var diagnostics = new List<Diagnostic>();
         Directory.CreateDirectory(project.GeneratedDirectory);
         var imports = new List<string>();

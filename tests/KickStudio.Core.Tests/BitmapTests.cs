@@ -115,7 +115,7 @@ public sealed class BitmapTests
     [Fact]
     public void OnlyBankedEightKbAddressesWork()
     {
-        Assert.True(C64Bitmap.TryParseBitmapAddress(null, out var a) && a == 0x2000);
+        Assert.True(C64Bitmap.TryParseBitmapAddress(null, out var a) && a == 0x6000);
         Assert.True(C64Bitmap.TryParseBitmapAddress("$6000", out _));
         Assert.False(C64Bitmap.TryParseBitmapAddress("$4000", out _));
         Assert.False(C64Bitmap.TryParseBitmapAddress("$3000", out _));
@@ -188,6 +188,43 @@ public sealed class BitmapTests
     }
 
     [Fact]
+    public void AutoPlacedCharsetsSkipTheBitmap()
+    {
+        var dir = Directory.CreateTempSubdirectory("kickstudio-bitmap-").FullName;
+        try
+        {
+            var project = KickProject.Create(dir, "demo");
+            new C64Bitmap { Address = "$2000" }.Save(Path.Combine(dir, "assets", "pic.bitmap.json"));
+            new CharSet().Save(Path.Combine(dir, "assets", "font.charset.json"));
+
+            Assert.Empty(AssetPipeline.Run(project));
+            var charset = File.ReadAllText(Path.Combine(project.GeneratedDirectory, "font.charset.asm"));
+            Assert.Contains(".if (* <= $470f && * + 2047 >= $2000) {", charset);
+            Assert.Contains("* = $4800 \"font charset\"", charset);
+
+            // The default address ($6000) also reserves the screen RAM its show macro fills at $4400.
+            new C64Bitmap().Save(Path.Combine(dir, "assets", "pic.bitmap.json"));
+            AssetPipeline.Run(project);
+            charset = File.ReadAllText(Path.Combine(project.GeneratedDirectory, "font.charset.asm"));
+            Assert.Contains(">= $4400", charset);
+            Assert.Contains(">= $6000", charset);
+            Assert.Empty(AssetNames.Reserved);
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void KickErrorsWithoutAPositionStillShow()
+    {
+        const string Output = "parsing\nflex pass 1\nError: In segment 'Default' the memoryblock 'pic bitmap' ($2000-$470f) overlaps 'font charset' ($2000-$324f)\n";
+        Assert.StartsWith("Error: In segment 'Default'", KickAssemblerRunner.KickErrorMessage(Output, 1));
+        Assert.Equal("Kick Assembler stopped with exit code 3.", KickAssemblerRunner.KickErrorMessage(string.Empty, 3));
+    }
+
+    [Fact]
     public void PipelineExportsBitmaps()
     {
         var dir = Directory.CreateTempSubdirectory("kickstudio-bitmap-").FullName;
@@ -229,7 +266,7 @@ public sealed class BitmapTests
             Assert.True(result.Success, result.Output);
             var prg = File.ReadAllBytes(project.ProgramPath);
             var load = prg[0] | (prg[1] << 8);
-            Assert.Equal(bitmap.Bitmap[0], prg[2 + 0x2000 - load]);
+            Assert.Equal(bitmap.Bitmap[0], prg[2 + 0x6000 - load]);
             Assert.True(prg.AsSpan().IndexOf(new byte[] { 0xa9, 0x3b, 0x8d, 0x11, 0xd0 }) >= 0, "lda #$3b / sta $d011 not found");
         }
         finally

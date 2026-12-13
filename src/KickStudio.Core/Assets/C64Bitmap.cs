@@ -36,7 +36,10 @@ public sealed class C64Bitmap
     /// <summary>$d021: the shared background of a multicolour bitmap (bit pair 00). Not used by hires bitmaps.</summary>
     public byte BackgroundColor { get; set; }
 
-    /// <summary>Where the bitmap goes: $2000, $6000, $a000 or $e000. Empty means $2000.</summary>
+    /// <summary>
+    /// Where the bitmap goes: $2000, $6000, $a000 or $e000. Empty means $6000 (VIC bank 1), which leaves bank 0 free for the
+    /// normal text screen, charsets and sprites.
+    /// </summary>
     public string? Address { get; set; }
 
     /// <summary>8 bytes per cell, cells row by row, like the VIC-II reads them.</summary>
@@ -348,12 +351,14 @@ public sealed class C64Bitmap
         throw new InvalidDataException($"Not a Koala ({KoalaSize} bytes) or Art Studio ({ArtStudioSize} bytes) picture: this file has {bytes.Length} bytes.");
     }
 
-    /// <summary>The bitmap's address, or $2000. Only $2000, $6000, $a000 and $e000 work: the VIC-II needs it 8 KB aligned, clear of the char ROM shadow and zero page.</summary>
+    public const ushort DefaultAddress = 0x6000;
+
+    /// <summary>The bitmap's address, or $6000. Only $2000, $6000, $a000 and $e000 work: the VIC-II needs it 8 KB aligned, clear of the char ROM shadow and zero page.</summary>
     public static bool TryParseBitmapAddress(string? text, out ushort address)
     {
         if (string.IsNullOrWhiteSpace(text))
         {
-            address = 0x2000;
+            address = DefaultAddress;
             return true;
         }
 

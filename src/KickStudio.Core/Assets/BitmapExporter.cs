@@ -8,6 +8,26 @@ public static class BitmapExporter
 {
     public sealed record Files(string Bitmap, string Screen, string Colors);
 
+    /// <summary>
+    /// Memory a bitmap takes: the bitmap with its screen and colour data after it, and the screen RAM its show macro
+    /// writes. Auto-placed assets skip these ranges.
+    /// </summary>
+    public static IEnumerable<(int Start, int End)> ReservedRanges(C64Bitmap bitmap)
+    {
+        if (!C64Bitmap.TryParseBitmapAddress(bitmap.Address, out var address))
+        {
+            yield break;
+        }
+
+        yield return (address, address + C64Bitmap.BitmapSize + (2 * C64Bitmap.Cells) - 1);
+        var screen = ((address >> 14) << 14) + 0x0400;
+        if (screen != 0x0400)
+        {
+            // Bank 0's $0400 is the normal text screen, which nothing is placed in anyway.
+            yield return (screen, screen + C64Bitmap.Cells - 1);
+        }
+    }
+
     public static string ToAssembly(C64Bitmap bitmap, string baseName, Files files, string sourceDescription)
     {
         var id = AssetNames.Identifier(baseName);

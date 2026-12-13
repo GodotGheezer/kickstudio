@@ -54,7 +54,7 @@ public static class SpriteExporter
         else
         {
             sb.AppendLine(".align 64");
-            sb.Append(AssetNames.AvoidCharRomShadow(sheet.Sprites.Count * 64, $"{baseName} sprites"));
+            sb.Append(AssetNames.AvoidCharRomShadow(sheet.Sprites.Count * 64, $"{baseName} sprites", 64));
         }
 
         sb.AppendLine(CultureInfo.InvariantCulture, $"{id}:");
@@ -118,17 +118,48 @@ public static class AssetNames
     }
 
     /// <summary>
-    /// Kick code that moves the program counter to the next $2000 when data placed here would touch $1000-$1FFF
-    /// (or $9000-$9FFF): the VIC-II sees the character ROM there, so sprites and charsets in that range never show.
+    /// Memory that fixed-address assets (bitmaps) take, as inclusive ranges. <see cref="AssetPipeline"/> sets it during an
+    /// export so that auto-placed sprites and charsets skip over it.
     /// </summary>
-    public static string AvoidCharRomShadow(int size, string blockName)
+    [ThreadStatic]
+    private static List<(int Start, int End)>? reserved;
+
+    public static IReadOnlyList<(int Start, int End)> Reserved => reserved ?? [];
+
+    public static void SetReserved(IEnumerable<(int Start, int End)>? ranges) =>
+        reserved = ranges?.OrderBy(r => r.Start).ToList();
+
+    /// <summary>
+    /// Kick code that moves the program counter past memory data can't go in: the char ROM shadow at $1000-$1FFF
+    /// (or $9000-$9FFF), where the VIC-II sees the character ROM so sprites and charsets never show, and any
+    /// <see cref="Reserved"/> range. <paramref name="alignment"/> keeps the data aligned after a skip.
+    /// </summary>
+    public static string AvoidCharRomShadow(int size, string blockName, int alignment = 1)
     {
         var last = Math.Max(0, size - 1).ToString(CultureInfo.InvariantCulture);
         var sb = new StringBuilder();
+        sb.Append(AvoidReserved(size, blockName, alignment));
         sb.Append(".if (((* & $7000) == $1000) || (((* + ").Append(last).Append(") & $7000) == $1000) || ((* & $7000) == 0 && ((* + ")
             .Append(last).AppendLine(") & $7000) >= $2000)) {");
         sb.Append("    * = (* & $e000) + $2000 \"").Append(blockName).AppendLine("\"   // skip the VIC-II's character ROM shadow");
         sb.AppendLine("}");
+        sb.Append(AvoidReserved(size, blockName, alignment));
+        return sb.ToString();
+    }
+
+    /// <summary>Kick code that moves the program counter past each <see cref="Reserved"/> range the data would overlap.</summary>
+    public static string AvoidReserved(int size, string blockName, int alignment = 1)
+    {
+        var sb = new StringBuilder();
+        var last = Math.Max(0, size - 1);
+        foreach (var (start, end) in Reserved)
+        {
+            var next = (end + 1 + alignment - 1) / alignment * alignment;
+            sb.AppendLine(CultureInfo.InvariantCulture, $".if (* <= ${end:x4} && * + {last} >= ${start:x4}) {{");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"    * = ${next:x4} \"{blockName}\"   // skip a bitmap");
+            sb.AppendLine("}");
+        }
+
         return sb.ToString();
     }
 

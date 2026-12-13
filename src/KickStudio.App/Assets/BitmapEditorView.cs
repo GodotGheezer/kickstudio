@@ -29,7 +29,7 @@ public enum BitmapTool
 public sealed class BitmapEditorView : UserControl, IAssetEditor
 {
     private const int UndoLimit = 100;
-    private static readonly string[] Addresses = ["$2000", "$6000", "$a000", "$e000"];
+    private static readonly string[] Addresses = ["$6000", "$2000", "$a000", "$e000"];
 
     private readonly CellImageControl _canvas = new() { Zoom = 2, GridWidth = 8, GridHeight = 8, ShowGrid = false };
     private readonly CellImageControl _palette = new() { Zoom = 1.75, ShowGrid = false, CellWidth = 20, CellHeight = 20 };
@@ -115,7 +115,7 @@ public sealed class BitmapEditorView : UserControl, IAssetEditor
         Add(top, Labelled("Bitmap at", _address));
         Add(top, Labelled("Zoom", _zoom));
         Add(top, _grid);
-        ToolTip.SetTip(_address, "The VIC-II reads a bitmap from an 8 KB boundary in its 16 KB bank. $2000 is bank 0; the show macro puts the colours at bank + $0400.");
+        ToolTip.SetTip(_address, "The VIC-II reads a bitmap from an 8 KB boundary in its 16 KB bank. $6000 (bank 1) leaves bank 0 for text, charsets and sprites; the show macro puts the colours at bank + $0400.");
         ToolTip.SetTip(_mode, "Switching mode repaints the picture with the new mode's colour rules.");
 
         var actions = new WrapPanel { Margin = new Thickness(8, 0, 8, 4) };

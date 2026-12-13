@@ -82,9 +82,22 @@ public sealed class KickAssemblerRunner
         }
 
         diagnostics = [.. assetProblems, .. diagnostics];
+        if (exitCode != 0 && !diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error))
+        {
+            // Some Kick errors (such as overlapping memory blocks) have no source position, so they are not in the asminfo file.
+            diagnostics = [.. diagnostics, new Diagnostic(DiagnosticSeverity.Error, KickErrorMessage(text, exitCode), project.EntryPath, 1, 1, 1, 1)];
+        }
         var success = exitCode == 0 && !diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error);
         var memory = mode == BuildMode.Full ? MemoryMap.Parse(text) : [];
         return new BuildResult(success, exitCode, text, diagnostics, info, stopwatch.Elapsed) { MemoryBlocks = memory };
+    }
+
+    /// <summary>The "Error: ..." line of Kick's output, or its last line when there is none.</summary>
+    public static string KickErrorMessage(string output, int exitCode)
+    {
+        var lines = output.Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).ToList();
+        var error = lines.FirstOrDefault(l => l.StartsWith("Error", StringComparison.OrdinalIgnoreCase));
+        return error ?? (lines.Count > 0 ? lines[^1] : $"Kick Assembler stopped with exit code {exitCode}.");
     }
 
     private async Task<(int ExitCode, string Output)> RunProcessAsync(
