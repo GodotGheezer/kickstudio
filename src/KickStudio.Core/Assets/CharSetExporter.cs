@@ -28,7 +28,7 @@ public static class CharSetExporter
         else
         {
             sb.AppendLine(".align $0800");
-            sb.Append(AssetNames.AvoidCharRomShadow(set.Count * CharSet.BytesPerChar, $"{baseName} charset"));
+            sb.Append(AssetNames.AvoidCharRomShadow(set.Count * CharSet.BytesPerChar, $"{baseName} charset", 0x800));
         }
 
         sb.AppendLine(CultureInfo.InvariantCulture, $"{id}: .import binary \"{binaryFileName}\"");

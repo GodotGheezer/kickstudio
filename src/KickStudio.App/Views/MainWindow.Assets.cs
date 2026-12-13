@@ -18,7 +18,8 @@ public partial class MainWindow
         path.EndsWith(SpriteSheet.Extension, StringComparison.OrdinalIgnoreCase)
         || path.EndsWith(CharSet.Extension, StringComparison.OrdinalIgnoreCase)
         || path.EndsWith(TileMap.Extension, StringComparison.OrdinalIgnoreCase)
-        || path.EndsWith(PetsciiScreen.Extension, StringComparison.OrdinalIgnoreCase);
+        || path.EndsWith(PetsciiScreen.Extension, StringComparison.OrdinalIgnoreCase)
+        || path.EndsWith(C64Bitmap.Extension, StringComparison.OrdinalIgnoreCase);
 
     private string? FindCharRom() => CharRom.Find(ViceLocator.Find(_settings.VicePath, KickStudio.Core.Settings.AppSettings.DataDirectory));
 
@@ -37,6 +38,11 @@ public partial class MainWindow
         if (path.EndsWith(PetsciiScreen.Extension, StringComparison.OrdinalIgnoreCase))
         {
             return new ScreenEditorView(path, LiveCharset, ProjectCharsets, RomFont);
+        }
+
+        if (path.EndsWith(C64Bitmap.Extension, StringComparison.OrdinalIgnoreCase))
+        {
+            return new BitmapEditorView(path);
         }
 
         return new SpriteEditorView(path);
@@ -340,6 +346,60 @@ public partial class MainWindow
         OpenFile(path);
         var label = AssetNames.Identifier(Path.GetFileName(path)[..^PetsciiScreen.Extension.Length]);
         SetStatus($"Created {Path.GetFileName(path)}. After a build, {label}_show() puts it on screen; {label}_screen and {label}_colors are the data.");
+    }
+
+    private async void OnNewBitmap(object? sender, RoutedEventArgs e)
+    {
+        if (_project is null)
+        {
+            SetStatus("Open a project first.");
+            return;
+        }
+
+        var assets = Path.Combine(_project.RootDirectory, "assets");
+        Directory.CreateDirectory(assets);
+        var start = await StorageProvider.TryGetFolderFromPathAsync(assets);
+        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = "New bitmap: type a name such as picture",
+            SuggestedStartLocation = start,
+            SuggestedFileName = "picture",
+            FileTypeChoices = [new FilePickerFileType("Bitmap") { Patterns = ["*" + C64Bitmap.Extension] }],
+        });
+        if (file?.TryGetLocalPath() is { } path)
+        {
+            CreateBitmap(path);
+        }
+    }
+
+    /// <summary>Like <see cref="SpriteSheetPath"/>: "picture", "picture.json" or "picture.bitmap.json" all become "picture.bitmap.json".</summary>
+    internal static string BitmapPath(string path)
+    {
+        var name = Path.GetFileName(path);
+        foreach (var suffix in new[] { C64Bitmap.Extension, ".json", ".bitmap" })
+        {
+            while (name.EndsWith(suffix, StringComparison.OrdinalIgnoreCase) && name.Length > suffix.Length)
+            {
+                name = name[..^suffix.Length];
+            }
+        }
+
+        return Path.Combine(Path.GetDirectoryName(path) ?? string.Empty, name + C64Bitmap.Extension);
+    }
+
+    /// <summary>Creates a multicolour bitmap at $2000.</summary>
+    internal void CreateBitmap(string path)
+    {
+        path = BitmapPath(path);
+        if (!File.Exists(path))
+        {
+            C64Bitmap.CreateDefault().Save(path);
+        }
+
+        RefreshFileList();
+        OpenFile(path);
+        var label = AssetNames.Identifier(Path.GetFileName(path)[..^C64Bitmap.Extension.Length]);
+        SetStatus($"Created {Path.GetFileName(path)}. Import picture converts a PNG; after a build, {label}_show() displays it.");
     }
 
     internal void CreateSpriteSheet(string path)
