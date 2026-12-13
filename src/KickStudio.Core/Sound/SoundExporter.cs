@@ -62,10 +62,12 @@ public static class SoundExporter
         // Keeping the PAL tempo only matters when the player can run on NTSC.
         var tempo = t.KeepPalTempo && t.Timing != VideoTiming.Pal;
         var flag = tempo ? PlayerSource.NtscFlag + "\n" : "";
-        var detect = t.Timing == VideoTiming.Auto ? PlayerSource.Detect.Replace("NTSCFLAG\n", flag, StringComparison.Ordinal)
+        var detect = t.Timing == VideoTiming.Auto ? PlayerSource.Detect.Replace("NTSCFLAG\n", flag, StringComparison.Ordinal).Replace("NTSCFLAG", flag, StringComparison.Ordinal)
             : t.Timing == VideoTiming.Ntsc ? "        lda #0\n        sta kp_ftoff\n" + flag : "";
         var code = PlayerSource.Code.Replace("DETECT\n", detect, StringComparison.Ordinal).Replace("DETECT", detect, StringComparison.Ordinal);
-        code = code.Replace("TEMPO\n", tempo ? PlayerSource.Tempo + "\n" : "", StringComparison.Ordinal);
+        // Source files may have CRLF line ends (Windows checkouts), so replace the marker with and without its newline.
+        var tempoCode = tempo ? PlayerSource.Tempo + "\n" : "";
+        code = code.Replace("TEMPO\n", tempoCode, StringComparison.Ordinal).Replace("TEMPO", tempoCode, StringComparison.Ordinal);
         sb.AppendLine(code);
         sb.AppendLine();
 
