@@ -1,9 +1,18 @@
 name: Release
 
-# Push a tag such as v0.9.0-beta.1 to build the Windows package and publish it as a GitHub release.
-# A tag with a hyphen (beta, rc) makes a pre-release. Release notes come from docs/releases/<version>.md.
+# Two ways to publish the Windows package as a GitHub release:
+# - Actions > Release > Run workflow on main: releases the version in Directory.Build.props (or the one typed in),
+#   tagging the commit it runs on as v<version>.
+# - Push a tag such as v0.9.0-beta.1.
+# A version with a hyphen (beta, rc) makes a pre-release. Release notes come from docs/releases/<version>.md.
 # Pull requests that change this workflow or the release notes run it as a dry run: everything but publishing.
 on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version, such as 0.9.0-beta.1. Leave empty for the one in Directory.Build.props.'
+        required: false
+        default: ''
   push:
     tags: ['v*']
   pull_request:
@@ -25,11 +34,15 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
-      - name: Version from the tag
+      - name: Version
         shell: pwsh
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
         run: |
           if ("${{ github.ref_type }}" -eq "tag") {
             $version = "${{ github.ref_name }}".TrimStart('v')
+          } elseif ($env:INPUT_VERSION) {
+            $version = $env:INPUT_VERSION.Trim().TrimStart('v')
           } else {
             [xml]$props = Get-Content Directory.Build.props
             $group = $props.Project.PropertyGroup
@@ -37,6 +50,11 @@ jobs:
           }
           if ($version -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$') { throw "Version $version is not MAJOR.MINOR.PATCH[-suffix]" }
           if (-not (Test-Path "docs/releases/$version.md")) { throw "Missing release notes docs/releases/$version.md" }
+          if ("${{ github.event_name }}" -eq "workflow_dispatch") {
+            if ("${{ github.ref }}" -ne "refs/heads/main") { throw "Run releases from main." }
+            git fetch --tags --quiet
+            if (git tag --list "v$version") { throw "Tag v$version already exists: raise the version in Directory.Build.props." }
+          }
           "VERSION=$version" >> $env:GITHUB_ENV
       - name: Test
         run: dotnet test -c Release
@@ -73,17 +91,18 @@ jobs:
           "ZIP=$name" >> $env:GITHUB_ENV
           Get-Content "$name.sha256"
       - name: Keep the dry run's zip
-        if: github.ref_type != 'tag'
+        if: github.event_name == 'pull_request'
         uses: actions/upload-artifact@v4
         with:
           name: release-dry-run
           path: KickStudio-*-win-x64.zip*
       - name: Publish the release
-        if: github.ref_type == 'tag'
+        if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
-          $options = @("${{ github.ref_name }}", $env:ZIP, "$env:ZIP.sha256", "--title", "KickStudio $env:VERSION", "--notes-file", "docs/releases/$env:VERSION.md")
+          $options = @("v$env:VERSION", $env:ZIP, "$env:ZIP.sha256", "--title", "KickStudio $env:VERSION", "--notes-file", "docs/releases/$env:VERSION.md")
           if ($env:VERSION.Contains('-')) { $options += "--prerelease" }
+          if ("${{ github.event_name }}" -eq "workflow_dispatch") { $options += @("--target", "${{ github.sha }}") }
           gh release create @options
