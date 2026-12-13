@@ -360,6 +360,21 @@ public partial class MainWindow : Window
         }).ToList();
     }
 
+    private async void OnProjectOptions(object? sender, RoutedEventArgs e)
+    {
+        if (_project is null)
+        {
+            SetStatus("Open a project first.");
+            return;
+        }
+
+        if (await new ProjectOptionsWindow(_project).ShowDialog<bool?>(this) == true)
+        {
+            RefreshProfileMenu();
+            SetStatus($"Saved project options. Builds make {Path.GetFileName(_project.RunImagePath)}.");
+        }
+    }
+
     private async void OnSettings(object? sender, RoutedEventArgs e) => await new SettingsWindow(_settings).ShowDialog<bool?>(this);
 
     // ----- Build, check and run -----
@@ -418,9 +433,9 @@ public partial class MainWindow : Window
                 _vice.Kill(entireProcessTree: true);
             }
 
-            _vice = ViceLauncher.Start(vice, _project.ProgramPath, _project.ViceSymbolsPath, _settings.ViceMonitorPort,
-                _project.Manifest.GetActiveProfile().ViceArguments);
-            SetStatus($"Running {Path.GetFileName(_project.ProgramPath)} in VICE.");
+            _vice = ViceLauncher.Start(vice, _project.RunImagePath, _project.ViceSymbolsPath, _settings.ViceMonitorPort,
+                _project.Manifest.ViceRunArguments());
+            SetStatus($"Running {Path.GetFileName(_project.RunImagePath)} in VICE.");
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
         {

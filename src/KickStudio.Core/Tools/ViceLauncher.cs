@@ -22,7 +22,8 @@ public static class ViceLauncher
             args.Add(symbolsPath);
         }
 
-        args.Add("-autostart");
+        // A cartridge is attached and the machine resets into it; programs and disks are autostarted.
+        args.Add(programPath.EndsWith(".crt", StringComparison.OrdinalIgnoreCase) ? "-cartcrt" : "-autostart");
         args.Add(programPath);
         return args;
     }

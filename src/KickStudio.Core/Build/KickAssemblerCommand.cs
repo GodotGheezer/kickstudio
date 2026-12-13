@@ -49,6 +49,8 @@ public static class KickAssemblerCommand
             args.Add(symbol);
         }
 
+        args.AddRange(manifest.GetActiveProfile().KickArguments.Where(a => !string.IsNullOrWhiteSpace(a)));
+
         if (replacements is not null)
         {
             foreach (var (original, replacement) in replacements)

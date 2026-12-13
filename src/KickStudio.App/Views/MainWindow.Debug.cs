@@ -151,8 +151,8 @@ public partial class MainWindow
         var port = FreePort();
         try
         {
-            _vice = ViceLauncher.Start(vice, _project.ProgramPath, _project.DebugLabelsPath, port,
-                _project.Manifest.GetActiveProfile().ViceArguments);
+            _vice = ViceLauncher.Start(vice, _project.RunImagePath, _project.DebugLabelsPath, port,
+                _project.Manifest.ViceRunArguments());
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
         {
