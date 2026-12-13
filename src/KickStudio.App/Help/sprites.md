@@ -1,0 +1,100 @@
+# Sprite editor
+
+Open or create a sprite sheet with **File > New Sprite Sheet**. A sheet (`*.sprites.json`) holds any number of 24x21 sprites, their animations and their objects.
+
+## Painting
+
+- Pick a pen: **Erase**, **Sprite** (the sprite's own colour), **MC 1** or **MC 2**. Left click paints with the pen; right click erases.
+- **Hires** sprites are 24x21 pixels in one colour. **Multicolour** sprites are 12x21 double-wide pixels in up to three colours: the sprite colour plus the two shared colours MC 1 ($d025) and MC 2 ($d026).
+- **Background** only changes how the editor shows the sprite ($d021 in your game).
+- **Flip ↔**, **Flip ↕** and the four **Shift** buttons move the pixels. **Clear** empties the sprite.
+- Ctrl+Z undoes, Ctrl+Y redoes.
+
+The sprite list on the left names each sprite (type a name and press Enter). **New** adds an empty sprite, **Duplicate** copies the selected one, **Move up** and **Move down** reorder, **Delete** removes it. Animations and objects follow when sprites move or go.
+
+## Preview and animations
+
+The preview shows the sprite at real size, with **Expand X** and **Expand Y** (the $d01d and $d017 doubling).
+
+An animation is a named list of sprite numbers, such as `0 1 2 1`, with a speed in **Frames per second**. **Play** runs it in the preview.
+
+## Objects: big and layered sprites
+
+An object combines hardware sprites into one picture you paint as a whole:
+
+- **Panels**: a grid of up to 4x4 sprites, such as 2x2 for 48x42 pixels.
+- **Stacked layers**: up to 4 sprites drawn over each other at the same place, such as a hires outline over a multicolour body. Pick a kind when you make one: Hires, Multicolour, Hires over multicolour, Hires over hires, or Multicolour over multicolour.
+
+Set **Columns**, **Rows** and the kind, then click **New** in the Objects panel. KickStudio makes new sprites for every cell of every layer.
+
+In the layer panel:
+
+- Click a layer to paint on it. Layer 1 is the front.
+- **Add** a hires or multicolour layer (it goes behind the others), **Remove** a layer and its sprites, and move layers to the front or back.
+- **Layer X offset** and **Layer Y offset** move a layer against the others, in hires pixels.
+- **Show**, **Dim** or **Hide** the other layers while you paint.
+
+Flips and shifts work on the whole object. **Copy** makes a copy of the object and its sprites, ready to be its next animation frame.
+
+The C64 draws lower-numbered sprites in front, so put part n of an object in hardware sprite n (counting from the first sprite you use). The exported tables are in that order: front layer first, then row by row.
+
+## In your code
+
+For `assets/hero.sprites.json` with sprites named `stand` and `walk1`, an animation `walk` and an object `ship`:
+
+| Label | Meaning |
+| --- | --- |
+| `hero` | Address of the first sprite (64-byte aligned) |
+| `hero_stand`, `hero_walk1` | Address of each sprite |
+| `HERO_COUNT` | Number of sprites |
+| `HERO_POINTER` | Sprite pointer value of the first sprite: `(hero & $3fff) / 64` |
+| `HERO_STAND_POINTER` | Pointer of each sprite (`HERO_POINTER + n`) |
+| `HERO_STAND_COLOR`, `HERO_STAND_MULTICOLOR` | Each sprite's colour, and 1 if it is multicolour |
+| `HERO_MC1`, `HERO_MC2`, `HERO_BG` | Shared colours for $d025, $d026 and the background |
+| `hero_walk_frames`, `HERO_WALK_LENGTH` | An animation's pointer values, and how many there are |
+| `HERO_SHIP_SPRITES`, `HERO_SHIP_WIDTH`, `HERO_SHIP_HEIGHT` | An object's sprite count and size in pixels |
+| `HERO_SHIP_MULTICOLOR` | $d01c bits for the object when its parts use sprites 0 up |
+| `hero_ship_pointers`, `hero_ship_x`, `hero_ship_y`, `hero_ship_colors` | Per part: pointer, pixel offset from the object's corner, and colour |
+
+Show a sprite:
+
+```
+        lda #HERO_STAND_POINTER
+        sta $07f8           // pointer for sprite 0 (screen at $0400)
+        lda #HERO_STAND_COLOR
+        sta $d027
+        lda #HERO_MC1
+        sta $d025
+        lda #HERO_MC2
+        sta $d026
+        lda #1
+        sta $d015           // sprite 0 on
+```
+
+Show an object at (x, y), parts in sprites 0 up:
+
+```
+        ldx #0
+!:      lda hero_ship_pointers,x
+        sta $07f8,x
+        lda hero_ship_colors,x
+        sta $d027,x
+        txa
+        asl
+        tay
+        lda hero_ship_x,x
+        clc
+        adc #100            // x
+        sta $d000,y
+        lda hero_ship_y,x
+        clc
+        adc #120            // y
+        sta $d001,y
+        inx
+        cpx #HERO_SHIP_SPRITES
+        bne !-
+        lda #HERO_SHIP_MULTICOLOR
+        sta $d01c
+```
+
+The pointer values assume the sprites are in the same 16 KB VIC bank as the screen. Leave **Address** empty to place the sheet automatically, or give a 64-byte aligned address such as `$2000`.

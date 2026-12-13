@@ -44,6 +44,12 @@
       <MenuItem Header="_Tools">
         <MenuItem Header="_Settings..." Click="OnSettings" InputGesture="Ctrl+OemComma" />
       </MenuItem>
+      <MenuItem Header="_Help">
+        <MenuItem Header="_Contents" Click="OnHelp" InputGesture="F1" />
+        <MenuItem Header="_Generated Labels and Macros" Click="OnHelpLabels" />
+        <MenuItem Header="_Keyboard Shortcuts" Click="OnHelpShortcuts" />
+        <MenuItem Header="C64 _Rules and Troubleshooting" Click="OnHelpTroubleshooting" />
+      </MenuItem>
     </Menu>
 
     <Border DockPanel.Dock="Bottom" Padding="8,3" Background="#FF007ACC">

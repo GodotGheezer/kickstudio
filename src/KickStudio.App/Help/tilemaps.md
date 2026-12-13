@@ -1,0 +1,49 @@
+# Tile map editor
+
+Create a map with **File > New Tile Map**. A map (`*.map.json`) is made of metatiles: blocks of 1x1 to 8x8 chars. The map stores one tile number per position, so a big level takes little memory.
+
+## Setting up
+
+- **Charset**: a project charset, or the upper or lower case ROM font.
+- **Tile** size: width and height in chars, 1 to 8 each.
+- **Map** size: up to 1024 tiles wide.
+- **Colours**: **Charset colours** gives each cell its char's colour from the charset. **Colour per cell** lets you colour each cell of a tile yourself.
+
+## Making tiles
+
+The tile list shows every tile. Select one, then pick chars from the charset and paint them into the tile's cells. **Clear tile** fills the tile with spaces. **Copy tile** (Ctrl+C) and **Paste tile** (Ctrl+V) copy a tile to another of the same size.
+
+**Flags** are 8 bits per tile for your game logic, such as solid, deadly, ladder or water. They are exported as one byte per tile.
+
+In ECM charsets, choose a background before you place chars: chars placed then use it (screen code + 64 per background step).
+
+## Painting the map
+
+- **Paint**: left click puts the selected tile.
+- **Fill**: fills an area of the same tile.
+- Right click picks the tile under the mouse.
+- **Clear map** fills the map with tile 0. **Grid** shows tile edges. **Zoom** sizes the view.
+- Ctrl+Z and Ctrl+Y undo and redo.
+
+## Export layout
+
+- **Tile table**: **Table per cell** stores one table per cell position, each with one byte per tile, so `ldx tile` / `lda level1_tiles + k * LEVEL1_TILE_COUNT, x` reads cell k of a tile. **Tile by tile** stores each tile's cells together.
+- **Map bytes by**: **Rows** (row by row) or **Columns** (column by column). Columns suits sideways scrollers, because each map column is together in memory.
+
+## In your code
+
+For `assets/level1.map.json`:
+
+| Label | Meaning |
+| --- | --- |
+| `level1_tiles` | Screen codes of every tile (layout above) |
+| `level1_tile_colors` | Colour RAM values, in the same layout |
+| `level1_tile_flags` | One flag byte per tile |
+| `level1_map` | Tile numbers, by rows or by columns |
+| `LEVEL1_TILE_W`, `LEVEL1_TILE_H`, `LEVEL1_TILE_SIZE` | Tile size in chars, and cells per tile |
+| `LEVEL1_TILE_COUNT` | Number of tiles |
+| `LEVEL1_MAP_W`, `LEVEL1_MAP_H` | Map size in tiles |
+| `LEVEL1_MAP_COLUMN_MAJOR` | 1 when the map is stored by columns |
+| `LEVEL1_TILES_CELL_MAJOR` | 1 when the tiles are stored as a table per cell |
+
+The tile at (x, y) is at `level1_map + y * LEVEL1_MAP_W + x` (rows) or `level1_map + x * LEVEL1_MAP_H + y` (columns). The generated include has these formulas as comments too.

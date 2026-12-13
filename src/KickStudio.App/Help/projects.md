@@ -1,0 +1,83 @@
+# Projects and building
+
+## The project folder
+
+A project is a folder with a `kickstudio.json` manifest. New projects look like this:
+
+| Path | What it is |
+| --- | --- |
+| `kickstudio.json` | Project settings: entry file, output, profiles, target |
+| `src/main.asm` | The entry file Kick Assembler starts from |
+| `assets/` | Sprite sheets, charsets, maps, screens, bitmaps and sound (any folder works) |
+| `build/` | Output: the program, disk or cartridge image, and `build/gen` |
+| `build/gen/` | Generated assembly and binaries for every asset. Never edit these: every build rewrites them |
+
+The file list on the left shows the project's files. Click a `.asm` file to edit it as code, or an asset file to open its editor. **File > New File** (Ctrl+N) adds a source file.
+
+KickStudio reopens the last project when it starts.
+
+## Building and running
+
+| Command | Key | What it does |
+| --- | --- | --- |
+| Build > Build | F7 | Exports assets, assembles, shows errors in Problems and fills the Memory Map |
+| Debug > Start Debugging | F5 | Builds, then runs in VICE with the debugger attached |
+| Debug > Run Without Debugging | Ctrl+F5 | Builds, then runs in VICE |
+
+Every build first exports all assets to `build/gen` (only files whose content changed are rewritten), then runs Kick Assembler. Kick Assembler stays loaded in a warm Java process between builds, so a small build takes tens of milliseconds.
+
+Errors appear as red squiggles in the code and in the **Problems** tab. Double-click a problem to jump to it. Select problems and press Ctrl+C (or right-click > Copy) to copy them. The **Output** tab shows Kick Assembler's full output.
+
+## Profiles
+
+A project has build profiles, Debug and Release to start with. Pick the active one in **Build > Profile**. Each profile has:
+
+- **Defines**: symbols for `#if`, separated by spaces, such as `DEBUG CHEATS`
+- **Extra Kick Assembler arguments**, such as `-bytedumpfile dump.txt`
+- **Extra VICE arguments**, such as `-warp`. These come after the Machine settings, so they win
+
+Add, remove and edit profiles on the **Profiles** page of Project Options.
+
+## Project Options
+
+**Build > Project Options** has four pages.
+
+### General
+
+- **Project name**
+- **Entry source file**: the file Kick Assembler starts from, relative to the project folder (`src/main.asm` by default)
+- **Output folder** and **Output name** (without extension)
+- **Library folders**: one per line, searched by `#import`
+
+### Output
+
+**Build makes** one of:
+
+- **PRG program**: a plain program file
+- **D64 disk image**: the program is the first file, so `LOAD"*",8,1` and VICE's autostart load it. Set the disk name and two-character disk ID, and list extra files (one per line, such as `build/level1.prg`) to put on the disk too
+- **CRT cartridge**:
+  - **Normal 8K** ($8000) and **Normal 16K** ($8000-$bfff): start your code with `* = $8000` and the CBM80 header
+  - **Ultimax** ($e000)
+  - **Ocean** (8K banks, up to 512K), **Magic Desk** (8K banks, up to 1M) and **EasyFlash** (16K banks, up to 1M): big banked cartridges come from a raw binary. Write it from your program with `.file [name="...", type="bin", segments="..."]` into `build/`, as the page explains
+
+Run and Debug start the image (PRG, D64 or CRT) in VICE.
+
+### Machine
+
+- **C64 model**: PAL, NTSC, old NTSC, Drean or C64C, passed to VICE as `-model`
+- **SID chip**: the machine's own, 6581 (old) or 8580 (new)
+- **RAM Expansion Unit (REU)**: none, or 128K up to 16M. Its registers are at $df00
+
+The page shows the exact VICE command line it makes.
+
+### Profiles
+
+See [Profiles](#profiles) above.
+
+## Settings
+
+**Tools > Settings** (Ctrl+,) holds machine-wide settings:
+
+- **Path to KickAss.jar** (required)
+- **Java runtime**: leave empty to detect it. The Windows package includes a Java runtime
+- **VICE x64sc**: leave empty to detect it, or click **Download VICE** to fetch the official Windows build (its checksum is verified)
