@@ -107,6 +107,11 @@ public class CellImageControl : Control
 
     public bool ShowGrid { get; set; } = true;
 
+    /// <summary>Grid spacing in image pixels when it differs from the cell size, such as 8x8 attribute cells over single pixels. 0 uses the cell size.</summary>
+    public int GridWidth { get; set; }
+
+    public int GridHeight { get; set; }
+
     public (int X, int Y)? Highlight { get; set; }
 
     /// <summary>A rectangle of cells (inclusive corners) drawn with a dashed outline, such as a selection.</summary>
@@ -161,16 +166,18 @@ public class CellImageControl : Control
         context.DrawImage(Image.Bitmap, new Rect(0, 0, Image.Width, Image.Height), size);
         var cw = CellWidth * s;
         var ch = CellHeight * s;
-        if (ShowGrid && cw >= 6 && ch >= 6)
+        var gw = (GridWidth > 0 ? GridWidth : CellWidth) * s;
+        var gh = (GridHeight > 0 ? GridHeight : CellHeight) * s;
+        if (ShowGrid && gw >= 6 && gh >= 6)
         {
-            for (var x = 0; x <= Columns; x++)
+            for (var x = 0.0; x <= size.Width + 0.1; x += gw)
             {
-                context.DrawLine(GridPen, new Point((x * cw) + 0.5, 0), new Point((x * cw) + 0.5, size.Height));
+                context.DrawLine(GridPen, new Point(x + 0.5, 0), new Point(x + 0.5, size.Height));
             }
 
-            for (var y = 0; y <= Rows; y++)
+            for (var y = 0.0; y <= size.Height + 0.1; y += gh)
             {
-                context.DrawLine(GridPen, new Point(0, (y * ch) + 0.5), new Point(size.Width, (y * ch) + 0.5));
+                context.DrawLine(GridPen, new Point(0, y + 0.5), new Point(size.Width, y + 0.5));
             }
         }
 

@@ -394,6 +394,69 @@ public class MainWindowTests
     }
 
     [AvaloniaFact]
+    public void BitmapEditorPaintsConvertsAndSaves()
+    {
+        var dir = Directory.CreateTempSubdirectory("kickstudio-app-").FullName;
+        try
+        {
+            KickProject.Create(dir, "demo");
+            var window = new MainWindow();
+            window.Show();
+            window.TryOpenProject(dir);
+            window.CreateBitmap(Path.Combine(dir, "assets", "picture"));
+            var editor = Assert.IsType<KickStudio.App.Assets.BitmapEditorView>(window.CurrentAssetEditor);
+            Assert.EndsWith("picture.bitmap.json", editor.FilePath);
+            Assert.Equal(KickStudio.Core.Assets.BitmapMode.Multicolor, editor.Bitmap.Mode);
+
+            editor.SetColour(2);
+            editor.PaintForTest(3, 0);
+            Assert.Equal(2, editor.Bitmap.GetColor(3, 0));
+            var red = unchecked((int)(0xff000000 | KickStudio.Core.Assets.C64Palette.Rgb[2]));
+            Assert.Equal(red, editor.Pixel(6, 0)); // multicolour pixels are two screen pixels wide
+            Assert.Equal(red, editor.Pixel(7, 0));
+
+            // Three more colours in the same cell: the 4th clashes and replaces the least-used one.
+            editor.SetColour(5);
+            editor.PaintForTest(0, 0);
+            editor.SetColour(7);
+            editor.PaintForTest(1, 0);
+            editor.SetColour(6);
+            editor.PaintForTest(2, 0);
+            Assert.Contains("clash", editor.InfoText);
+
+            editor.PickForTest(3, 0);
+            Assert.Equal(editor.Bitmap.GetColor(3, 0), editor.Colour);
+
+            editor.Tool = KickStudio.App.Assets.BitmapTool.Recolour;
+            editor.SetColour(8);
+            editor.PaintForTest(2, 0);
+            Assert.Equal(8, editor.Bitmap.GetColor(2, 0));
+
+            var pixels = Enumerable.Repeat((int)KickStudio.Core.Assets.C64Palette.Rgb[7], 32 * 20).ToArray();
+            editor.SetDitherForTest(KickStudio.Core.Assets.DitherMode.None);
+            editor.ImportPixels(pixels, 32, 20, "yellow.png");
+            Assert.Equal(7, editor.Bitmap.GetColor(80, 100));
+            editor.Undo();
+            Assert.Equal(8, editor.Bitmap.GetColor(2, 0));
+            editor.Redo();
+
+            editor.SetModeForTest(KickStudio.Core.Assets.BitmapMode.Hires);
+            Assert.Equal(KickStudio.Core.Assets.BitmapMode.Hires, editor.Bitmap.Mode);
+            Assert.Equal(7, editor.Bitmap.GetColor(160, 100));
+            editor.Save();
+
+            var saved = KickStudio.Core.Assets.C64Bitmap.Load(editor.FilePath);
+            Assert.Equal(KickStudio.Core.Assets.BitmapMode.Hires, saved.Mode);
+            Assert.Equal(7, saved.GetColor(300, 10));
+            window.Close();
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [AvaloniaFact]
     public void CharsetOpensInTheCharsetEditorAndSaves()
     {
         var dir = Directory.CreateTempSubdirectory("kickstudio-app-").FullName;
