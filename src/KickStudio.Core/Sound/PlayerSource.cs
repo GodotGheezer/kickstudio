@@ -1,0 +1,730 @@
+namespace KickStudio.Core.Sound;
+
+/// <summary>The KickStudio sound player in Kick Assembler syntax. <see cref="SoundPlayer"/> is its C# twin.</summary>
+internal static class PlayerSource
+{
+    /// <summary>Per-slot variables, 6 bytes each (slots 0-2 music, 3-5 sound effects). The order is the clear order.</summary>
+    public static readonly string[] SlotVariables =
+    [
+        "active", "ins", "note", "trans", "gate", "wave", "cmd", "param", "slidelo", "slidehi", "viblo", "vibhi", "vibdelay",
+        "vibcount", "vibdir", "pwlo", "pwhi", "pwspd", "trig", "rowwait", "ordpos", "filt", "gatet", "lent", "prio",
+        "freqlo", "freqhi", "ctrl", "ad", "sr", "patlo", "pathi", "ordlo", "ordhi",
+    ];
+
+    public const string Code = """
+        // ---- sound_init: silence the SID and reset the player (call once, with interrupts in any state).
+        sound_init:
+                php
+                sei
+                lda #0
+                ldx #kp_vars_end - kp_vars - 1
+        kp_init_clear:
+                sta kp_vars,x
+                dex
+                cpx #$ff
+                bne kp_init_clear
+                lda #15
+                sta kp_volume
+        DETECT
+                plp
+                rts
+
+        // ---- music_stop: release the music's notes. Sound effects carry on.
+        music_stop:
+                lda #0
+                sta kp_playing
+                ldx #2
+        kp_stop_loop:
+                sta kp_gate,x
+                lda kp_ctrl,x
+                and #$fe
+                sta kp_ctrl,x
+                lda #0
+                dex
+                bpl kp_stop_loop
+                rts
+
+        // ---- sfx_play: A = sound effect number. It starts on the next sound_play.
+        sfx_play:
+                tay
+                ldx kp_sfx_voice,y
+                iny
+                tya
+                sta kp_pend,x
+                rts
+
+        // ---- music_start: A = subtune number. Starts the tune from the top.
+        music_start:
+                php
+                sei
+                pha
+                ldx #2
+        kp_ms_clear:
+                txa
+        kp_ms_clear2:
+                tay
+                lda #0
+                sta kp_slotvars,y
+                tya
+                clc
+                adc #6
+                cmp #kp_slotvars_end - kp_slotvars
+                bcc kp_ms_clear2
+                dex
+                bpl kp_ms_clear
+                pla
+                tay
+                lda kp_sub_speed,y
+                sta kp_speed
+                sec
+                sbc #1
+                sta kp_tick
+                tya
+                sta kp_tmp
+                asl
+                adc kp_tmp
+                tay
+                ldx #0
+        kp_ms_voice:
+                lda kp_sub_lo,y
+                sta kp_ordlo,x
+                lda kp_sub_hi,y
+                sta kp_ordhi,x
+                lda #1
+                sta kp_active,x
+                tya
+                pha
+                jsr kp_nextpat
+                pla
+                tay
+                iny
+                inx
+                cpx #3
+                bne kp_ms_voice
+                lda #1
+                sta kp_playing
+                plp
+                rts
+
+        // ---- sound_play: call once per frame, from the raster interrupt.
+        sound_play:
+                lda kp_cutspd
+                beq kp_nosweep
+                bmi kp_sweepdown
+                clc
+                adc kp_cutoff
+                bcc kp_sweepset
+                lda #$ff
+                bne kp_sweepset
+        kp_sweepdown:
+                clc
+                adc kp_cutoff
+                bcs kp_sweepset
+                lda #0
+        kp_sweepset:
+                sta kp_cutoff
+        kp_nosweep:
+                lda kp_playing
+                beq kp_sfxstart
+                inc kp_tick
+                lda kp_tick
+                cmp kp_speed
+                bcc kp_notrow
+                lda #0
+                sta kp_tick
+                ldx #2
+        kp_rowloop:
+                lda kp_active,x
+                beq kp_rownext
+                jsr kp_row
+        kp_rownext:
+                dex
+                bpl kp_rowloop
+                jmp kp_sfxstart
+        kp_notrow:
+                clc
+                adc #1
+                cmp kp_speed
+                bne kp_sfxstart
+                ldx #2
+        kp_hrloop:
+                lda kp_active,x
+                beq kp_hrnext
+                lda kp_rowwait,x
+                bne kp_hrnext
+                jsr kp_hrcheck
+        kp_hrnext:
+                dex
+                bpl kp_hrloop
+
+        kp_sfxstart:
+                ldx #5
+        kp_sfxloop:
+                ldy kp_pend-3,x
+                beq kp_sfxnext
+                lda #0
+                sta kp_pend-3,x
+                dey
+                lda kp_active,x
+                beq kp_sfxgo
+                lda kp_sfx_prio,y
+                cmp kp_prio,x
+                bcc kp_sfxnext
+        kp_sfxgo:
+                lda kp_sfx_ins,y
+                sta kp_ins,x
+                lda kp_sfx_note,y
+                sta kp_note,x
+                lda kp_sfx_cmd,y
+                sta kp_cmd,x
+                lda kp_sfx_param,y
+                sta kp_param,x
+                lda kp_sfx_gate,y
+                sta kp_gatet,x
+                lda kp_sfx_len,y
+                sta kp_lent,x
+                lda kp_sfx_prio,y
+                sta kp_prio,x
+                lda #1
+                sta kp_active,x
+                jsr kp_trigger
+        kp_sfxnext:
+                dex
+                cpx #3
+                bcs kp_sfxloop
+
+                ldx #5
+        kp_slotloop:
+                cpx #3
+                bcc kp_slotmusic
+                lda kp_active,x
+                jmp kp_slotcheck
+        kp_slotmusic:
+                lda kp_playing
+        kp_slotcheck:
+                beq kp_slotnext
+                jsr kp_slot
+        kp_slotnext:
+                dex
+                bpl kp_slotloop
+
+                ldx #5
+        kp_timerloop:
+                lda kp_active,x
+                beq kp_timernext
+                lda kp_gatet,x
+                beq kp_timerlen
+                dec kp_gatet,x
+                bne kp_timerlen
+                lda #0
+                sta kp_gate,x
+        kp_timerlen:
+                dec kp_lent,x
+                bne kp_timernext
+                lda #0
+                sta kp_active,x
+        kp_timernext:
+                dex
+                cpx #3
+                bcs kp_timerloop
+
+                lda #0
+                sta kp_route
+                lda #2
+                sta kp_v
+        kp_writeloop:
+                ldx kp_v
+                ldy kp_voff,x
+                lda kp_active+3,x
+                beq kp_writemusic
+                inx
+                inx
+                inx
+        kp_writemusic:
+                lda kp_freqlo,x
+                sta $d400,y
+                lda kp_freqhi,x
+                sta $d401,y
+                lda kp_pwlo,x
+                sta $d402,y
+                lda kp_pwhi,x
+                sta $d403,y
+                lda kp_ad,x
+                sta $d405,y
+                lda kp_sr,x
+                sta $d406,y
+                lda kp_ctrl,x
+                sta $d404,y
+                lda kp_filt,x
+                beq kp_writenext
+                ldx kp_v
+                lda kp_vbit,x
+                ora kp_route
+                sta kp_route
+        kp_writenext:
+                dec kp_v
+                bpl kp_writeloop
+                lda #0
+                sta $d415
+                lda kp_cutoff
+                sta $d416
+                lda kp_route
+                ora kp_fres
+                sta $d417
+                lda kp_fmode
+                ora kp_volume
+                sta $d418
+                rts
+
+        // Reads the order list of slot X until it reaches a pattern.
+        kp_nextpat:
+                lda kp_ordlo,x
+                sta kp_ptr
+                lda kp_ordhi,x
+                sta kp_ptr+1
+                ldy kp_ordpos,x
+                lda (kp_ptr),y
+                cmp #$fe
+                bcc kp_np_entry
+                bne kp_np_loop
+                lda #0
+                sta kp_active,x
+                sta kp_gate,x
+                rts
+        kp_np_loop:
+                iny
+                lda (kp_ptr),y
+                sta kp_ordpos,x
+                jmp kp_nextpat
+        kp_np_entry:
+                inc kp_ordpos,x
+                cmp #$80
+                bcc kp_np_pattern
+                sbc #$a0
+                sta kp_trans,x
+                jmp kp_nextpat
+        kp_np_pattern:
+                tay
+                lda kp_pat_lo,y
+                sta kp_patlo,x
+                lda kp_pat_hi,y
+                sta kp_pathi,x
+                rts
+
+        // Reads one row for music slot X.
+        kp_row:
+                lda kp_rowwait,x
+                beq kp_rowread
+                dec kp_rowwait,x
+                rts
+        kp_rowread:
+                lda kp_patlo,x
+                sta kp_ptr
+                lda kp_pathi,x
+                sta kp_ptr+1
+                ldy #0
+                sty kp_rowcmd
+        kp_rowbyte:
+                lda (kp_ptr),y
+                iny
+                cmp #$60
+                bcc kp_rownote
+                bne kp_rownotempty
+                jmp kp_rowend
+        kp_rownotempty:
+                cmp #$61
+                beq kp_rowoff
+                cmp #$c0
+                bcc kp_rowrun
+                cmp #$f0
+                bcs kp_rowcmdbyte
+                sbc #$bf
+                sta kp_ins,x
+                jmp kp_rowbyte
+        kp_rowcmdbyte:
+                and #$0f
+                sta kp_cmd,x
+                lda (kp_ptr),y
+                iny
+                sta kp_param,x
+                lda #1
+                sta kp_rowcmd
+                jmp kp_rowbyte
+        kp_rowrun:
+                and #$3f
+                sta kp_rowwait,x
+                jmp kp_rowend
+        kp_rowoff:
+                lda #0
+                sta kp_gate,x
+                jmp kp_rowend
+        kp_rownote:
+                clc
+                adc kp_trans,x
+                cmp #96
+                bcc kp_rownoteok
+                lda #95
+        kp_rownoteok:
+                sta kp_tmp
+                lda kp_rowcmd
+                bne kp_rowkeepcmd
+                sta kp_cmd,x
+        kp_rowkeepcmd:
+                lda kp_cmd,x
+                cmp #3
+                beq kp_rowporta
+                lda kp_tmp
+                sta kp_note,x
+                sty kp_ysave
+                jsr kp_trigger
+                ldy kp_ysave
+                jmp kp_rowend
+        kp_rowporta:
+                sty kp_ysave
+                lda kp_note,x
+                clc
+                adc kp_ftoff
+                tay
+                lda kp_freq_lo,y
+                clc
+                adc kp_slidelo,x
+                sta kp_slidelo,x
+                lda kp_freq_hi,y
+                adc kp_slidehi,x
+                sta kp_slidehi,x
+                lda kp_tmp
+                sta kp_note,x
+                clc
+                adc kp_ftoff
+                tay
+                lda kp_slidelo,x
+                sec
+                sbc kp_freq_lo,y
+                sta kp_slidelo,x
+                lda kp_slidehi,x
+                sbc kp_freq_hi,y
+                sta kp_slidehi,x
+                ldy kp_ysave
+        kp_rowend:
+                lda kp_rowcmd
+                beq kp_rowadvance
+                lda kp_param,x
+                pha
+                lda kp_cmd,x
+                cmp #$0a
+                bne kp_rownota
+                pla
+                sta kp_ad,x
+                jmp kp_rowimm
+        kp_rownota:
+                cmp #$0b
+                bne kp_rownotb
+                pla
+                sta kp_sr,x
+                jmp kp_rowimm
+        kp_rownotb:
+                cmp #$0c
+                bne kp_rownotc
+                pla
+                and #$0f
+                sta kp_volume
+                jmp kp_rowimm
+        kp_rownotc:
+                cmp #$0e
+                bne kp_rownote2
+                pla
+                bne kp_rowspeed
+                lda #1
+        kp_rowspeed:
+                sta kp_speed
+        kp_rowimm:
+                lda #0
+                sta kp_cmd,x
+                jmp kp_rowadvance
+        kp_rownote2:
+                pla
+        kp_rowadvance:
+                tya
+                clc
+                adc kp_ptr
+                sta kp_patlo,x
+                lda kp_ptr+1
+                adc #0
+                sta kp_pathi,x
+                lda (kp_ptr),y
+                cmp #$ff
+                bne kp_rowdone
+                jmp kp_nextpat
+        kp_rowdone:
+                rts
+
+        // Hard restart: if the next row of slot X starts a note, clear the gate and envelope a frame early.
+        kp_hrcheck:
+                lda kp_patlo,x
+                sta kp_ptr
+                lda kp_pathi,x
+                sta kp_ptr+1
+                ldy #0
+        kp_hrbyte:
+                lda (kp_ptr),y
+                iny
+                cmp #$60
+                bcc kp_hrdo
+                cmp #$c0
+                bcc kp_hrdone
+                cmp #$f0
+                bcc kp_hrbyte
+                cmp #$f3
+                beq kp_hrdone
+                iny
+                jmp kp_hrbyte
+        kp_hrdo:
+                lda #0
+                sta kp_gate,x
+                sta kp_ad,x
+                sta kp_sr,x
+        kp_hrdone:
+                rts
+
+        // Starts slot X's instrument (kp_ins) on its note (kp_note).
+        kp_trigger:
+                lda #1
+                sta kp_trig,x
+                sta kp_gate,x
+                lda #0
+                sta kp_slidelo,x
+                sta kp_slidehi,x
+                sta kp_viblo,x
+                sta kp_vibhi,x
+                sta kp_vibdir,x
+                ldy kp_ins,x
+                lda kp_i_ad,y
+                sta kp_ad,x
+                lda kp_i_sr,y
+                sta kp_sr,x
+                lda kp_i_wave,y
+                sta kp_wave,x
+                lda kp_i_pwlo,y
+                sta kp_pwlo,x
+                lda kp_i_pwhi,y
+                sta kp_pwhi,x
+                lda kp_i_pwspd,y
+                sta kp_pwspd,x
+                lda kp_i_vdelay,y
+                sta kp_vibdelay,x
+                lda kp_i_vspeed,y
+                lsr
+                bne kp_trigvib
+                lda #1
+        kp_trigvib:
+                sta kp_vibcount,x
+                lda kp_i_filter,y
+                beq kp_trigfilt
+                sta kp_fmode
+                lda kp_i_res,y
+                sta kp_fres
+                lda kp_i_cutoff,y
+                sta kp_cutoff
+                lda kp_i_cutspd,y
+                sta kp_cutspd
+                lda #1
+        kp_trigfilt:
+                sta kp_filt,x
+                rts
+
+        // One frame of slot X: vibrato, slides, pulse sweep, then the wave program and the frequency.
+        kp_slot:
+                ldy kp_ins,x
+                lda kp_trig,x
+                beq kp_slotfx
+                lda #0
+                sta kp_trig,x
+                jmp kp_wavestep
+        kp_slotfx:
+                lda kp_i_vdepth,y
+                beq kp_novib
+                lda kp_vibdelay,x
+                beq kp_dovib
+                dec kp_vibdelay,x
+                jmp kp_novib
+        kp_dovib:
+                lda kp_vibdir,x
+                bne kp_vibdown
+                lda kp_viblo,x
+                clc
+                adc kp_i_vdepth,y
+                sta kp_viblo,x
+                bcc kp_vibcnt
+                inc kp_vibhi,x
+                jmp kp_vibcnt
+        kp_vibdown:
+                lda kp_viblo,x
+                sec
+                sbc kp_i_vdepth,y
+                sta kp_viblo,x
+                bcs kp_vibcnt
+                dec kp_vibhi,x
+        kp_vibcnt:
+                dec kp_vibcount,x
+                bne kp_novib
+                lda kp_i_vspeed,y
+                bne kp_vibset
+                lda #1
+        kp_vibset:
+                sta kp_vibcount,x
+                lda kp_vibdir,x
+                eor #1
+                sta kp_vibdir,x
+        kp_novib:
+                lda kp_cmd,x
+                cmp #1
+                bne kp_notup
+                lda kp_slidelo,x
+                clc
+                adc kp_param,x
+                sta kp_slidelo,x
+                bcc kp_pulse
+                inc kp_slidehi,x
+                jmp kp_pulse
+        kp_notup:
+                cmp #2
+                bne kp_notdown
+                lda kp_slidelo,x
+                sec
+                sbc kp_param,x
+                sta kp_slidelo,x
+                bcs kp_pulse
+                dec kp_slidehi,x
+                jmp kp_pulse
+        kp_notdown:
+                cmp #3
+                bne kp_pulse
+                lda kp_slidehi,x
+                bmi kp_tpneg
+                ora kp_slidelo,x
+                beq kp_pulse
+                lda kp_slidelo,x
+                sec
+                sbc kp_param,x
+                sta kp_slidelo,x
+                lda kp_slidehi,x
+                sbc #0
+                sta kp_slidehi,x
+                bpl kp_pulse
+                jmp kp_tpzero
+        kp_tpneg:
+                lda kp_slidelo,x
+                clc
+                adc kp_param,x
+                sta kp_slidelo,x
+                lda kp_slidehi,x
+                adc #0
+                sta kp_slidehi,x
+                bmi kp_pulse
+        kp_tpzero:
+                lda #0
+                sta kp_slidelo,x
+                sta kp_slidehi,x
+        kp_pulse:
+                lda kp_pwspd,x
+                beq kp_wavestep
+                bmi kp_pwdown
+                clc
+                adc kp_pwlo,x
+                sta kp_pwlo,x
+                bcc kp_pwupchk
+                inc kp_pwhi,x
+        kp_pwupchk:
+                lda kp_pwlo,x
+                cmp kp_i_pwmaxlo,y
+                lda kp_pwhi,x
+                sbc kp_i_pwmaxhi,y
+                bcc kp_wavestep
+                lda kp_i_pwmaxlo,y
+                sta kp_pwlo,x
+                lda kp_i_pwmaxhi,y
+                sta kp_pwhi,x
+                jmp kp_pwneg
+        kp_pwdown:
+                clc
+                adc kp_pwlo,x
+                sta kp_pwlo,x
+                bcs kp_pwdnchk
+                dec kp_pwhi,x
+        kp_pwdnchk:
+                lda kp_i_pwminlo,y
+                cmp kp_pwlo,x
+                lda kp_i_pwminhi,y
+                sbc kp_pwhi,x
+                bcc kp_wavestep
+                lda kp_i_pwminlo,y
+                sta kp_pwlo,x
+                lda kp_i_pwminhi,y
+                sta kp_pwhi,x
+        kp_pwneg:
+                lda kp_pwspd,x
+                eor #$ff
+                clc
+                adc #1
+                sta kp_pwspd,x
+        kp_wavestep:
+                ldy kp_wave,x
+                lda kp_wt_wave,y
+                and #$fe
+                ora kp_gate,x
+                sta kp_ctrl,x
+                lda kp_wt_next,y
+                sta kp_wave,x
+                lda kp_wt_note,y
+                bmi kp_absnote
+                clc
+                adc kp_note,x
+                sec
+                sbc #$40
+                jmp kp_havenote
+        kp_absnote:
+                and #$7f
+        kp_havenote:
+                cmp #96
+                bcc kp_noteok
+                lda #95
+        kp_noteok:
+                clc
+                adc kp_ftoff
+                tay
+                lda kp_freq_lo,y
+                clc
+                adc kp_slidelo,x
+                sta kp_tmp
+                lda kp_freq_hi,y
+                adc kp_slidehi,x
+                sta kp_tmp+1
+                lda kp_tmp
+                clc
+                adc kp_viblo,x
+                sta kp_freqlo,x
+                lda kp_tmp+1
+                adc kp_vibhi,x
+                sta kp_freqhi,x
+                rts
+
+        kp_voff:  .byte 0, 7, 14
+        kp_vbit:  .byte 1, 2, 4
+        """;
+
+    /// <summary>Checks PAL or NTSC once in sound_init by finding the last raster line (PAL has 312 lines, NTSC 263).</summary>
+    public const string Detect = """
+        kp_detect1:
+                lda $d012
+        kp_detect2:
+                cmp $d012
+                beq kp_detect2
+                bmi kp_detect1
+                and #3
+                cmp #3
+                beq kp_detect_pal
+                lda #96
+                sta kp_ftoff
+        kp_detect_pal:
+        """;
+}

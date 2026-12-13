@@ -15,6 +15,8 @@
         <MenuItem Header="New _Tile Map..." Click="OnNewTileMap" />
         <MenuItem Header="New _PETSCII Screen..." Click="OnNewScreen" />
         <MenuItem Header="New _Bitmap..." Click="OnNewBitmap" />
+        <MenuItem Header="New Sound _Effects..." Click="OnNewSoundBank" />
+        <MenuItem Header="New S_ong..." Click="OnNewSong" />
         <Separator />
         <MenuItem Header="_Save" Click="OnSave" InputGesture="Ctrl+S" />
         <MenuItem Header="Save _All" Click="OnSaveAll" InputGesture="Ctrl+Shift+S" />

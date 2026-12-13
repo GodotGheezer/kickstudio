@@ -116,6 +116,85 @@ public class MainWindowTests
     }
 
     [AvaloniaFact]
+    public void SpriteObjectsPaintAcrossPanelsAndLayers()
+    {
+        var dir = Directory.CreateTempSubdirectory("kickstudio-app-").FullName;
+        try
+        {
+            KickProject.Create(dir, "demo");
+            var window = new MainWindow();
+            window.Show();
+            window.TryOpenProject(dir);
+            var path = Path.Combine(dir, "assets", "boss.sprites.json");
+            window.CreateSpriteSheet(path);
+            var editor = Assert.IsType<KickStudio.App.Assets.SpriteEditorView>(window.CurrentAssetEditor);
+
+            editor.SetObjectKind(2, 2, 2); // hires over multicolour, 2x2
+            editor.AddObject();
+            var obj = Assert.IsType<KickStudio.Core.Assets.SpriteObject>(editor.CurrentObjectForTest);
+            Assert.Equal(2, obj.Layers.Count);
+            var canvas = editor.ObjectCanvasForTest;
+
+            // Front hires layer: a pixel in the bottom-right panel.
+            canvas.PaintPoint(30, 25, 1);
+            var front = editor.Sheet.Sprites[obj.Layers[0].Sprites[3]];
+            Assert.Equal(1, front.GetPixel(6, 4));
+
+            // Back multicolour layer: the $d026 pen sets a double-wide pixel in the top-left panel.
+            editor.SelectLayer(1);
+            canvas.PaintPoint(5, 1, 3);
+            var back = editor.Sheet.Sprites[obj.Layers[1].Sprites[0]];
+            Assert.Equal(3, back.GetPixel(2, 1));
+
+            // Shifting moves the active layer only; flipping mirrors the whole object, panels included.
+            editor.Edit(s => s.Shift(-1, 0), o => editor.ShiftLayer(o, 1, -1, 0));
+            var sheet = editor.Sheet;
+            obj = sheet.Objects[0];
+            Assert.Equal(3, sheet.Sprites[obj.Layers[1].Sprites[0]].GetPixel(1, 1));
+            Assert.Equal(1, sheet.Sprites[obj.Layers[0].Sprites[3]].GetPixel(6, 4));
+            editor.Edit(s => s.FlipHorizontal(), o => editor.MirrorObject(o, horizontal: true));
+            Assert.Equal(3, sheet.Sprites[obj.Layers[1].Sprites[1]].GetPixel(10, 1));
+            Assert.Equal(1, sheet.Sprites[obj.Layers[0].Sprites[2]].GetPixel(17, 4));
+            editor.Undo();
+            editor.Undo();
+            sheet = editor.Sheet;
+            obj = sheet.Objects[0];
+            Assert.Equal(3, sheet.Sprites[obj.Layers[1].Sprites[0]].GetPixel(2, 1));
+
+            // Clearing works on the active layer only.
+            editor.Edit(s => s.Clear());
+            Assert.Equal(0, editor.Sheet.Sprites[obj.Layers[1].Sprites[0]].GetPixel(2, 1));
+            Assert.Equal(1, editor.Sheet.Sprites[obj.Layers[0].Sprites[3]].GetPixel(6, 4));
+            editor.Undo();
+
+            // A third layer goes behind the others and can be moved forward.
+            editor.AddLayer(multicolor: true);
+            Assert.Equal(3, editor.Sheet.Objects[0].Layers.Count);
+            Assert.Equal(2, editor.ActiveLayer);
+            var third = editor.Sheet.Objects[0].Layers[2];
+            editor.MoveLayer(-1);
+            Assert.Same(third, editor.Sheet.Objects[0].Layers[1]);
+            Assert.Equal(1, editor.ActiveLayer);
+            editor.MoveLayer(1);
+
+            editor.Save();
+            var saved = KickStudio.Core.Assets.SpriteSheet.Load(path);
+            var savedObj = Assert.Single(saved.Objects);
+            Assert.Equal(3, savedObj.Layers.Count);
+
+            // Opening the file again lists its objects straight away.
+            var reopened = new KickStudio.App.Assets.SpriteEditorView(path);
+            Assert.Equal(1, reopened.ObjectListCountForTest);
+            Assert.Equal(1, saved.Sprites[savedObj.Layers[0].Sprites[3]].GetPixel(6, 4));
+            Assert.Equal(3, saved.Sprites[savedObj.Layers[1].Sprites[0]].GetPixel(2, 1));
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [AvaloniaFact]
     public void ProjectOptionsSaveOutputMachineAndProfiles()
     {
         var dir = Directory.CreateTempSubdirectory("kickstudio-app-").FullName;
@@ -600,5 +679,90 @@ public class MainWindowTests
         var window = new SettingsWindow();
         window.Show();
         Assert.Contains("Using Java:", window.DetectedText.Text);
+    }
+
+    [AvaloniaFact]
+    public void SoundEditorEditsAndPreviewsEffects()
+    {
+        var dir = Directory.CreateTempSubdirectory("kickstudio-app-").FullName;
+        try
+        {
+            KickProject.Create(dir, "demo");
+            var window = new MainWindow();
+            window.Show();
+            window.TryOpenProject(dir);
+            window.CreateSoundBank(Path.Combine(dir, "assets", "sfx"));
+            var editor = Assert.IsType<KickStudio.App.Sound.SoundEditorView>(window.CurrentAssetEditor);
+            Assert.EndsWith("sfx.sound.json", editor.FilePath);
+            Assert.Equal(3, editor.Bank.Effects.Count);
+            Assert.Equal(0, editor.SelectedIndex);
+
+            editor.PlayCurrent();
+            var samples = new float[4000];
+            editor.Preview.Render(samples);
+            Assert.Contains(samples, s => Math.Abs(s) > 0.01f);
+
+            editor.Save();
+            Assert.False(editor.IsDirty);
+            Assert.Equal(3, KickStudio.Core.Sound.SoundBank.Load(editor.FilePath).Effects.Count);
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
+    }
+
+    [AvaloniaFact]
+    public void TrackerTypesNotesAndPlays()
+    {
+        var dir = Directory.CreateTempSubdirectory("kickstudio-app-").FullName;
+        try
+        {
+            KickProject.Create(dir, "demo");
+            var window = new MainWindow();
+            window.Show();
+            window.TryOpenProject(dir);
+            window.CreateSong(Path.Combine(dir, "assets", "music"));
+            var editor = Assert.IsType<KickStudio.App.Sound.SongEditorView>(window.CurrentAssetEditor);
+            var grid = editor.Grid;
+            Assert.Equal([0, 1, 2], grid.Patterns);
+
+            // Z at octave 4 types C-4 with the current instrument and moves down a row.
+            grid.SetCursor(0, 1, 0);
+            Assert.True(grid.HandleKey(Avalonia.Input.Key.Z, Avalonia.Input.KeyModifiers.None));
+            Assert.Equal(48, editor.Song.Patterns[0].Rows[1].Note);
+            Assert.Equal(0, editor.Song.Patterns[0].Rows[1].Instrument);
+            Assert.Equal(2, grid.CursorRow);
+            Assert.True(editor.IsDirty);
+
+            // A command: F (speed) 03 on row 2.
+            grid.SetCursor(0, 2, 3);
+            grid.HandleKey(Avalonia.Input.Key.F, Avalonia.Input.KeyModifiers.None);
+            grid.SetCursor(0, 2, 5);
+            grid.HandleKey(Avalonia.Input.Key.D3, Avalonia.Input.KeyModifiers.None);
+            Assert.Equal(0xf, editor.Song.Patterns[0].Rows[2].Command);
+            Assert.Equal(3, editor.Song.Patterns[0].Rows[2].Param);
+
+            grid.SetCursor(0, 1, 0);
+            grid.HandleKey(Avalonia.Input.Key.Delete, Avalonia.Input.KeyModifiers.None);
+            Assert.Equal(-1, editor.Song.Patterns[0].Rows[1].Note);
+            editor.Undo();
+            Assert.Equal(48, editor.Song.Patterns[0].Rows[1].Note);
+
+            editor.PlayFromStart();
+            Assert.True(editor.Preview.MusicPlaying);
+            var samples = new float[8000];
+            editor.Preview.Render(samples);
+            Assert.Contains(samples, s => Math.Abs(s) > 0.01f);
+            editor.Stop();
+            Assert.False(editor.Preview.MusicPlaying);
+
+            editor.Save();
+            Assert.Equal(48, KickStudio.Core.Sound.Song.Load(editor.FilePath).Patterns[0].Rows[1].Note);
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
     }
 }
