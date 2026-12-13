@@ -158,7 +158,7 @@ Importing a modern image is where most C64 tools fall down, so the converter is 
 
 The IDE ships its own small open-source player written in Kick Assembler, so music and SFX share one instrument format and one runtime. Design targets: under 1,000 bytes of player code, one call per frame from the game's raster IRQ, and an SFX channel that temporarily borrows a voice from the music. Because the player is ordinary Kick source in the project, users can read it, change it or replace it with another player and still use the editor's exported data.
 
-File formats owned by the IDE (`.sprites.json`, `.charset.json`, `.map.json`, `.bitmap.json`, `.sound.json`, `.song.json`) are JSON with pixel data stored as base64 bytes in the exact C64 layout, so external scripts can read them and git can diff the metadata.
+File formats owned by the IDE (`.sprites.json`, `.charset.json`, `.map.json`, `.screen.json`, `.bitmap.json`, `.sound.json`, `.song.json`) are JSON with pixel data stored as base64 bytes in the exact C64 layout, so external scripts can read them and git can diff the metadata.
 
 ## Project model and asset pipeline
 

@@ -294,6 +294,106 @@ public class MainWindowTests
     }
 
     [AvaloniaFact]
+    public void ScreenEditorDrawsTypesAndSaves()
+    {
+        var dir = Directory.CreateTempSubdirectory("kickstudio-app-").FullName;
+        try
+        {
+            KickProject.Create(dir, "demo");
+            var window = new MainWindow();
+            window.Show();
+            window.TryOpenProject(dir);
+            window.CreateScreen(Path.Combine(dir, "assets", "title.json"));
+            var editor = Assert.IsType<KickStudio.App.Assets.ScreenEditorView>(window.CurrentAssetEditor);
+            Assert.EndsWith("title.screen.json", editor.FilePath);
+            Assert.Equal(320, editor.ImageWidth);
+
+            editor.SelectCharForTest(81);
+            editor.SetColour(2);
+            editor.PressForTest(0, 0);
+            Assert.Equal(81, editor.Screen.GetChar(0, 0));
+            Assert.Equal(2, editor.Screen.GetColor(0, 0));
+
+            editor.SetToolForTest(KickStudio.App.Assets.ScreenTool.Box);
+            editor.DragForTest(5, 5, 8, 7);
+            Assert.Equal(81, editor.Screen.GetChar(8, 7));
+            Assert.Equal(32, editor.Screen.GetChar(6, 6));
+
+            editor.SetToolForTest(KickStudio.App.Assets.ScreenTool.Text);
+            editor.SetColour(7);
+            editor.PressForTest(10, 20);
+            editor.TypeText("Hi!");
+            Assert.Equal(8, editor.Screen.GetChar(10, 20));
+            Assert.Equal(9, editor.Screen.GetChar(11, 20));
+            Assert.Equal(33, editor.Screen.GetChar(12, 20));
+            Assert.Equal(7, editor.Screen.GetColor(12, 20));
+
+            editor.SetToolForTest(KickStudio.App.Assets.ScreenTool.Select);
+            editor.DragForTest(10, 20, 12, 20);
+            editor.CopyForTest();
+            editor.DragForTest(0, 2, 0, 2);
+            editor.PasteForTest();
+            Assert.Equal(9, editor.Screen.GetChar(1, 2));
+
+            editor.SetToolForTest(KickStudio.App.Assets.ScreenTool.Draw);
+            editor.SetReverseForTest(true);
+            editor.SelectCharForTest(1);
+            editor.PressForTest(39, 24);
+            Assert.Equal(129, editor.Screen.GetChar(39, 24));
+            editor.PressForTest(0, 0, right: true);
+            Assert.Equal(81, editor.SelectedChar);
+            Assert.Equal(2, editor.Colour);
+
+            editor.Undo();
+            Assert.Equal(32, editor.Screen.GetChar(39, 24));
+            editor.Redo();
+            Assert.Equal(129, editor.Screen.GetChar(39, 24));
+            editor.Save();
+
+            var saved = KickStudio.Core.Assets.PetsciiScreen.Load(editor.FilePath);
+            Assert.Equal(81, saved.GetChar(0, 0));
+            Assert.Equal(9, saved.GetChar(1, 2));
+            window.Close();
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [AvaloniaFact]
+    public void ScreenEditorDrawsWithTheScreenBackground()
+    {
+        var dir = Directory.CreateTempSubdirectory("kickstudio-app-").FullName;
+        try
+        {
+            var path = Path.Combine(dir, "x.screen.json");
+            var screen = KickStudio.Core.Assets.PetsciiScreen.CreateDefault();
+            screen.BackgroundColor = 0;
+            screen.Save(path);
+            var set = new KickStudio.Core.Assets.CharSet { BackgroundColor = 6 };
+            set.Data[8] = 0x80; // char 1: top-left pixel set
+            var window = new Avalonia.Controls.Window();
+            var editor = new KickStudio.App.Assets.ScreenEditorView(path, _ => null, () => [], _ => set);
+            window.Content = editor;
+            window.Show();
+
+            editor.SelectCharForTest(1);
+            editor.SetColour(5);
+            editor.PressForTest(0, 0);
+            var green = unchecked((int)(0xff000000 | KickStudio.Core.Assets.C64Palette.Rgb[5]));
+            var black = unchecked((int)(0xff000000 | KickStudio.Core.Assets.C64Palette.Rgb[0]));
+            Assert.Equal(green, editor.Pixel(0, 0));
+            Assert.Equal(black, editor.Pixel(1, 0));
+            window.Close();
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [AvaloniaFact]
     public void CharsetOpensInTheCharsetEditorAndSaves()
     {
         var dir = Directory.CreateTempSubdirectory("kickstudio-app-").FullName;
