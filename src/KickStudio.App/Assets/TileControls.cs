@@ -86,6 +86,7 @@ public class CellImageControl : Control
 {
     private static readonly IPen GridPen = new Pen(new SolidColorBrush(Color.FromArgb(0x60, 0x80, 0x80, 0x80)), 1);
     private static readonly IPen SelectionPen = new Pen(Brushes.Yellow, 2);
+    private static readonly IPen RegionPen = new Pen(Brushes.White, 1, new DashStyle([3, 3], 0));
     private bool _dragging;
 
     public CellImageControl()
@@ -108,6 +109,12 @@ public class CellImageControl : Control
 
     public (int X, int Y)? Highlight { get; set; }
 
+    /// <summary>A rectangle of cells (inclusive corners) drawn with a dashed outline, such as a selection.</summary>
+    public (int X0, int Y0, int X1, int Y1)? Region { get; set; }
+
+    /// <summary>Takes keyboard focus when clicked, so the owner can handle typing.</summary>
+    public bool TakesFocus { get; set; }
+
     public int Columns => Image is null ? 0 : Image.Width / CellWidth;
 
     public int Rows => Image is null ? 0 : Image.Height / CellHeight;
@@ -116,6 +123,9 @@ public class CellImageControl : Control
     public event Action<(int X, int Y), bool, bool>? CellPressed;
 
     public event Action<(int X, int Y)?>? Hover;
+
+    /// <summary>The end of a press or drag.</summary>
+    public event Action? Released;
 
     protected double Scale => Zoom > 0 || Image is null
         ? Zoom
@@ -168,6 +178,15 @@ public class CellImageControl : Control
         {
             context.DrawRectangle(null, SelectionPen, new Rect(h.X * cw, h.Y * ch, cw, ch));
         }
+
+        if (Region is { } r)
+        {
+            var left = Math.Min(r.X0, r.X1);
+            var top = Math.Min(r.Y0, r.Y1);
+            var rect = new Rect(left * cw, top * ch, (Math.Abs(r.X1 - r.X0) + 1) * cw, (Math.Abs(r.Y1 - r.Y0) + 1) * ch);
+            context.DrawRectangle(null, new Pen(Brushes.Black, 1), rect);
+            context.DrawRectangle(null, RegionPen, rect);
+        }
     }
 
     public (int X, int Y)? CellAt(Point p)
@@ -193,6 +212,12 @@ public class CellImageControl : Control
 
         var right = e.GetCurrentPoint(this).Properties.IsRightButtonPressed;
         _dragging = !right;
+        if (TakesFocus)
+        {
+            Focusable = true;
+            Focus();
+        }
+
         e.Pointer.Capture(this);
         CellPressed?.Invoke(cell, right, true);
         e.Handled = true;
@@ -213,6 +238,7 @@ public class CellImageControl : Control
     {
         base.OnPointerReleased(e);
         _dragging = false;
+        Released?.Invoke();
         e.Pointer.Capture(null);
     }
 }

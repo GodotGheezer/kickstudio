@@ -17,7 +17,8 @@ public partial class MainWindow
     private static bool IsAssetFile(string path) =>
         path.EndsWith(SpriteSheet.Extension, StringComparison.OrdinalIgnoreCase)
         || path.EndsWith(CharSet.Extension, StringComparison.OrdinalIgnoreCase)
-        || path.EndsWith(TileMap.Extension, StringComparison.OrdinalIgnoreCase);
+        || path.EndsWith(TileMap.Extension, StringComparison.OrdinalIgnoreCase)
+        || path.EndsWith(PetsciiScreen.Extension, StringComparison.OrdinalIgnoreCase);
 
     private string? FindCharRom() => CharRom.Find(ViceLocator.Find(_settings.VicePath, KickStudio.Core.Settings.AppSettings.DataDirectory));
 
@@ -30,7 +31,12 @@ public partial class MainWindow
 
         if (path.EndsWith(TileMap.Extension, StringComparison.OrdinalIgnoreCase))
         {
-            return new TileMapEditorView(path, LiveCharset, ProjectCharsets, RomFont);
+            return new TileMapEditorView(path, LiveCharset, ProjectCharsets, () => RomFont());
+        }
+
+        if (path.EndsWith(PetsciiScreen.Extension, StringComparison.OrdinalIgnoreCase))
+        {
+            return new ScreenEditorView(path, LiveCharset, ProjectCharsets, RomFont);
         }
 
         return new SpriteEditorView(path);
@@ -57,15 +63,23 @@ public partial class MainWindow
     private IEnumerable<string> ProjectCharsets() =>
         _project is null ? [] : AssetPipeline.FindAssets(_project, CharSet.Extension).ToList();
 
-    private CharSet? RomFont()
+    /// <summary>The C64 ROM font: the upper case half, or the lower case half (the second 2 KB of the 4 KB char ROM).</summary>
+    private CharSet? RomFont(bool lowerCase = false)
     {
         if (FindCharRom() is not { } rom)
         {
             return null;
         }
 
+        var bytes = File.ReadAllBytes(rom);
+        var offset = lowerCase && bytes.Length >= 4096 ? 2048 : 0;
+        if (bytes.Length < offset + 2048)
+        {
+            return null;
+        }
+
         var set = new CharSet();
-        set.ImportBinary(File.ReadAllBytes(rom).AsSpan(0, 2048));
+        set.ImportBinary(bytes.AsSpan(offset, 2048));
         return set;
     }
 
@@ -272,6 +286,60 @@ public partial class MainWindow
         OpenFile(path);
         var label = AssetNames.Identifier(Path.GetFileName(path)[..^TileMap.Extension.Length]);
         SetStatus($"Created {Path.GetFileName(path)}. Use {label}_tiles, {label}_map and {label.ToUpperInvariant()}_MAP_W in code.");
+    }
+
+    private async void OnNewScreen(object? sender, RoutedEventArgs e)
+    {
+        if (_project is null)
+        {
+            SetStatus("Open a project first.");
+            return;
+        }
+
+        var assets = Path.Combine(_project.RootDirectory, "assets");
+        Directory.CreateDirectory(assets);
+        var start = await StorageProvider.TryGetFolderFromPathAsync(assets);
+        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = "New PETSCII screen: type a name such as title",
+            SuggestedStartLocation = start,
+            SuggestedFileName = "title",
+            FileTypeChoices = [new FilePickerFileType("PETSCII screen") { Patterns = ["*" + PetsciiScreen.Extension] }],
+        });
+        if (file?.TryGetLocalPath() is { } path)
+        {
+            CreateScreen(path);
+        }
+    }
+
+    /// <summary>Like <see cref="SpriteSheetPath"/>: "title", "title.json" or "title.screen.json" all become "title.screen.json".</summary>
+    internal static string ScreenPath(string path)
+    {
+        var name = Path.GetFileName(path);
+        foreach (var suffix in new[] { PetsciiScreen.Extension, ".json", ".screen" })
+        {
+            while (name.EndsWith(suffix, StringComparison.OrdinalIgnoreCase) && name.Length > suffix.Length)
+            {
+                name = name[..^suffix.Length];
+            }
+        }
+
+        return Path.Combine(Path.GetDirectoryName(path) ?? string.Empty, name + PetsciiScreen.Extension);
+    }
+
+    /// <summary>Creates a 40x25 screen in the upper case ROM font.</summary>
+    internal void CreateScreen(string path)
+    {
+        path = ScreenPath(path);
+        if (!File.Exists(path))
+        {
+            PetsciiScreen.CreateDefault().Save(path);
+        }
+
+        RefreshFileList();
+        OpenFile(path);
+        var label = AssetNames.Identifier(Path.GetFileName(path)[..^PetsciiScreen.Extension.Length]);
+        SetStatus($"Created {Path.GetFileName(path)}. After a build, {label}_show() puts it on screen; {label}_screen and {label}_colors are the data.");
     }
 
     internal void CreateSpriteSheet(string path)
