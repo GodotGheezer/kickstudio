@@ -10,7 +10,7 @@ in the folder with the zip and run:
 
     Get-FileHash KickStudio-*-win-x64.zip -Algorithm SHA256
 
-The hash must match the .sha256 file on the release page.
+The hash must match the zip's line in SHA256SUMS.txt on the release page.
 
 What you need
 - Kick Assembler: download KickAss.jar from http://theweb.dk/KickAssembler/ and set its path in
