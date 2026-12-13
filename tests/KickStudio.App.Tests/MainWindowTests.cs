@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using KickStudio.App.Views;
@@ -45,6 +46,30 @@ public class MainWindowTests
             Assert.Contains("BasicUpstart2", window.Editor.Document.Text);
             Assert.Equal("demo", window.ProjectTitle.Text);
             Assert.Contains(Path.Combine("src", "main.asm"), (IEnumerable<string>)window.FileList.ItemsSource!);
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [AvaloniaFact]
+    public void OpenedProjectsGoToTheRecentMenuAndDropsFindTheManifest()
+    {
+        var dir = Directory.CreateTempSubdirectory("kickstudio-app-").FullName;
+        try
+        {
+            var project = KickProject.Create(dir, "recent");
+            var window = new MainWindow();
+            window.Show();
+            window.TryOpenProject(project.ManifestPath);
+
+            var first = Assert.IsType<MenuItem>(((IEnumerable<object>)window.RecentMenu.ItemsSource!).First());
+            Assert.Equal("_1 " + project.RootDirectory.Replace("_", "__"), first.Header);
+
+            Assert.Equal(project.ManifestPath, MainWindow.ProjectFromDrop([project.EntryPath, project.ManifestPath]));
+            Assert.Equal(dir, MainWindow.ProjectFromDrop([dir]));
+            Assert.Null(MainWindow.ProjectFromDrop([project.EntryPath, Path.GetTempPath()]));
         }
         finally
         {
