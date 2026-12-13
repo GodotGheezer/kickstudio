@@ -255,4 +255,26 @@ public sealed class AssetPipelineTests : IDisposable
         Assert.Equal([0, -1, -1, -1], obj.Layers[0].Sprites);
         Assert.Equal(24, obj.Layers[0].OffsetX);
     }
+
+    [Fact]
+    public void LayersCanBeAddedUpToFourAndRemoved()
+    {
+        var sheet = SpriteSheet.CreateDefault();
+        var obj = sheet.AddObject("ship", 1, 2, [false, true], [0, 1]);
+        Assert.True(sheet.AddLayer(obj, multicolor: true, 5));
+        Assert.True(sheet.AddLayer(obj, multicolor: false, 7));
+        Assert.False(sheet.AddLayer(obj, multicolor: false, 7));
+        Assert.Equal(4, obj.Layers.Count);
+        Assert.Equal(1 + 8, sheet.Sprites.Count);
+        Assert.Equal("ship_l3_1_0", sheet.Sprites[6].Name);
+        Assert.True(sheet.Sprites[6].Multicolor);
+        Assert.Equal(5, sheet.Sprites[6].Color);
+
+        Assert.True(sheet.RemoveLayer(obj, 1));
+        Assert.Equal(3, obj.Layers.Count);
+        Assert.Equal(1 + 6, sheet.Sprites.Count);
+        Assert.Equal([3, 4], obj.Layers[1].Sprites);
+        Assert.Equal("ship_l3_0_0", sheet.Sprites[3].Name);
+        Assert.Equal(8, SpriteExporter.ObjectParts(sheet, obj).Count + 2);
+    }
 }

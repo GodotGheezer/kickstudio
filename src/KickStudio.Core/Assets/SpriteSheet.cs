@@ -295,6 +295,53 @@ public sealed class SpriteSheet
         return obj;
     }
 
+    /// <summary>Adds a layer of new, empty sprites behind the object's other layers. Returns false at <see cref="SpriteObject.MaxLayers"/>.</summary>
+    public bool AddLayer(SpriteObject obj, bool multicolor, byte color)
+    {
+        if (obj.Layers.Count >= SpriteObject.MaxLayers)
+        {
+            return false;
+        }
+
+        var layer = new SpriteLayer();
+        var number = obj.Layers.Count + 1;
+        for (var r = 0; r < obj.Rows; r++)
+        {
+            for (var c = 0; c < obj.Columns; c++)
+            {
+                layer.Sprites.Add(Sprites.Count);
+                Sprites.Add(new Sprite
+                {
+                    Name = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{obj.Name}_l{number}_{r}_{c}"),
+                    Multicolor = multicolor,
+                    Color = color,
+                });
+            }
+        }
+
+        obj.Layers.Add(layer);
+        return true;
+    }
+
+    /// <summary>Removes a layer and its sprites. The last layer of an object stays.</summary>
+    public bool RemoveLayer(SpriteObject obj, int layer)
+    {
+        if (obj.Layers.Count <= 1 || layer < 0 || layer >= obj.Layers.Count)
+        {
+            return false;
+        }
+
+        var sprites = obj.Layers[layer].Sprites.Where(i => i >= 0).ToList();
+        obj.Layers.RemoveAt(layer);
+        if (sprites.Count >= Sprites.Count)
+        {
+            sprites.Remove(sprites.Min());
+        }
+
+        RemoveSprites(sprites);
+        return true;
+    }
+
     /// <summary>Copies an object and its sprites (for the next animation frame of a big object).</summary>
     public SpriteObject CopyObject(SpriteObject source, string name)
     {

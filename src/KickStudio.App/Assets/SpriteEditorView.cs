@@ -234,7 +234,7 @@ public sealed class SpriteEditorView : UserControl, IAssetEditor
         panel.Children.Add(Labelled("Columns", _objColumns));
         panel.Children.Add(Labelled("Rows", _objRows));
         panel.Children.Add(_objKind);
-        ToolTip.SetTip(_objKind, "Stacked layers put sprites on top of each other for more colours: a hires outline over a multicolour body is the classic. Each layer costs Columns x Rows of the 8 hardware sprites.");
+        ToolTip.SetTip(_objKind, "Stacked layers put sprites on top of each other for more colours: a hires outline over a multicolour body is the classic. Add more layers (up to 4) with + Hires and + Multi below. Each layer costs Columns x Rows of the 8 hardware sprites.");
         var buttons = new WrapPanel();
         void Add(string text, string tip, Action action)
         {
@@ -253,6 +253,21 @@ public sealed class SpriteEditorView : UserControl, IAssetEditor
         _layerPanel.Children.Add(_others);
         _layerPanel.Children.Add(Labelled("Layer X offset", _layerX));
         _layerPanel.Children.Add(Labelled("Layer Y offset", _layerY));
+        var layerButtons = new WrapPanel();
+        void AddLayerButton(string text, string tip, Action action)
+        {
+            var b = new Button { Content = text, Margin = new Thickness(0, 0, 4, 4) };
+            ToolTip.SetTip(b, tip);
+            b.Click += (_, _) => action();
+            layerButtons.Children.Add(b);
+        }
+
+        AddLayerButton("+ Hires", "Add a hires layer behind the others (up to 4 layers)", () => AddLayer(multicolor: false));
+        AddLayerButton("+ Multi", "Add a multicolour layer behind the others (up to 4 layers)", () => AddLayer(multicolor: true));
+        AddLayerButton("Remove", "Remove this layer and its sprites", RemoveLayer);
+        AddLayerButton("Forward", "Move this layer one step to the front", () => MoveLayer(-1));
+        AddLayerButton("Back", "Move this layer one step to the back", () => MoveLayer(1));
+        _layerPanel.Children.Add(layerButtons);
         ToolTip.SetTip(_layer, "The layer you paint on. Layer 1 is the front: give it the lowest hardware sprite numbers.");
         ToolTip.SetTip(_layerX, "Moves this layer against the others, in hires pixels.");
         panel.Children.Add(_layerPanel);
@@ -1008,6 +1023,50 @@ public sealed class SpriteEditorView : UserControl, IAssetEditor
             SetDirty(true);
             RefreshObjects(_objectList.SelectedIndex, ActiveLayer);
         }
+    }
+
+    internal void AddLayer(bool multicolor)
+    {
+        if (CurrentObject is not { } obj || obj.Layers.Count >= SpriteObject.MaxLayers)
+        {
+            return;
+        }
+
+        PushUndo();
+        _sheet.AddLayer(obj, multicolor, (byte)(obj.Layers.Count + 1));
+        SetDirty(true);
+        RefreshSpriteList(SelectedIndex);
+        RefreshObjects(_objectList.SelectedIndex, obj.Layers.Count - 1);
+    }
+
+    private void RemoveLayer()
+    {
+        if (CurrentObject is not { } obj || obj.Layers.Count <= 1)
+        {
+            return;
+        }
+
+        var index = _objectList.SelectedIndex;
+        PushUndo();
+        _sheet.RemoveLayer(obj, ActiveLayer);
+        SetDirty(true);
+        RefreshSpriteList(0);
+        RefreshAnimations(_animList.SelectedIndex);
+        RefreshObjects(index, Math.Max(0, ActiveLayer - 1));
+    }
+
+    internal void MoveLayer(int step)
+    {
+        var to = ActiveLayer + step;
+        if (CurrentObject is not { } obj || to < 0 || to >= obj.Layers.Count)
+        {
+            return;
+        }
+
+        PushUndo();
+        (obj.Layers[ActiveLayer], obj.Layers[to]) = (obj.Layers[to], obj.Layers[ActiveLayer]);
+        SetDirty(true);
+        RefreshObjects(_objectList.SelectedIndex, to);
     }
 
     internal void MirrorObject(SpriteObject obj, bool horizontal)

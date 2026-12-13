@@ -167,9 +167,20 @@ public class MainWindowTests
             Assert.Equal(1, editor.Sheet.Sprites[obj.Layers[0].Sprites[3]].GetPixel(6, 4));
             editor.Undo();
 
+            // A third layer goes behind the others and can be moved forward.
+            editor.AddLayer(multicolor: true);
+            Assert.Equal(3, editor.Sheet.Objects[0].Layers.Count);
+            Assert.Equal(2, editor.ActiveLayer);
+            var third = editor.Sheet.Objects[0].Layers[2];
+            editor.MoveLayer(-1);
+            Assert.Same(third, editor.Sheet.Objects[0].Layers[1]);
+            Assert.Equal(1, editor.ActiveLayer);
+            editor.MoveLayer(1);
+
             editor.Save();
             var saved = KickStudio.Core.Assets.SpriteSheet.Load(path);
             var savedObj = Assert.Single(saved.Objects);
+            Assert.Equal(3, savedObj.Layers.Count);
             Assert.Equal(1, saved.Sprites[savedObj.Layers[0].Sprites[3]].GetPixel(6, 4));
             Assert.Equal(3, saved.Sprites[savedObj.Layers[1].Sprites[0]].GetPixel(2, 1));
         }
