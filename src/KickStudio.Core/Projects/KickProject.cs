@@ -21,6 +21,21 @@ public sealed class KickProject
 
     public string ProgramPath => Path.Combine(OutputDirectory, Manifest.OutputName + ".prg");
 
+    public string DiskImagePath => Path.Combine(OutputDirectory, Manifest.OutputName + ".d64");
+
+    public string CartridgePath => Path.Combine(OutputDirectory, Manifest.OutputName + ".crt");
+
+    /// <summary>A raw cartridge ROM image the program may write itself with .file (for big banked cartridges).</summary>
+    public string CartridgeBinaryPath => Path.Combine(OutputDirectory, Manifest.OutputName + ".bin");
+
+    /// <summary>The file VICE starts: the .prg, .d64 or .crt, depending on the output format.</summary>
+    public string RunImagePath => Manifest.Target.Format switch
+    {
+        OutputFormat.D64 => DiskImagePath,
+        OutputFormat.Crt => CartridgePath,
+        _ => ProgramPath,
+    };
+
     public string AsmInfoPath => Path.Combine(OutputDirectory, "asminfo.txt");
 
     /// <summary>Scratch folder for live checks while typing, so they never touch the real build output.</summary>

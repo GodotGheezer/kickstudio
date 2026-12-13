@@ -27,6 +27,7 @@
         <MenuItem Header="_Build" Click="OnBuild" InputGesture="F7" />
         <Separator />
         <MenuItem x:Name="ProfileMenu" Header="Profile" />
+        <MenuItem x:Name="ProjectOptionsMenu" Header="Project _Options..." Click="OnProjectOptions" />
       </MenuItem>
       <MenuItem Header="_Debug">
         <MenuItem x:Name="StartDebugMenu" Header="_Start Debugging" Click="OnStartDebugging" InputGesture="F5" />
