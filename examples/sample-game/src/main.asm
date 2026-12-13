@@ -10,7 +10,8 @@
 //   assets/music.song.json       three tunes (title, game, game over)            SUBTUNE_TITLE, music_start ...
 //   assets/effects.sound.json    shoot, explode, death, level up                 SFX_SHOOT, sfx_play ...
 //
-// Joystick in port 2. Runs on PAL and NTSC machines: the music skips every 6th frame on NTSC so it keeps its PAL tempo.
+// Joystick in port 2. Runs on PAL and NTSC machines. The song's "PAL tempo on NTSC" option makes the player skip every
+// sixth frame on NTSC, so the music keeps its PAL speed there.
 
 // ---------------------------------------------------------------------------------------------------------------
 // Zero page (defined before use so Kick Assembler uses zero-page addressing). The sound player owns $fb/$fc.
@@ -44,7 +45,6 @@ start:
         lda #$7f
         sta $dc0d               // no CIA timer interrupts: a raster interrupt drives the game
         lda $dc0d
-        jsr detect_ntsc
         jsr sound_init
         lda #<irq
         sta $0314
@@ -830,33 +830,11 @@ wait_release:
         beq wait_release
         rts
 
-// PAL has 312 raster lines, NTSC 263: the last line's low byte tells them apart.
-detect_ntsc:
-!:      lda $d012
-!:      cmp $d012
-        beq !-
-        bmi !--
-        ldx #0
-        cmp #$20
-        bcs !+
-        inx
-!:      stx ntsc
-        rts
-
 // The raster interrupt: once a frame, below the text area.
 irq:
         asl $d019               // acknowledge
         inc frame
-        lda ntsc
-        beq !+
-        inc ntsc_count          // NTSC: skip every 6th frame so the music keeps its PAL tempo
-        lda ntsc_count
-        cmp #6
-        bcc !+
-        lda #0
-        sta ntsc_count
-        jmp $ea81
-!:      jsr sound_play
+        jsr sound_play
         jmp $ea81
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -880,8 +858,6 @@ hud_text_end:
 
 // Variables
 frame:      .byte 0
-ntsc:       .byte 0
-ntsc_count: .byte 0
 seed:       .byte 0
 save_x:     .byte 0
 save_y:     .byte 0

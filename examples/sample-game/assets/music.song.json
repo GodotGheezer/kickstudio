@@ -1,6 +1,7 @@
 {
   "formatVersion": 1,
   "timing": "auto",
+  "keepPalTempo": true,
   "title": "Nebula Guard",
   "author": "KickStudio sample",
   "released": "2026 KickStudio",

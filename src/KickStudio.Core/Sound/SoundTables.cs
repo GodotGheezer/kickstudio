@@ -32,6 +32,9 @@ public sealed class SoundTables
 
     public VideoTiming Timing { get; init; }
 
+    /// <summary>On NTSC, skip every sixth sound_play so the tempo matches PAL (see <see cref="Song.KeepPalTempo"/>).</summary>
+    public bool KeepPalTempo { get; init; }
+
     public int MusicInstruments { get; init; }
 
     // Instruments, struct of arrays (music instruments first, then one per sound effect).
@@ -89,7 +92,7 @@ public sealed class SoundTables
             throw new InvalidDataException($"Too many instruments and sound effects ({instruments.Count}); the player handles 255.");
         }
 
-        var t = new SoundTables { Timing = song?.Timing ?? VideoTiming.Auto, MusicInstruments = song?.Instruments.Count ?? 0 };
+        var t = new SoundTables { Timing = song?.Timing ?? VideoTiming.Auto, KeepPalTempo = song?.KeepPalTempo ?? true, MusicInstruments = song?.Instruments.Count ?? 0 };
         int n = instruments.Count;
         t.Ad = new byte[n]; t.Sr = new byte[n]; t.WaveStart = new byte[n]; t.PwLo = new byte[n]; t.PwHi = new byte[n]; t.PwSpeed = new byte[n];
         t.PwMinLo = new byte[n]; t.PwMinHi = new byte[n]; t.PwMaxLo = new byte[n]; t.PwMaxHi = new byte[n]; t.Filter = new byte[n]; t.Resonance = new byte[n];

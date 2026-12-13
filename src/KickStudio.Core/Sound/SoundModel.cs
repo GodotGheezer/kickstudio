@@ -381,6 +381,12 @@ public sealed class Song
     /// <summary>Which machine's note table to use. Auto checks the machine in sound_init and picks PAL or NTSC.</summary>
     public VideoTiming Timing { get; set; } = VideoTiming.Auto;
 
+    /// <summary>
+    /// On NTSC machines (60 frames a second), the player skips every sixth frame so tunes and effects play at their PAL
+    /// speed. Off, everything plays 20% faster on NTSC.
+    /// </summary>
+    public bool KeepPalTempo { get; set; } = true;
+
     /// <summary>Where the player and its data go, such as "$1000". Empty means wherever assets.asm is imported.</summary>
     public string? Address { get; set; }
 

@@ -28,7 +28,7 @@ Many "why does it look wrong?" moments are the C64's own rules. Here are the com
 ## Running and debugging
 
 - **VICE not found**: set its path in Tools > Settings, or click Download VICE.
-- **Music too fast or out of tune on NTSC**: set the song's Timing to Auto or NTSC, and Machine to an NTSC model in Project Options to test.
+- **Music too fast or out of tune on NTSC**: set the song's Timing to Auto or NTSC, turn on **PAL tempo on NTSC** in the tracker, and set Machine to an NTSC model in Project Options to test.
 - **FLI picture shifted or flickering**: check the bitmap's Timing matches the machine (Auto detects it).
 
 ## Files

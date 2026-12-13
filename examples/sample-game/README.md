@@ -4,7 +4,7 @@ A small one-screen shooter made only with KickStudio's own editors, the labels a
 
 Aliens swoop down over the city. Move with the joystick in port 2 and fire at them. Touching an alien or one of their bombs costs a ship; after three, the game is over. Every 10 aliens the next wave falls faster and bombs more often.
 
-It runs on PAL and NTSC machines. On NTSC the game itself runs at 60 frames a second, and the music skips every sixth frame so it keeps its PAL tempo.
+It runs on PAL and NTSC machines. On NTSC the game itself runs at 60 frames a second, and the song's **PAL tempo on NTSC** option (on by default) keeps the music at its PAL speed.
 
 ## What each asset does
 

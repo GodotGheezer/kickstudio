@@ -29,12 +29,15 @@ public sealed class SoundPlayer
 
     private byte _playing, _tick, _speed, _volume, _cutoff, _cutoffSpeed, _filterMode, _resonance;
     private int _freqOffset;
+    private readonly bool _keepTempo;
+    private int _skip;
 
     public SoundPlayer(SoundTables tables, bool ntsc = false)
     {
         _t = tables;
         var useNtsc = tables.Timing == VideoTiming.Ntsc || (tables.Timing == VideoTiming.Auto && ntsc);
         _freq = useNtsc ? SoundTables.NtscFrequencies : SoundTables.PalFrequencies;
+        _keepTempo = useNtsc && tables.KeepPalTempo;
         Init();
     }
 
@@ -79,7 +82,8 @@ public sealed class SoundPlayer
     public bool SwapTables(SoundTables tables)
     {
         if (!tables.Data.AsSpan().SequenceEqual(_t.Data) || !tables.PatternOffsets.AsSpan().SequenceEqual(_t.PatternOffsets)
-            || !tables.OrderOffsets.AsSpan().SequenceEqual(_t.OrderOffsets) || tables.InstrumentCount != _t.InstrumentCount)
+            || !tables.OrderOffsets.AsSpan().SequenceEqual(_t.OrderOffsets) || tables.InstrumentCount != _t.InstrumentCount
+            || tables.KeepPalTempo != _t.KeepPalTempo)
         {
             return false;
         }
@@ -119,6 +123,7 @@ public sealed class SoundPlayer
         _playing = _tick = _speed = _cutoff = _cutoffSpeed = _filterMode = _resonance = 0;
         _volume = 15;
         _freqOffset = 0;
+        _skip = 0;
     }
 
     /// <summary>music_start: start a subtune from the top. Sound effects keep playing.</summary>
@@ -172,6 +177,13 @@ public sealed class SoundPlayer
     /// <summary>sound_play: one frame (call 50 times a second on PAL, 60 on NTSC).</summary>
     public void Play()
     {
+        // NTSC with Keep PAL tempo: every sixth frame does nothing.
+        if (_keepTempo && --_skip < 0)
+        {
+            _skip = 5;
+            return;
+        }
+
         // Filter sweep.
         if (_cutoffSpeed != 0)
         {
