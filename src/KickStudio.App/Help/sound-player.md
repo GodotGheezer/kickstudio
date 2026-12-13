@@ -12,6 +12,8 @@ When a project has a song or a sound effects bank, every build writes `build/gen
 | `music_stop` | `jsr music_stop`: releases the music's notes. Sound effects carry on |
 | `sfx_play` | `lda #SFX_SHOOT` / `jsr sfx_play`: starts an effect on the next `sound_play` |
 
+All of them change A, X and Y. Save X and Y first if your code keeps loop counters in them. `music_start` and `sfx_play` are safe to call while the interrupt plays.
+
 ## Constants
 
 | Label | Meaning |
@@ -63,6 +65,21 @@ An effect takes its voice from the music, plays for its length, then gives the v
 
 ## PAL and NTSC
 
-NTSC machines run 60 frames a second and have a different clock, so notes need another table. With the song's **Timing** on **Auto**, `sound_init` checks the machine (PAL has 312 raster lines, NTSC 263) and picks the table. Music tempo follows the frame rate, so it plays about 20% faster on NTSC.
+NTSC machines run 60 frames a second and have a different clock, so notes need another table. With the song's **Timing** on **Auto**, `sound_init` checks the machine (PAL has 312 raster lines, NTSC 263) and picks the table. Music tempo follows the frame rate, so it plays about 20% faster on NTSC. To keep the PAL tempo, skip every sixth `sound_play` on NTSC (the sample game in `examples/sample-game` does this):
+
+```
+irq:    asl $d019
+        lda ntsc            // 1 on NTSC: your own check, like sound_init's
+        beq play
+        inc count
+        lda count
+        cmp #6
+        bcc play
+        lda #0
+        sta count
+        jmp $ea81           // skip this frame
+play:   jsr sound_play
+        jmp $ea81
+```
 
 The in-app preview runs a C# twin of this same 6502 player, writing the same SID registers every frame, so what you hear in KickStudio is what the C64 plays.

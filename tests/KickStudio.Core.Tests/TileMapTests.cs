@@ -77,6 +77,60 @@ public sealed class TileMapTests
     }
 
     [Fact]
+    public void DrawMacroDrawsWhatFitsOnTheScreen()
+    {
+        var map = TwoTiles();
+        var files = new TileMapExporter.Files("t.bin", "c.bin", "f.bin", "m.bin");
+        var asm = TileMapExporter.ToAssembly(map, "level", files, "assets/level.map.json");
+        Assert.Contains(".macro level_draw(screen, colors) {", asm);
+        Assert.Contains("level_draw_index: .byte 0, 0, 1, 1, 2, 2", asm);
+        Assert.Contains("lda level_map + 3, y", asm);              // second map row
+        Assert.Contains("lda level_tiles + 3 * LEVEL_TILE_COUNT, y", asm);
+        Assert.Contains("sta screen + 121, x", asm);                // row 3, column 1
+        Assert.Contains("cpx #6", asm);
+
+        // 30 tiles of 2 chars is wider than the screen: it clips to 20. Stored by columns, the index steps by the map height.
+        map.ResizeMap(30, 20);
+        map.Order = MapOrder.ColumnMajor;
+        Assert.Equal((20, 13), TileMapExporter.DrawSize(map));
+        Assert.False(TileMapExporter.CanDraw(map));
+        asm = TileMapExporter.ToAssembly(map, "level", files, "x");
+        Assert.DoesNotContain(".macro level_draw", asm);
+        map.ResizeMap(30, 12);
+        Assert.True(TileMapExporter.CanDraw(map));
+        asm = TileMapExporter.ToAssembly(map, "level", files, "x");
+        Assert.Contains("level_draw_index: .byte 0, 0, 12, 12, 24, 24", asm);
+        Assert.DoesNotContain("sta screen + 1000", asm);           // never past row 24
+
+        // Tile by tile, a table turns tile numbers into offsets.
+        map.Layout = TileLayout.TileMajor;
+        asm = TileMapExporter.ToAssembly(map, "level", files, "x");
+        Assert.Contains("level_draw_cells: .byte 0, 4", asm);
+        Assert.Contains("lda level_tiles + 3, y", asm);
+    }
+
+    [Fact]
+    public void AutoPlacedMapsSkipBitmapMemory()
+    {
+        var dir = Directory.CreateTempSubdirectory("kickstudio-map-").FullName;
+        try
+        {
+            var project = KickProject.Create(dir, "demo");
+            new C64Bitmap().Save(Path.Combine(dir, "assets", "pic.bitmap.json"));
+            TwoTiles().Save(Path.Combine(dir, "assets", "level.map.json"));
+
+            Assert.Empty(AssetPipeline.Run(project));
+            var asm = File.ReadAllText(Path.Combine(project.GeneratedDirectory, "level.map.asm"));
+            Assert.Contains(">= $4400) {", asm);
+            Assert.Contains(">= $6000) {", asm);
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Fact]
     public void LoadRepairsBadSizes()
     {
         var map = TileMap.FromJson("""{ "tileWidth": 2, "tileHeight": 1, "mapWidth": 2, "mapHeight": 2, "tiles": [ { "chars": [1] } ], "map": [0, 5] }""");

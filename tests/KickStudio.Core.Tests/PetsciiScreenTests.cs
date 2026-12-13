@@ -149,6 +149,16 @@ public sealed class PetsciiScreenTests
         Assert.Contains("title_screen: .import binary \"title.screen.bin\"", asm);
         Assert.Contains(".macro title_show()", asm);
         Assert.Contains("sta $d800 + $2e8, x", asm);
+        Assert.Contains(".label TITLE_D011 = $1b", asm);
+        Assert.Contains(".label TITLE_D016 = $08", asm);
+        Assert.Contains("ora #%00000011          // VIC bank 0", asm);   // works straight after a bitmap in another bank
+        Assert.Contains("sta $d016", asm);
+        Assert.Contains("sta $d011", asm);
+
+        screen.Charset = "font.charset.json";
+        asm = PetsciiScreenExporter.ToAssembly(screen, "title", "a.bin", "b.bin", "x");
+        Assert.Contains(".label TITLE_D011 = $1b | (FONT_ECM << 6)", asm);
+        Assert.Contains(".label TITLE_D016 = $08 | (FONT_MULTICOLOR << 4)", asm);
 
         screen.Charset = "font.charset.json";
         screen.Resize(80, 25);

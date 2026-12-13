@@ -42,7 +42,8 @@ For `assets/title.screen.json`:
 | `TITLE_W`, `TITLE_H` | Size in chars |
 | `TITLE_BORDER`, `TITLE_BG` | Colours for $d020 and $d021 |
 | `TITLE_D018` | $d018 value for a screen at $0400 with the screen's font |
-| `title_show()` | Macro (40x25 screens only): copies the screen to $0400 and $d800 and sets $d020, $d021 and $d018 |
+| `TITLE_D011`, `TITLE_D016` | $d011 and $d016 for text mode with the screen's font (multicolour or ECM if its charset is) |
+| `title_show()` | Macro (40x25 screens only): copies the screen to $0400 and $d800, and sets $d020, $d021, $d011, $d016, $d018 and VIC bank 0. It works straight after a bitmap title |
 
 ```
         title_show()
