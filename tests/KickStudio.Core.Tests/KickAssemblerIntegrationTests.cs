@@ -36,6 +36,22 @@ public sealed class KickAssemblerIntegrationTests : IDisposable
         Assert.Contains(result.MemoryBlocks, b => b.Name == "Main" && b.Start == 0x0810);
     }
 
+    [Theory]
+    [InlineData("sample-game")]
+    [InlineData("scroll-sample")]
+    [InlineData("sprite-swarm")]
+    public async Task ExampleProjectsBuild(string name)
+    {
+        Assert.SkipWhen(Jar is null || Java is null, "Set KICKASS_JAR (and have Java installed) to run Kick Assembler integration tests.");
+        var dir = Path.Combine(_dir, name);
+        ExampleProjectTests.Copy(Path.Combine(ExampleProjectTests.FindExamples(), name), dir);
+        var project = KickProject.Load(dir);
+
+        var result = await new KickAssemblerRunner(Java!, Jar!).BuildAsync(project, cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.True(result.Success, result.Output);
+    }
+
     [Fact]
     public async Task ErrorsMapToTheRightLineAndColumn()
     {

@@ -1,0 +1,16 @@
+{
+  "formatVersion": 1,
+  "backgroundColor": 0,
+  "multiColor1": 1,
+  "multiColor2": 11,
+  "sprites": [
+    {
+      "name": "ball",
+      "multicolor": true,
+      "color": 2,
+      "data": "AAAAAKoAAqqACaqgBWqgBWqgJWqsJWqsKWqsKqqsKqqsKqqsKqqsKqqsKqqsCqqwCqqwCqrwA//AAP8AAAAA"
+    }
+  ],
+  "animations": [],
+  "objects": []
+}

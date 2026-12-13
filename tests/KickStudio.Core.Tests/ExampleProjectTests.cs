@@ -20,6 +20,7 @@ public sealed class ExampleProjectTests : IDisposable
     [Theory]
     [InlineData("sample-game", new[] { "title_show", "playfield_draw", "gameover_show", "SUBTUNE_GAME", "SFX_SHOOT", "FONT_D018" })]
     [InlineData("scroll-sample", new[] { "cave_draw", "cave_char_flags", "title_show", "CAVE_MAP_H", "ship_crash_frames", "SUBTUNE_RUN", "SFX_CRASH", "ROCK_D018" })]
+    [InlineData("sprite-swarm", new[] { "swarm_show", "BALL_BALL_POINTER", "SUBTUNE_TITLE" })]
     public void ExampleExportsItsAssets(string name, string[] names)
     {
         var source = Path.Combine(FindExamples(), name);
@@ -35,9 +36,13 @@ public sealed class ExampleProjectTests : IDisposable
             Assert.Contains(label, generated);
             Assert.Contains(label, File.ReadAllText(project.EntryPath));
         }
+
+        // Every sample has sprites, so each gets the multiplexer, which assets.asm leaves out.
+        Assert.True(File.Exists(Path.Combine(project.GeneratedDirectory, MultiplexerSource.FileName)));
+        Assert.DoesNotContain(MultiplexerSource.FileName, File.ReadAllText(Path.Combine(project.GeneratedDirectory, "assets.asm")));
     }
 
-    private static string FindExamples()
+    internal static string FindExamples()
     {
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir != null; dir = dir.Parent)
         {
@@ -51,7 +56,7 @@ public sealed class ExampleProjectTests : IDisposable
         throw new DirectoryNotFoundException("examples/ not found above " + AppContext.BaseDirectory);
     }
 
-    private static void Copy(string from, string to)
+    internal static void Copy(string from, string to)
     {
         foreach (var file in Directory.GetFiles(from, "*", SearchOption.AllDirectories))
         {
