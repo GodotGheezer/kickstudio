@@ -131,6 +131,74 @@ public sealed class DebugInfoTests
     }
 
     [Fact]
+    public void MacroCallLinesMapToTheirExpansion()
+    {
+        // main.asm: 3 start:  4 swarm_show()  5 lda #1  6 swarm_show()  7 (blank)  8 rts
+        // assets.asm lines 10-11 hold the macro body, so Kick Assembler credits the expansions to them.
+        var assets = Path.Combine(Path.GetDirectoryName(Source)!, "assets.asm");
+        var info = DebugInfo.Parse($"""
+            <C64debugger version="1.0">
+               <Sources values="INDEX,FILE">
+                  1,{Source}
+                  2,{assets}
+               </Sources>
+               <Segment name="Default" dest="" values="START,END,FILE_IDX,LINE1,COL1,LINE2,COL2">
+                  <Block name="Main">
+                     $0810,$0812,2,10,5,10,20
+                     $0813,$0815,2,11,5,11,20
+                     $0816,$0817,1,5,5,5,10
+                     $0818,$081a,2,10,5,10,20
+                     $081b,$081d,2,11,5,11,20
+                     $081e,$081e,1,8,5,8,7
+                  </Block>
+               </Segment>
+               <Labels values="SEGMENT,ADDRESS,NAME,START,END,FILE_IDX,LINE1,COL1,LINE2,COL2">
+                  Default,$0810,start,1,3,1,3,6
+               </Labels>
+            </C64debugger>
+            """);
+
+        string[] text = ["", "// demo", "start:", "        swarm_show()      // draw it", "        lda #1", "        swarm_show()", "", "        rts"];
+        Assert.Equal([(ushort)0x0810], info.FindAddresses(Source, 4, text));
+        Assert.Equal([(ushort)0x0818], info.FindAddresses(Source, 6, text));
+        Assert.Empty(info.FindAddresses(Source, 7, text));
+        Assert.Empty(info.FindAddresses(Source, 4));
+        Assert.Equal([(ushort)0x0816], info.FindAddresses(Source, 5, text));
+
+        // Two calls in a row: the second starts where the first one's bytes end.
+        string[] twice = ["", "", "start:", "        swarm_show()", "        swarm_show()", "        rts"];
+        var back = DebugInfo.Parse($"""
+            <C64debugger version="1.0">
+               <Sources values="INDEX,FILE">
+                  1,{Source}
+                  2,{assets}
+               </Sources>
+               <Segment name="Default" dest="" values="START,END,FILE_IDX,LINE1,COL1,LINE2,COL2">
+                  <Block name="Main">
+                     $0810,$0815,2,10,5,10,20
+                     $0816,$081b,2,10,5,10,20
+                     $081c,$081c,1,6,5,6,7
+                  </Block>
+               </Segment>
+               <Labels values="SEGMENT,ADDRESS,NAME,START,END,FILE_IDX,LINE1,COL1,LINE2,COL2">
+                  Default,$0810,start,1,3,1,3,6
+               </Labels>
+            </C64debugger>
+            """);
+        Assert.Equal([(ushort)0x0816], back.FindAddresses(Source, 5, twice));
+    }
+
+    [Theory]
+    [InlineData("    swarm_show()", true)]
+    [InlineData("loop: :mpx_start(hook)  // go", true)]
+    [InlineData("    mov16 #1 : ptr", true)]
+    [InlineData("    .const X = 1", false)]
+    [InlineData("    // comment", false)]
+    [InlineData("start:", false)]
+    [InlineData("    }", false)]
+    public void RecognisesCallLines(string text, bool expected) => Assert.Equal(expected, DebugInfo.LooksLikeCall(text));
+
+    [Fact]
     public void ReadsLabelsBreaksAndWatches()
     {
         var info = DebugInfo.Parse(Xml);
