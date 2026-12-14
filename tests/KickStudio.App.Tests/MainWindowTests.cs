@@ -84,7 +84,17 @@ public class MainWindowTests
         var about = new AboutWindow();
         about.Show();
         Assert.Equal("About KickStudio", about.Title);
+        Assert.NotNull(about.Icon);
         about.Close();
+    }
+
+    [AvaloniaFact]
+    public void WindowsShowTheAppIcon()
+    {
+        var window = new MainWindow();
+        window.Show();
+        Assert.NotNull(window.Icon);
+        window.Close();
     }
 
     [AvaloniaFact]

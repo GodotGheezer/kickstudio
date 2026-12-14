@@ -148,7 +148,9 @@ jobs:
           done
           cp LICENSE publish/KickStudio/LICENSE.txt
           cp docs/releases/README-linux.txt publish/KickStudio/README.txt
-          chmod +x publish/KickStudio/KickStudio
+          cp docs/releases/kickstudio.png publish/KickStudio/kickstudio.png
+          cp docs/releases/install-desktop-entry.sh publish/KickStudio/install-desktop-entry.sh
+          chmod +x publish/KickStudio/KickStudio publish/KickStudio/install-desktop-entry.sh
       - name: Tar
         run: tar -czf "KickStudio-$VERSION-linux-x64.tar.gz" -C publish KickStudio
       - uses: actions/upload-artifact@v4
@@ -185,6 +187,7 @@ jobs:
           cp -R publish/app/ "$app/Contents/MacOS/"
           chmod +x "$app/Contents/MacOS/KickStudio"
           sed "s/@VERSION@/$VERSION/g; s/@SHORTVERSION@/${VERSION%%-*}/g" docs/releases/Info.plist > "$app/Contents/Info.plist"
+          cp docs/releases/kickstudio.icns "$app/Contents/Resources/kickstudio.icns"
           curl -fsSL "https://api.adoptium.net/v3/binary/latest/21/ga/mac/${{ matrix.jre }}/jre/hotspot/normal/eclipse" -o "$RUNNER_TEMP/jre.tar.gz"
           mkdir "$RUNNER_TEMP/jre"
           tar -xzf "$RUNNER_TEMP/jre.tar.gz" -C "$RUNNER_TEMP/jre"
