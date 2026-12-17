@@ -35,6 +35,7 @@ public partial class MainWindow : Window
     private KickAssemblerServer? _server;
     private string? _serverKey;
     private CompletionWindow? _completion;
+    private readonly TabStopSupport _tabStops;
 
     /// <summary>The open completion list, if any (for tests).</summary>
     internal CompletionWindow? Completion => _completion;
@@ -56,6 +57,7 @@ public partial class MainWindow : Window
             OutputBox.Text += $"Internal error (details in {CrashLog.LogPath}): {message}{Environment.NewLine}";
         };
         Editor.TextArea.TextEntered += OnTextEntered;
+        _tabStops = new TabStopSupport(Editor, () => _completion is not null) { TabSize = _settings.TabSize };
         Editor.IsEnabled = false;
 
         _checkTimer.Tick += async (_, _) =>
@@ -492,7 +494,11 @@ public partial class MainWindow : Window
 
     private async void OnAbout(object? sender, RoutedEventArgs e) => await new AboutWindow().ShowDialog(this);
 
-    private async void OnSettings(object? sender, RoutedEventArgs e) => await new SettingsWindow(_settings).ShowDialog<bool?>(this);
+    private async void OnSettings(object? sender, RoutedEventArgs e)
+    {
+        await new SettingsWindow(_settings).ShowDialog<bool?>(this);
+        _tabStops.TabSize = _settings.TabSize;
+    }
 
     // ----- Build, check and run -----
 

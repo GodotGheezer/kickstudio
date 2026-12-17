@@ -18,6 +18,9 @@ public sealed class AppSettings
     /// <summary>TCP port for VICE's binary monitor.</summary>
     public int ViceMonitorPort { get; set; } = 6502;
 
+    /// <summary>Columns between tab stops in the code editor. Tab inserts spaces up to the next stop.</summary>
+    public int TabSize { get; set; } = KickStudio.Core.Editing.TabStops.DefaultSize;
+
     public List<string> RecentProjects { get; set; } = [];
 
     public string? LastProject { get; set; }

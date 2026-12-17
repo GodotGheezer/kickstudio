@@ -14,6 +14,10 @@ You don't need the whole name: any word of it finds it, so `ship` finds `SPRITES
 
 See [Generated labels](labels.md) for what every name means.
 
+## Tab stops
+
+Tab jumps to the next tab stop (every 4 columns unless you change it), so comments line up however long the code before them is. It inserts spaces, so the file looks the same in any other editor. Tab characters already in a file are shown up to the next stop as well. With several lines selected, Tab indents them all and Shift+Tab outdents. Change the spacing in Tools > Settings > Tab stops every.
+
 ## Live error checking
 
 While you type, KickStudio assembles your unsaved files in a scratch folder (after a short pause) and marks errors with squiggles, so you see mistakes before you build. Your files on disk are not touched until you save (Ctrl+S, or Ctrl+Shift+S for all).
