@@ -13,7 +13,36 @@ public static class AssetPipeline
 {
     public const string AssetsInclude = "assets.asm";
 
+    /// <summary>Every asset file extension the pipeline exports.</summary>
+    public static readonly string[] Extensions =
+    [
+        SpriteSheet.Extension, CharSet.Extension, TileMap.Extension, PetsciiScreen.Extension, C64Bitmap.Extension, Song.Extension, SoundBank.Extension,
+    ];
+
     public static IReadOnlyList<Diagnostic> Run(KickProject project)
+    {
+        Directory.CreateDirectory(project.GeneratedDirectory);
+        return Run(project, (name, content) => WriteIfChanged(Path.Combine(project.GeneratedDirectory, name), content));
+    }
+
+    /// <summary>
+    /// The files a build would write to build/gen, made in memory without touching the disk (for editor completion).
+    /// Keyed by file name; only the .asm includes are kept.
+    /// </summary>
+    public static IReadOnlyDictionary<string, string> GenerateIncludes(KickProject project)
+    {
+        var files = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        Run(project, (name, content) =>
+        {
+            if (name.EndsWith(".asm", StringComparison.OrdinalIgnoreCase))
+            {
+                files[name] = Encoding.UTF8.GetString(content);
+            }
+        });
+        return files;
+    }
+
+    private static IReadOnlyList<Diagnostic> Run(KickProject project, Action<string, byte[]> write)
     {
         // Bitmaps sit at fixed addresses, so sprites and charsets placed automatically must skip them.
         var reserved = new List<(int Start, int End)>();
@@ -32,7 +61,7 @@ public static class AssetPipeline
         AssetNames.SetReserved(reserved);
         try
         {
-            return Export(project);
+            return Export(project, write);
         }
         finally
         {
@@ -40,10 +69,9 @@ public static class AssetPipeline
         }
     }
 
-    private static IReadOnlyList<Diagnostic> Export(KickProject project)
+    private static IReadOnlyList<Diagnostic> Export(KickProject project, Action<string, byte[]> write)
     {
         var diagnostics = new List<Diagnostic>();
-        Directory.CreateDirectory(project.GeneratedDirectory);
         var imports = new List<string>();
         foreach (var path in FindAssets(project, SpriteSheet.Extension))
         {
@@ -55,8 +83,8 @@ public static class AssetPipeline
                 var stem = GeneratedStem(project, path, SpriteSheet.Extension);
                 var binName = stem + ".sprites.bin";
                 var asmName = stem + ".sprites.asm";
-                WriteIfChanged(Path.Combine(project.GeneratedDirectory, binName), SpriteExporter.ToBinary(sheet));
-                WriteIfChanged(Path.Combine(project.GeneratedDirectory, asmName),
+                write(binName, SpriteExporter.ToBinary(sheet));
+                write(asmName,
                     Encoding.UTF8.GetBytes(SpriteExporter.ToAssembly(sheet, baseName, binName, relative)));
                 imports.Add(asmName);
             }
@@ -69,7 +97,7 @@ public static class AssetPipeline
         if (FindAssets(project, SpriteSheet.Extension).Any())
         {
             // Not imported by assets.asm: game code imports it where the code should go.
-            WriteIfChanged(Path.Combine(project.GeneratedDirectory, MultiplexerSource.FileName), Encoding.UTF8.GetBytes(MultiplexerSource.ToAssembly()));
+            write(MultiplexerSource.FileName, Encoding.UTF8.GetBytes(MultiplexerSource.ToAssembly()));
         }
 
         foreach (var path in FindAssets(project, CharSet.Extension))
@@ -83,9 +111,9 @@ public static class AssetPipeline
                 var binName = stem + ".charset.bin";
                 var colorsName = stem + ".charset.colors.bin";
                 var asmName = stem + ".charset.asm";
-                WriteIfChanged(Path.Combine(project.GeneratedDirectory, binName), set.Data);
-                WriteIfChanged(Path.Combine(project.GeneratedDirectory, colorsName), set.Colors);
-                WriteIfChanged(Path.Combine(project.GeneratedDirectory, asmName),
+                write(binName, set.Data);
+                write(colorsName, set.Colors);
+                write(asmName,
                     Encoding.UTF8.GetBytes(CharSetExporter.ToAssembly(set, baseName, binName, colorsName, relative)));
                 imports.Add(asmName);
             }
@@ -107,11 +135,11 @@ public static class AssetPipeline
                 var stem = GeneratedStem(project, path, TileMap.Extension);
                 var files = new TileMapExporter.Files(stem + ".map.tiles.bin", stem + ".map.colors.bin", stem + ".map.flags.bin", stem + ".map.bin");
                 var asmName = stem + ".map.asm";
-                WriteIfChanged(Path.Combine(project.GeneratedDirectory, files.Tiles), map.TileCharBytes());
-                WriteIfChanged(Path.Combine(project.GeneratedDirectory, files.Colors), map.TileColorBytes(set));
-                WriteIfChanged(Path.Combine(project.GeneratedDirectory, files.Flags), map.TileFlagBytes());
-                WriteIfChanged(Path.Combine(project.GeneratedDirectory, files.Map), map.MapBytes());
-                WriteIfChanged(Path.Combine(project.GeneratedDirectory, asmName),
+                write(files.Tiles, map.TileCharBytes());
+                write(files.Colors, map.TileColorBytes(set));
+                write(files.Flags, map.TileFlagBytes());
+                write(files.Map, map.MapBytes());
+                write(asmName,
                     Encoding.UTF8.GetBytes(TileMapExporter.ToAssembly(map, baseName, files, relative)));
                 imports.Add(asmName);
                 if (charsetPath is not null && set is null)
@@ -136,9 +164,9 @@ public static class AssetPipeline
                 var charsName = stem + ".screen.bin";
                 var colorsName = stem + ".screen.colors.bin";
                 var asmName = stem + ".screen.asm";
-                WriteIfChanged(Path.Combine(project.GeneratedDirectory, charsName), screen.Chars);
-                WriteIfChanged(Path.Combine(project.GeneratedDirectory, colorsName), screen.Colors);
-                WriteIfChanged(Path.Combine(project.GeneratedDirectory, asmName),
+                write(charsName, screen.Chars);
+                write(colorsName, screen.Colors);
+                write(asmName,
                     Encoding.UTF8.GetBytes(PetsciiScreenExporter.ToAssembly(screen, baseName, charsName, colorsName, relative)));
                 imports.Add(asmName);
                 if (screen.CharsetPath(path) is { } charsetPath && !File.Exists(charsetPath))
@@ -163,10 +191,10 @@ public static class AssetPipeline
                 var files = new BitmapExporter.Files(stem + ".bitmap.bin", stem + ".bitmap.screen.bin", stem + ".bitmap.colors.bin");
                 var asmName = stem + ".bitmap.asm";
                 var asm = BitmapExporter.ToAssembly(bitmap, baseName, files, relative);
-                WriteIfChanged(Path.Combine(project.GeneratedDirectory, files.Bitmap), bitmap.Bitmap);
-                WriteIfChanged(Path.Combine(project.GeneratedDirectory, files.Screen), bitmap.IsFli ? FliScreenFile(bitmap) : bitmap.Screen);
-                WriteIfChanged(Path.Combine(project.GeneratedDirectory, files.Colors), bitmap.ColorRam);
-                WriteIfChanged(Path.Combine(project.GeneratedDirectory, asmName), Encoding.UTF8.GetBytes(asm));
+                write(files.Bitmap, bitmap.Bitmap);
+                write(files.Screen, bitmap.IsFli ? FliScreenFile(bitmap) : bitmap.Screen);
+                write(files.Colors, bitmap.ColorRam);
+                write(asmName, Encoding.UTF8.GetBytes(asm));
                 imports.Add(asmName);
             }
             catch (Exception ex) when (ex is IOException or System.Text.Json.JsonException or InvalidDataException or UnauthorizedAccessException)
@@ -175,7 +203,7 @@ public static class AssetPipeline
             }
         }
 
-        ExportSound(project, imports, diagnostics);
+        ExportSound(project, imports, diagnostics, write);
 
         var include = new StringBuilder();
         include.AppendLine("// Generated by KickStudio: imports every asset in the project. Rewritten on every build.");
@@ -185,12 +213,12 @@ public static class AssetPipeline
             include.AppendLine($"#import \"{name}\"");
         }
 
-        WriteIfChanged(Path.Combine(project.GeneratedDirectory, AssetsInclude), Encoding.UTF8.GetBytes(include.ToString()));
+        write(AssetsInclude, Encoding.UTF8.GetBytes(include.ToString()));
         return diagnostics;
     }
 
     /// <summary>The song (at most one) and every sound bank become one sound.asm with the player.</summary>
-    private static void ExportSound(KickProject project, List<string> imports, List<Diagnostic> diagnostics)
+    private static void ExportSound(KickProject project, List<string> imports, List<Diagnostic> diagnostics, Action<string, byte[]> write)
     {
         var songs = FindAssets(project, Song.Extension).ToList();
         var banks = FindAssets(project, SoundBank.Extension).ToList();
@@ -220,7 +248,7 @@ public static class AssetPipeline
             current = songs.FirstOrDefault() ?? banks[0];
             var tables = SoundTables.Compile(song, soundBanks);
             var sources = string.Join(", ", songs.Concat(banks).Select(p => Path.GetRelativePath(project.RootDirectory, p).Replace('\\', '/')));
-            WriteIfChanged(Path.Combine(project.GeneratedDirectory, SoundExporter.FileName),
+            write(SoundExporter.FileName,
                 Encoding.UTF8.GetBytes(SoundExporter.ToAssembly(tables, sources, song?.Address)));
             imports.Add(SoundExporter.FileName);
         }
