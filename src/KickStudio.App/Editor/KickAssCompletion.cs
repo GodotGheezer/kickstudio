@@ -2,6 +2,7 @@ using Avalonia.Media;
 using AvaloniaEdit.CodeCompletion;
 using AvaloniaEdit.Document;
 using AvaloniaEdit.Editing;
+using KickStudio.Core.Assets;
 using KickStudio.Core.Language;
 
 namespace KickStudio.App.Editor;
@@ -34,7 +35,8 @@ public sealed class KickAssCompletionData(string text, string description) : ICo
                     .Concat(KickAssLanguage.Functions.Select(f => new KickAssCompletionData(f, "Script function")))
                     .Concat(KickAssLanguage.ColorConstants.Select(c => new KickAssCompletionData(c, "Colour constant")))
                     .Concat(KickAssLanguage.Constants.Select(c => new KickAssCompletionData(c, "Constant")))
-                    .Concat(KickAssLanguage.BuiltInMacros.Select(m => new KickAssCompletionData(m, "Built-in macro")));
+                    .Concat(KickAssLanguage.BuiltInMacros.Select(m => new KickAssCompletionData(m, "Built-in macro")))
+                    .Concat(HardwareSource.All.Select(l => new KickAssCompletionData(l.Name, $"${l.Address:x4}  {l.Description}\n#import \"hardware.asm\"")));
 
         return all.Where(d => d.Text.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
             .GroupBy(d => d.Text)

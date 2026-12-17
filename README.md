@@ -28,6 +28,7 @@ Phases 1 to 4 (the code loop, the debugger, the graphics editors, and sound and 
 - A sample game, `examples/sample-game` (Nebula Guard): a one-screen shooter made only from KickStudio assets and their generated labels, with a bitmap title, a multicolour charset, a tile map playfield, a two-layer sprite object, a PETSCII game over screen, three tunes and four sound effects. Runs on PAL and NTSC
 - A scrolling sample, `examples/scroll-sample` (Cave Runner): a sideways scroller over a tile map stored by columns, with double-buffered pixel scrolling, a split score line and a D64 build. Runs on PAL and NTSC
 - A sprite multiplexer, `build/gen/multiplexer.asm` in every project with sprites: 24 sprites on the 8 hardware sprites, sorted by y each frame. `examples/sprite-swarm` shows it
+- Names for the C64's addresses, `build/gen/hardware.asm` in every project: VIC-II, SID, CIA, 6510 port, Kernal routines and vectors (`VIC_BORDER_COLOR`, `SID_VOLUME`, `KERNAL_CHROUT`...). Import it with `#import "hardware.asm"`
 - Built-in help (F1, or the Help menu): a page for every editor and feature, the labels and macros each asset exports, keyboard shortcuts and C64 rules. The pages are Markdown in `src/KickStudio.App/Help`, so they read on GitHub too
 - VICE auto-detection, or a one-click download of the official VICE 3.10 Windows build (checksum verified)
 

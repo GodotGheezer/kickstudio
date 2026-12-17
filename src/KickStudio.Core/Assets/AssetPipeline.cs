@@ -45,6 +45,10 @@ public static class AssetPipeline
         var diagnostics = new List<Diagnostic>();
         Directory.CreateDirectory(project.GeneratedDirectory);
         var imports = new List<string>();
+
+        // Always written, and not imported by assets.asm: code imports it at the top, before it uses the names.
+        WriteIfChanged(Path.Combine(project.GeneratedDirectory, HardwareSource.FileName), Encoding.UTF8.GetBytes(HardwareSource.ToAssembly()));
+
         foreach (var path in FindAssets(project, SpriteSheet.Extension))
         {
             var relative = Path.GetRelativePath(project.RootDirectory, path).Replace('\\', '/');
