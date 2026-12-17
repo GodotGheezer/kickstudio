@@ -63,7 +63,14 @@
     <Grid ColumnDefinitions="240,4,*">
       <DockPanel Grid.Column="0">
         <TextBlock DockPanel.Dock="Top" x:Name="ProjectTitle" Text="No project" Margin="8,6" FontWeight="SemiBold" />
-        <ListBox x:Name="FileList" SelectionChanged="OnFileSelected" />
+        <ListBox x:Name="FileList" SelectionChanged="OnFileSelected" KeyDown="OnFileListKeyDown">
+          <ListBox.ContextMenu>
+            <ContextMenu x:Name="FileListMenu" Opening="OnFileListMenuOpening">
+              <MenuItem x:Name="RenameFileMenu" Header="_Rename..." Click="OnRenameFile" InputGesture="F2" />
+              <MenuItem x:Name="DeleteFileMenu" Header="_Delete..." Click="OnDeleteFile" InputGesture="Delete" />
+            </ContextMenu>
+          </ListBox.ContextMenu>
+        </ListBox>
       </DockPanel>
       <GridSplitter Grid.Column="1" ResizeDirection="Columns" />
 
