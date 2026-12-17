@@ -132,6 +132,7 @@ public static class SoundExporter
 
         sb.AppendLine("kp_tmp: .byte 0, 0");
         sb.AppendLine("kp_pend: .byte 0, 0, 0");
+        sb.AppendLine("kp_gateoff: .byte 0, 0, 0");
         sb.AppendLine("kp_vars_end:");
         return sb.ToString();
     }

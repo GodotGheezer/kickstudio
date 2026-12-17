@@ -44,7 +44,7 @@ internal static class PlayerSource
                 bpl kp_stop_loop
                 rts
 
-        // ---- sfx_play: A = sound effect number. It starts on the next sound_play.
+        // ---- sfx_play: A = sound effect number. The next sound_play gates its voice off, and the one after starts the effect.
         sfx_play:
                 tay
                 ldx kp_sfx_voice,y
@@ -163,15 +163,27 @@ internal static class PlayerSource
         kp_sfxloop:
                 ldy kp_pend-3,x
                 beq kp_sfxnext
-                lda #0
-                sta kp_pend-3,x
                 dey
                 lda kp_active,x
-                beq kp_sfxgo
+                beq kp_sfxok
                 lda kp_sfx_prio,y
                 cmp kp_prio,x
-                bcc kp_sfxnext
+                bcc kp_sfxdrop
+        kp_sfxok:
+                // A taken voice gets one frame of gate off (and a zero envelope) before the effect starts.
+                lda kp_gateoff-3,x
+                bne kp_sfxgo
+                inc kp_gateoff-3,x
+                bne kp_sfxnext
+        kp_sfxdrop:
+                lda #0
+                sta kp_pend-3,x
+                sta kp_gateoff-3,x
+                beq kp_sfxnext
         kp_sfxgo:
+                lda #0
+                sta kp_pend-3,x
+                sta kp_gateoff-3,x
                 lda kp_sfx_ins,y
                 sta kp_ins,x
                 lda kp_sfx_note,y
@@ -236,6 +248,8 @@ internal static class PlayerSource
         kp_writeloop:
                 ldx kp_v
                 ldy kp_voff,x
+                lda kp_gateoff,x
+                sta kp_tmp
                 lda kp_active+3,x
                 beq kp_writemusic
                 inx
@@ -250,11 +264,21 @@ internal static class PlayerSource
                 sta $d402,y
                 lda kp_pwhi,x
                 sta $d403,y
+                lda kp_tmp
+                beq kp_writeenv
+                lda #0
+                sta $d405,y
+                sta $d406,y
+                lda kp_ctrl,x
+                and #$fe
+                jmp kp_writectrl
+        kp_writeenv:
                 lda kp_ad,x
                 sta $d405,y
                 lda kp_sr,x
                 sta $d406,y
                 lda kp_ctrl,x
+        kp_writectrl:
                 sta $d404,y
                 lda kp_filt,x
                 beq kp_writenext
