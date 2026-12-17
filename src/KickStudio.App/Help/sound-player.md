@@ -1,6 +1,6 @@
 # Sound player in your code
 
-When a project has a song or a sound effects bank, every build writes `build/gen/sound.asm`: the KickStudio sound player (about 1.4 KB of code, at most about 2,200 cycles a frame) with all music and effects. `assets.asm` imports it.
+When a project has a song or a sound effects bank, every build writes `build/gen/sound.asm`: the KickStudio sound player (about 1.4 KB of code, at most about 2,300 cycles a frame) with all music and effects. `assets.asm` imports it.
 
 ## Routines
 
@@ -10,7 +10,7 @@ When a project has a song or a sound effects bank, every build writes `build/gen
 | `sound_play` | `jsr sound_play` once per frame, from your raster interrupt |
 | `music_start` | `lda #SUBTUNE_MAIN` / `jsr music_start`: starts a tune from the top |
 | `music_stop` | `jsr music_stop`: releases the music's notes. Sound effects carry on |
-| `sfx_play` | `lda #SFX_SHOOT` / `jsr sfx_play`: starts an effect on the next `sound_play` |
+| `sfx_play` | `lda #SFX_SHOOT` / `jsr sfx_play`: the next `sound_play` gates its voice off, and the one after starts the effect |
 
 All of them change A, X and Y. Save X and Y first if your code keeps loop counters in them. `music_start` and `sfx_play` are safe to call while the interrupt plays.
 
@@ -61,7 +61,7 @@ Play an effect from your game code:
         jsr sfx_play
 ```
 
-An effect takes its voice from the music, plays for its length, then gives the voice back. A new effect only cuts off a playing one on the same voice if its priority is the same or higher.
+An effect takes its voice from the music, plays for its length, then gives the voice back. Before it starts, the voice gets one frame of gate off with attack, decay, sustain and release at 0, so the note that was playing stops cleanly and the effect's attack always starts from silence (a hard restart, the same one the music does before its notes). A new effect only cuts off a playing one on the same voice if its priority is the same or higher.
 
 ## PAL and NTSC
 
