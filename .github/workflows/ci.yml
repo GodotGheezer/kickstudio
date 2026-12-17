@@ -23,11 +23,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest, macos-latest]
+        # Pull requests test on Windows and Linux only, so a wait for GitHub's macOS runners never holds up a merge.
+        # Pushes to main (and releases) test on macOS too.
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["windows-latest","ubuntu-latest"]' || '["windows-latest","ubuntu-latest","macos-latest"]') }}
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
         with:
           global-json-file: global.json
       - run: dotnet restore
@@ -38,8 +40,8 @@ jobs:
     needs: test
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
         with:
           global-json-file: global.json
       - name: Publish self-contained Windows build
@@ -54,7 +56,7 @@ jobs:
           $root = Get-ChildItem $unpack -Directory | Select-Object -First 1
           Move-Item $root.FullName "publish/KickStudio-win-x64/jre"
           & "publish/KickStudio-win-x64/jre/bin/java.exe" -version
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: KickStudio-win-x64
           path: publish/KickStudio-win-x64
