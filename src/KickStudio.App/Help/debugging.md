@@ -16,6 +16,8 @@ KickStudio debugs through VICE's binary monitor, so it works with the real emula
 
 Click in the gutter left of the line numbers to set or clear a breakpoint. Kick Assembler's own `.break` and `.watch` directives in your source work too.
 
+A breakpoint on a line that calls a macro, such as `title_show()`, stops where that call's code starts. When it stops, the editor shows the macro's own lines, because that is where the code comes from.
+
 When the program stops, the current line is highlighted, and the **Registers** and **Memory Viewer** tabs update.
 
 ## Registers

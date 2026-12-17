@@ -3,6 +3,8 @@ KickStudio for Linux (x64)
 
 1. Unpack: tar -xzf KickStudio-*-linux-x64.tar.gz
 2. Run: KickStudio/KickStudio
+3. Optional: run KickStudio/install-desktop-entry.sh to add KickStudio, with its icon, to your
+   application menu.
 
 To check the download, run "sha256sum -c SHA256SUMS.txt --ignore-missing" in the folder with
 the tar.gz and SHA256SUMS.txt from the release page.

@@ -5,6 +5,8 @@ name: Release
 #   tagging the commit it runs on as v<version>.
 # - Push a tag such as v0.9.0-beta.1.
 # A version with a hyphen (beta, rc) makes a pre-release. Release notes come from docs/releases/<version>.md.
+# Untick "Build macOS packages" on Run workflow to release Windows and Linux only, for when GitHub has no macOS runners
+# free (the jobs then wait 15 minutes and get cancelled). The macOS rows are taken out of that release's notes.
 # Pull requests that change this workflow or the release notes run it as a dry run: everything but publishing.
 on:
   workflow_dispatch:
@@ -13,6 +15,10 @@ on:
         description: 'Version, such as 0.9.0-beta.1. Leave empty for the one in Directory.Build.props.'
         required: false
         default: ''
+      macos:
+        description: 'Build macOS packages. Untick to release Windows and Linux only.'
+        type: boolean
+        default: true
   push:
     tags: ['v*']
   pull_request:
@@ -66,10 +72,12 @@ jobs:
           echo "Releasing $version"
 
   test:
+    # Named apart from CI's "test (...)" checks, which main requires: a queued run here must not hold up a merge.
+    name: release test (${{ matrix.os }})
     needs: version
     strategy:
       matrix:
-        os: [windows-latest, ubuntu-latest, macos-latest]
+        os: ${{ fromJSON(github.event_name == 'workflow_dispatch' && !inputs.macos && '["windows-latest","ubuntu-latest"]' || '["windows-latest","ubuntu-latest","macos-latest"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -148,7 +156,9 @@ jobs:
           done
           cp LICENSE publish/KickStudio/LICENSE.txt
           cp docs/releases/README-linux.txt publish/KickStudio/README.txt
-          chmod +x publish/KickStudio/KickStudio
+          cp docs/releases/kickstudio.png publish/KickStudio/kickstudio.png
+          cp docs/releases/install-desktop-entry.sh publish/KickStudio/install-desktop-entry.sh
+          chmod +x publish/KickStudio/KickStudio publish/KickStudio/install-desktop-entry.sh
       - name: Tar
         run: tar -czf "KickStudio-$VERSION-linux-x64.tar.gz" -C publish KickStudio
       - uses: actions/upload-artifact@v4
@@ -158,6 +168,7 @@ jobs:
 
   macos:
     needs: [version, test]
+    if: github.event_name != 'workflow_dispatch' || inputs.macos
     strategy:
       matrix:
         include:
@@ -185,6 +196,7 @@ jobs:
           cp -R publish/app/ "$app/Contents/MacOS/"
           chmod +x "$app/Contents/MacOS/KickStudio"
           sed "s/@VERSION@/$VERSION/g; s/@SHORTVERSION@/${VERSION%%-*}/g" docs/releases/Info.plist > "$app/Contents/Info.plist"
+          cp docs/releases/kickstudio.icns "$app/Contents/Resources/kickstudio.icns"
           curl -fsSL "https://api.adoptium.net/v3/binary/latest/21/ga/mac/${{ matrix.jre }}/jre/hotspot/normal/eclipse" -o "$RUNNER_TEMP/jre.tar.gz"
           mkdir "$RUNNER_TEMP/jre"
           tar -xzf "$RUNNER_TEMP/jre.tar.gz" -C "$RUNNER_TEMP/jre"
@@ -217,7 +229,11 @@ jobs:
 
   publish:
     needs: [version, windows, linux, macos]
-    if: github.event_name != 'pull_request'
+    # Runs when macOS was skipped on purpose, but not when it failed or was cancelled.
+    if: >-
+      always() && github.event_name != 'pull_request'
+      && needs.windows.result == 'success' && needs.linux.result == 'success'
+      && (needs.macos.result == 'success' || needs.macos.result == 'skipped')
     runs-on: ubuntu-latest
     env:
       VERSION: ${{ needs.version.outputs.version }}
@@ -236,7 +252,14 @@ jobs:
           cat SHA256SUMS.txt
       - name: Publish the release
         run: |
-          options=(--title "KickStudio $VERSION" --notes-file "docs/releases/$VERSION.md")
+          notes="docs/releases/$VERSION.md"
+          if [ "${{ needs.macos.result }}" = "skipped" ]; then
+            # Drop the macOS download rows and say so under the table.
+            awk '/macos-|^\| macOS/ { next } { print } /^\| Linux/ { print ""; print "macOS packages are not in this release."; }' "$notes" > "$RUNNER_TEMP/notes.md"
+            notes="$RUNNER_TEMP/notes.md"
+            cat "$notes"
+          fi
+          options=(--title "KickStudio $VERSION" --notes-file "$notes")
           case "$VERSION" in *-*) options+=(--prerelease) ;; esac
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then options+=(--target "${{ github.sha }}"); fi
           gh release create "v$VERSION" packages/* "${options[@]}"

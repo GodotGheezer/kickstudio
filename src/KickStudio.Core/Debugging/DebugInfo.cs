@@ -137,12 +137,137 @@ public sealed class DebugInfo
         return best?.Location;
     }
 
-    /// <summary>Finds the start address of every piece of code a source line produced.</summary>
-    public IReadOnlyList<ushort> FindAddresses(string file, int line)
+    /// <summary>
+    /// Finds the start address of every piece of code a source line produced. A line that calls a macro or
+    /// pseudocommand has no code of its own in the dump, because Kick Assembler credits the bytes to the macro's
+    /// own lines; given the file's text, this returns where that call's expansion starts instead.
+    /// </summary>
+    public IReadOnlyList<ushort> FindAddresses(string file, int line, IReadOnlyList<string>? sourceLines = null)
     {
         var normalized = NormalizePath(file);
-        return Lines.Where(l => l.Location.Line == line && PathComparer.Equals(l.Location.File, normalized))
+        var direct = Lines.Where(l => l.Location.Line == line && PathComparer.Equals(l.Location.File, normalized))
             .Select(l => l.Start).Distinct().ToList();
+        if (direct.Count > 0 || sourceLines is null)
+        {
+            return direct;
+        }
+
+        return FindExpansionStart(normalized, line, sourceLines) is { } start ? [start] : [];
+    }
+
+    /// <summary>
+    /// Walks the code that follows the nearest earlier line of the same file that produced code of its own. Every
+    /// call between that line and <paramref name="line"/> takes up the bytes that come from elsewhere (the macro's
+    /// lines), so the call on <paramref name="line"/> starts where the earlier calls' bytes end. A label on the way
+    /// pins the address.
+    /// </summary>
+    private ushort? FindExpansionStart(string file, int line, IReadOnlyList<string> sourceLines)
+    {
+        if (line < 1 || line > sourceLines.Count || !LooksLikeCall(sourceLines[line - 1]))
+        {
+            return null;
+        }
+
+        bool InFile(LineMapping m) => PathComparer.Equals(m.Location.File, file);
+
+        var before = Lines.Where(l => InFile(l) && l.Location.Line < line).ToList();
+        var previousLine = before.Count == 0 ? 0 : before.Max(l => l.Location.Line);
+        var labels = Labels.Where(l => PathComparer.Equals(l.Location.File, file) && l.Location.Line > previousLine && l.Location.Line <= line)
+            .ToLookup(l => l.Location.Line);
+
+        // The previous line may have produced code more than once (in a loop, say); try each run.
+        IEnumerable<int> starts = previousLine > 0
+            ? before.Where(l => l.Location.Line == previousLine).Select(l => l.End + 1).Distinct().Order().ToList()
+            : [-1];
+        foreach (var first in starts)
+        {
+            var address = first;
+            for (var k = previousLine + 1; k <= line; k++)
+            {
+                if (labels[k].LastOrDefault() is { } label)
+                {
+                    address = label.Address;
+                }
+
+                var isCall = k == line || (k <= sourceLines.Count && LooksLikeCall(sourceLines[k - 1]));
+                if (!isCall)
+                {
+                    continue;
+                }
+
+                if (address < 0 || address > ushort.MaxValue)
+                {
+                    break;
+                }
+
+                var head = _byAddress.FirstOrDefault(m => m.Start == address);
+                var fromElsewhere = head is not null && !(InFile(head) && head.Location.Line > previousLine);
+                if (k == line)
+                {
+                    if (fromElsewhere)
+                    {
+                        return (ushort)address;
+                    }
+
+                    break;
+                }
+
+                // Skip this earlier call's bytes. A run that starts on the same line as this call's first one
+                // is the next call of the same macro.
+                SourceLocation? firstLine = null;
+                while (_byAddress.FirstOrDefault(m => m.Start == address) is { } m && !(InFile(m) && m.Location.Line > previousLine)
+                    && (firstLine is null || m.Location != firstLine))
+                {
+                    firstLine ??= m.Location;
+                    address = m.End + 1;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private static readonly string[] NoCodeDirectives =
+    [
+        ".const", ".var", ".label", ".macro", ".function", ".pseudocommand", ".namespace", ".filenamespace",
+        ".encoding", ".eval", ".define", ".struct", ".enum", ".return", ".print", ".error", ".assert", ".break", ".watch",
+    ];
+
+    /// <summary>
+    /// True when a source line holds something other than a comment, labels or a directive that makes no code:
+    /// in practice a macro or pseudocommand call, since a line of plain code would have its own bytes in the dump.
+    /// </summary>
+    public static bool LooksLikeCall(string text)
+    {
+        var comment = text.IndexOf("//", StringComparison.Ordinal);
+        if (comment >= 0)
+        {
+            text = text[..comment];
+        }
+
+        text = text.Trim();
+        while (true)
+        {
+            // Leading labels such as "start:" or "!loop:" (but not a ":macro()" call).
+            var colon = text.IndexOf(':');
+            if (colon > 0 && text[..colon].All(c => char.IsLetterOrDigit(c) || c is '_' or '!' or '.'))
+            {
+                text = text[(colon + 1)..].TrimStart();
+                continue;
+            }
+
+            break;
+        }
+
+        if (text.StartsWith(':'))
+        {
+            text = text[1..];
+        }
+
+        return text.Length > 0
+            && (char.IsLetter(text[0]) || text[0] == '_')
+            && !text.StartsWith('}')
+            && !NoCodeDirectives.Any(d => text.StartsWith(d, StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>The nearest line at or after <paramref name="line"/> (within a few lines) that produced code.</summary>

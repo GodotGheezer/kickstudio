@@ -273,6 +273,22 @@ public sealed class DebugSession : IAsyncDisposable
         return op == 0 ? CheckpointOperation.Load | CheckpointOperation.Store : op;
     }
 
+    private static IReadOnlyList<string>? ReadSource(string file)
+    {
+        try
+        {
+            return File.Exists(file) ? File.ReadAllLines(file) : null;
+        }
+        catch (IOException)
+        {
+            return null;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
     private async Task<bool> AddLineBreakpointCoreAsync(SourceLocation location, CancellationToken ct)
     {
         var key = Key(location);
@@ -281,7 +297,7 @@ public sealed class DebugSession : IAsyncDisposable
             return true;
         }
 
-        var addresses = DebugInfo.FindAddresses(location.File, location.Line);
+        var addresses = DebugInfo.FindAddresses(location.File, location.Line, ReadSource(location.File));
         if (addresses.Count == 0)
         {
             Message?.Invoke($"No code at {Path.GetFileName(location.File)}({location.Line}), so that breakpoint is not set.");
