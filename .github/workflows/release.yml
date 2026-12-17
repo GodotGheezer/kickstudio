@@ -72,6 +72,8 @@ jobs:
           echo "Releasing $version"
 
   test:
+    # Named apart from CI's "test (...)" checks, which main requires: a queued run here must not hold up a merge.
+    name: release test (${{ matrix.os }})
     needs: version
     strategy:
       matrix:
