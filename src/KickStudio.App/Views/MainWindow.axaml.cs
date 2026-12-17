@@ -99,7 +99,7 @@ public partial class MainWindow : Window
 
     private sealed class OpenDocument(string path, TextDocument document)
     {
-        public string Path { get; } = path;
+        public string Path { get; set; } = path;
 
         public TextDocument Document { get; } = document;
 

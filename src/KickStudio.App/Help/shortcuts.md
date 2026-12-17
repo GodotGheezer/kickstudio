@@ -38,4 +38,5 @@
 | 1 or A | Tracker | Note off |
 | Numeric / and * | Tracker | Octave down and up |
 | Insert, Backspace, Delete | Tracker | Insert row, delete row above, clear field |
+| F2, Delete | Project file list | Rename, delete the selected file |
 | Tab, Shift+Tab | Tracker | Next and previous voice |
