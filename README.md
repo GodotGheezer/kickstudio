@@ -9,7 +9,7 @@ KickStudio keeps a game's code and all of its assets in one project folder. One 
 Phases 1 to 4 (the code loop, the debugger, the graphics editors, and sound and music) are done, and KickStudio is in public beta (0.9.0-beta.1). Working today:
 
 - Project folders with a `kickstudio.json` manifest and Debug/Release build profiles. Open a project by picking its `kickstudio.json`, from File > Recent Projects, or by dropping it on the window
-- Code editor with Kick Assembler 5.x highlighting (every directive, preprocessor command, script function, illegal and 65C02 opcode) and completion
+- Code editor with Kick Assembler 5.x highlighting (every directive, preprocessor command, script function, illegal and 65C02 opcode) and completion, including the names your assets generate
 - Build (F7), Debug in VICE (F5) and Run without debugging (Ctrl+F5), with errors from Kick's `-asminfo` output shown as squiggles and in a Problems list
 - Live error checking while you type (a full assemble of unsaved buffers into a scratch folder)
 - Fast builds: Kick Assembler runs in a warm JVM between builds (about 55 ms instead of 190 ms for a small program)
