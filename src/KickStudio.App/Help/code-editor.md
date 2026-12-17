@@ -8,6 +8,12 @@ The editor knows Kick Assembler 5: every directive (`.byte`, `.macro`, `.for`...
 
 Completion pops up as you type two letters, or straight after `.` or `#`. Press Enter or Tab to accept, Esc to close.
 
+Completion also knows the names your assets generate: sprite pointers and colours, charset and map sizes, `SFX_*` and `SUBTUNE_*` numbers, data labels such as `font` or `playfield_map`, and macros such as `title_show()` or `playfield_draw(screen, colors)`. The tip beside each name shows its value, what it is for and which asset file it comes from. These names work before your first build, and a name you add in an asset editor shows up as soon as you save the asset.
+
+You don't need the whole name: any word of it finds it, so `ship` finds `SPRITES_SHIP_BODY_POINTER` and `shoot` finds `SFX_SHOOT`. Choosing a macro types its name and the opening bracket. Inside `#import "` the list offers the generated files, such as `assets.asm`, `sound.asm` and `multiplexer.asm`.
+
+See [Generated labels](labels.md) for what every name means.
+
 ## Tab stops
 
 Tab jumps to the next tab stop (every 4 columns unless you change it), so comments line up however long the code before them is. It inserts spaces, so the file looks the same in any other editor. Tab characters already in a file are shown up to the next stop as well. With several lines selected, Tab indents them all and Shift+Tab outdents. Change the spacing in Tools > Settings > Tab stops every.

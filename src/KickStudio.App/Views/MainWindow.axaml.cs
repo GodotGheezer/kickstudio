@@ -36,6 +36,10 @@ public partial class MainWindow : Window
     private string? _serverKey;
     private CompletionWindow? _completion;
     private readonly TabStopSupport _tabStops;
+
+    /// <summary>The open completion list, if any (for tests).</summary>
+    internal CompletionWindow? Completion => _completion;
+    private readonly AssetSymbolCache _assetSymbols = new();
     private bool _loadingFileList;
 
     public MainWindow()
@@ -243,6 +247,7 @@ public partial class MainWindow : Window
         }
 
         _documents.Clear();
+        _assetSymbols.Clear();
         _current = null;
         _diagnostics = [];
         ProblemList.ItemsSource = null;
@@ -772,13 +777,30 @@ public partial class MainWindow : Window
             start--;
         }
 
+        var line = text.GetLineByOffset(start);
+        if (start < caret && text.GetCharAt(start) == '#' && text.GetText(line.Offset, start - line.Offset).Trim().Length > 0)
+        {
+            // "lda #SFX_SHOOT": an immediate value, not a preprocessor directive.
+            start++;
+        }
+
         var prefix = text.GetText(start, caret - start);
-        if (prefix.Length < 2 && c != '.' && c != '#')
+        if (prefix.Length == 0)
         {
             return;
         }
 
-        var items = KickAssCompletionData.For(prefix).ToList();
+        var importing = ImportLine().IsMatch(text.GetText(line.Offset, start - line.Offset));
+        if (prefix.Length < 2 && c != '.' && c != '#' && !importing)
+        {
+            return;
+        }
+
+        var items = (_project is null
+            ? KickAssCompletionData.For(prefix)
+            : importing
+                ? KickAssCompletionData.ForIncludes(prefix, RefreshAssetSymbols().Includes)
+                : KickAssCompletionData.For(prefix, RefreshAssetSymbols().Symbols)).ToList();
         if (items.Count == 0)
         {
             return;
@@ -793,6 +815,21 @@ public partial class MainWindow : Window
         _completion.Closed += (_, _) => _completion = null;
         _completion.Show();
     }
+
+    /// <summary>The names the project's assets generate, worked out again when an asset file changed.</summary>
+    private AssetSymbolCache RefreshAssetSymbols()
+    {
+        if (_project is not null)
+        {
+            _assetSymbols.Refresh(_project);
+        }
+
+        return _assetSymbols;
+    }
+
+    /// <summary>Text before the caret on a line that imports a file: #import "</summary>
+    [System.Text.RegularExpressions.GeneratedRegex(@"^\s*(?:#import(?:if\s+\S+)?|\.import\s+source)\s+""$")]
+    private static partial System.Text.RegularExpressions.Regex ImportLine();
 
     private void SetStatus(string text) => StatusText.Text = text;
 }
