@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
+using KickStudio.Core.Editing;
 using KickStudio.Core.Settings;
 using KickStudio.Core.Tools;
 
@@ -22,6 +23,7 @@ public partial class SettingsWindow : Window
         KickAssPath.Text = settings.KickAssemblerJarPath;
         JavaPath.Text = settings.JavaPath;
         VicePath.Text = settings.VicePath;
+        TabSizeBox.Value = TabStops.Clamp(settings.TabSize);
         DownloadViceButton.IsVisible = ViceDownloader.IsSupportedPlatform;
         UpdateDetected();
     }
@@ -106,6 +108,7 @@ public partial class SettingsWindow : Window
         _settings.KickAssemblerJarPath = Empty(KickAssPath.Text);
         _settings.JavaPath = Empty(JavaPath.Text);
         _settings.VicePath = Empty(VicePath.Text);
+        _settings.TabSize = TabStops.Clamp((int)(TabSizeBox.Value ?? TabStops.DefaultSize));
         _settings.Save();
         Close(true);
     }
