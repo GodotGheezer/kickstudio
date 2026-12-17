@@ -339,6 +339,57 @@ public class MainWindowTests
     public void SpriteSheetNamesAreNotDoubled(string typed) =>
         Assert.Equal(Path.Combine("assets", "hero.sprites.json"), MainWindow.SpriteSheetPath(Path.Combine("assets", typed)));
 
+    [AvaloniaFact]
+    public void CompletionOffersTheNamesAssetsGenerate()
+    {
+        var dir = Directory.CreateTempSubdirectory("kickstudio-app-").FullName;
+        try
+        {
+            KickProject.Create(dir, "demo");
+            Directory.CreateDirectory(Path.Combine(dir, "assets"));
+            var sheet = KickStudio.Core.Assets.SpriteSheet.CreateDefault();
+            sheet.Sprites[0].Name = "ship";
+            sheet.Save(Path.Combine(dir, "assets", "hero.sprites.json"));
+            var window = new MainWindow();
+            window.Show();
+            window.TryOpenProject(dir);
+
+            var items = TypeAndComplete(window, "\n        lda #shi");
+            var pointer = Assert.Single(items, d => d.Text == "HERO_SHIP_POINTER");
+            Assert.Contains("From assets/hero.sprites.json", (string)pointer.Description);
+
+            // A sprite added later shows up once the sheet is saved.
+            window.Completion?.Close();
+            sheet.Sprites.Add(new KickStudio.Core.Assets.Sprite { Name = "rock" });
+            sheet.Save(Path.Combine(dir, "assets", "hero.sprites.json"));
+            items = TypeAndComplete(window, "\n        lda #HERO_RO");
+            Assert.Contains(items, d => d.Text == "HERO_ROCK_POINTER");
+
+            window.Completion?.Close();
+            items = TypeAndComplete(window, "\n#import \"m");
+            Assert.Contains(items, d => d.Text == "multiplexer.asm");
+            window.Close();
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    private static List<KickStudio.App.Editor.KickAssCompletionData> TypeAndComplete(MainWindow window, string typed)
+    {
+        window.Editor.Focus();
+        window.Editor.CaretOffset = window.Editor.Document.TextLength;
+        foreach (var c in typed)
+        {
+            window.Editor.TextArea.PerformTextInput(c.ToString());
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        }
+
+        Assert.NotNull(window.Completion);
+        return window.Completion!.CompletionList.CompletionData.Cast<KickStudio.App.Editor.KickAssCompletionData>().ToList();
+    }
+
     [AvaloniaTheory]
     [InlineData("#")]
     [InlineData("#im")]
