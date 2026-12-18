@@ -43,7 +43,7 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0
       - id: version
@@ -80,8 +80,8 @@ jobs:
         os: ${{ fromJSON(github.event_name == 'workflow_dispatch' && !inputs.macos && '["windows-latest","ubuntu-latest"]' || '["windows-latest","ubuntu-latest","macos-latest"]') }}
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
         with:
           global-json-file: global.json
       - run: dotnet test -c Release
@@ -92,8 +92,8 @@ jobs:
     env:
       VERSION: ${{ needs.version.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
         with:
           global-json-file: global.json
       - name: Publish
@@ -122,7 +122,7 @@ jobs:
       - name: Zip
         shell: pwsh
         run: Compress-Archive publish/KickStudio/* "KickStudio-$env:VERSION-win-x64.zip"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: package-windows
           path: KickStudio-*-win-x64.zip
@@ -133,8 +133,8 @@ jobs:
     env:
       VERSION: ${{ needs.version.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
         with:
           global-json-file: global.json
       - name: Publish
@@ -161,7 +161,7 @@ jobs:
           chmod +x publish/KickStudio/KickStudio publish/KickStudio/install-desktop-entry.sh
       - name: Tar
         run: tar -czf "KickStudio-$VERSION-linux-x64.tar.gz" -C publish KickStudio
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: package-linux
           path: KickStudio-*-linux-x64.tar.gz
@@ -182,8 +182,8 @@ jobs:
     env:
       VERSION: ${{ needs.version.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
         with:
           global-json-file: global.json
       - name: Publish
@@ -222,7 +222,7 @@ jobs:
           cp docs/releases/README-macos.txt publish/KickStudio/README.txt
       - name: Zip
         run: ditto -c -k --keepParent publish/KickStudio "KickStudio-$VERSION-macos-${{ matrix.arch }}.zip"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: package-macos-${{ matrix.arch }}
           path: KickStudio-*-macos-*.zip
@@ -239,8 +239,8 @@ jobs:
       VERSION: ${{ needs.version.outputs.version }}
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v7
         with:
           pattern: package-*
           path: packages
