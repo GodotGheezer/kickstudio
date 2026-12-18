@@ -94,5 +94,5 @@ See [Profiles](#profiles) above.
 **Tools > Settings** (Ctrl+,) holds machine-wide settings:
 
 - **Path to KickAss.jar** (required)
-- **Java runtime**: leave empty to detect it. The Windows package includes a Java runtime
+- **Java runtime**: leave empty to detect it. Every release package (Windows, macOS and Linux) includes a Java runtime
 - **VICE x64sc**: leave empty to detect it, or click **Download VICE** to fetch the official Windows build (its checksum is verified)

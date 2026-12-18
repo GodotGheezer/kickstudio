@@ -1,6 +1,6 @@
 # KickStudio design: a C64 game IDE built on Kick Assembler
 
-Design document, 12 Dec 2026. The live, editable version is a Claude Doc; this is a snapshot.
+Design document, 12 Dec 2026, updated 18 Dec 2026 to match 0.9.0-beta.1. The live, editable version is a Claude Doc; this is a snapshot. Where the design and the code differ, the user help in `src/KickStudio.App/Help` describes what KickStudio does today.
 
 ## Summary and goals
 
@@ -8,12 +8,12 @@ Build a cross-platform desktop IDE (named **KickStudio**) where a C64 game's cod
 
 Goals:
 
-- **Code first.** Full Kick Assembler 5.x language support: every directive, preprocessor command, script function, illegal opcode and pseudo-command highlighted, completed and documented on hover.
+- **Code first.** Full Kick Assembler 5.x language support: every directive, preprocessor command, script function, illegal opcode and pseudo-command highlighted and completed (documentation on hover is planned).
 - **Assets as source.** Sprites, charsets, tile maps, bitmaps, SID instruments and songs are edited inside the IDE and become assembler data automatically on build.
 - **Real hardware rules.** Every editor enforces real VIC-II and SID limits (colour clash per cell, sprite width, multicolour pairs, 3 voices) and shows the memory cost live.
 - **Tight loop.** Edit, build, run in VICE, hit a breakpoint and see your source line, in under two seconds for a typical game.
 
-Non-goals for v1: a C compiler front end (KickC or cc65), cartridge/disk mastering beyond a basic D64 writer, and C128 or VIC-20 targets.
+Non-goals for v1: a C compiler front end (KickC or cc65), disk mastering beyond a basic D64 writer, and C128 or VIC-20 targets. (Cartridge output was first a non-goal, but 0.9.0-beta.1 already builds CRT images: normal 8K/16K, Ultimax, Ocean, Magic Desk and EasyFlash.)
 
 ## Platform and tech stack
 
@@ -22,19 +22,19 @@ Recommendation: a **desktop app in C# on .NET 10 with Avalonia UI**, all open so
 | Layer | Choice | Why |
 | --- | --- | --- |
 | Runtime | .NET 10 (LTS), C# | Open source, cross-platform, compiled speed for editors and emulation; one self-contained installer per OS |
-| UI | Avalonia 12 with a docking library (Dock.Avalonia) | Open-source WPF-style UI that runs on all three desktops; hardware-accelerated canvases for pixel editors |
+| UI | Avalonia 12 (Fluent theme), with fixed panels rather than a docking library | Open-source WPF-style UI that runs on all three desktops; hardware-accelerated canvases for pixel editors |
 | Code editor | AvaloniaEdit + TextMateSharp | Open-source editor control with TextMate grammars, folding, code completion popups and margin markers |
-| Language service | KickAss language service in C# (in-process, background thread) | Highlighting data, completion, hover and navigation without a build; could later be wrapped as an LSP server for VS Code users |
-| Assembler | Kick Assembler 5.x jar + bundled JRE (Eclipse Temurin 17) | Users do not need to install Java; jar path can be overridden |
+| Language service | KickAss language service in C# (in-process, background thread) | Highlighting data and completion without a build (hover and navigation are planned); could later be wrapped as an LSP server for VS Code users |
+| Assembler | Kick Assembler 5.x jar + bundled JRE (Eclipse Temurin 21) | Users do not need to install Java; jar path can be overridden |
 | Emulator | VICE 3.x (x64sc) over the binary monitor protocol | Accurate, free, scriptable; user-supplied or downloaded on first run |
 | In-app audio | A managed SID emulator (cycle-stepped oscillators and envelopes, state-variable filter) in KickStudio.Core, output through SDL2's audio queue (native SDL2 from `Ultz.Native.SDL`) | SID preview in the sound and music editors without starting VICE or building a native wrapper; reSID can replace it later if a more exact filter is wanted |
-| In-app video | Own VIC-II preview renderer in C# (SkiaSharp) | Instant preview of charset, sprite and bitmap modes; VICE stays the source of truth at run time |
+| In-app video | Own VIC-II preview renderer in C#, drawn with Avalonia's own drawing API | Instant preview of charset, sprite and bitmap modes; VICE stays the source of truth at run time |
 | Project files | JSON (assets) + plain `.asm` (code) in a git-friendly folder | Diffable, scriptable, no lock-in |
 | Scripting (later) | Python plug-ins via pythonnet | Lets users write custom converters and exporters in Python without the core being Python |
 
 Alternative considered: **Python with PySide6 (Qt)**. It is quicker to prototype and Qt is excellent, but real-time sprite painting, a 50 Hz VIC-II preview and SID playback would push the hot paths into C extensions, and shipping a Python desktop app to three OSes is harder than a self-contained .NET build. Python still gets a role as the plug-in language. Classic **Mono + WinForms** (the stack the existing C64 Studio uses) is Windows-first and dated on macOS and Linux, so Avalonia on .NET is the better open-source choice.
 
-Licensing note: reSID and VICE are GPL. The IDE is licensed GPL, so reSID links in directly and the in-app SID preview needs no separate helper process. VICE always runs as a separate program, so it does not affect the IDE's licence.
+Licensing note: reSID and VICE are GPL. The IDE is licensed GPL, so reSID could link in directly if it ever replaces the managed SID emulator, with no separate helper process. VICE always runs as a separate program, so it does not affect the IDE's licence.
 
 ## Architecture
 
@@ -69,7 +69,7 @@ The editor understands Kick Assembler in two layers: a fast built-in language se
 
 ### Highlighting: token classes
 
-The grammar is a hand-written TextMate grammar (loaded by TextMateSharp) driven by a data file (`kickass-lang.json`) listing every keyword with its signature and help text, so a new Kick release means a data update, not code.
+The TextMate grammar (loaded by TextMateSharp) is generated at run time by `KickAssGrammar.cs` from the keyword lists in `KickAssLanguage.cs`, so every keyword lives in one place and a new Kick release means updating that list.
 
 | Token class | Examples | Colour role |
 | --- | --- | --- |
@@ -84,9 +84,11 @@ The grammar is a hand-written TextMate grammar (loaded by TextMateSharp) driven 
 | Numbers | `$ff`, `%1010`, `#<addr`, `#>addr`, `'a'` | number, hi/lo operators marked |
 | Comments | `//`, `/* */` | comment |
 
-The full directive list will be checked against the 5.25 manual when Phase 1 starts; the table above is from the manual's reference chapters and is close but not proven complete.
+The full keyword list in `KickAssLanguage.cs` was taken from the reference appendix of the 5.25 manual in Phase 1; the table above is a summary.
 
 ### Language service (no build needed)
+
+Completion, including the names assets generate, is built. Hover, navigation and inline hints are planned and not built yet.
 
 - Completion for mnemonics with the addressing modes each one allows, directives with snippets, labels in scope (including namespaces and `!` local labels), macro and pseudo-command parameters, and C64 registers (`$d020 // border colour` style names).
 - Hover: opcode cycles and flags affected, directive syntax, register meaning, and a label's resolved address from the last build.
@@ -112,7 +114,7 @@ java -jar KickAss.jar main.asm -odir build -o build/game.prg
 
 Speed: the JVM start costs about 0.5–1 s per build. To get under the two-second loop target, the IDE keeps one warm JVM running a tiny wrapper that calls Kick Assembler's main class repeatedly (falling back to a fresh process if that misbehaves).
 
-Flag names and the asminfo format must be confirmed against the 5.25 manual in Phase 1; they are written here from the manual as remembered, not re-checked today.
+The flags and the asminfo format were confirmed in Phase 1 and are covered by the Kick Assembler integration tests.
 
 ## Run and debug with VICE
 
@@ -156,7 +158,7 @@ Importing a modern image is where most C64 tools fall down, so the converter is 
 
 ### Sound and music engine
 
-The IDE ships its own small open-source player written in Kick Assembler, so music and SFX share one instrument format and one runtime. Design targets: under 1,000 bytes of player code, one call per frame from the game's raster IRQ, and an SFX channel that temporarily borrows a voice from the music. Because the player is ordinary Kick source in the project, users can read it, change it or replace it with another player and still use the editor's exported data.
+The IDE ships its own small open-source player written in Kick Assembler, so music and SFX share one instrument format and one runtime. Design targets: a small player (the shipped one is about 1.4 KB of code, at most about 2,300 cycles a frame), one call per frame from the game's raster IRQ, and an SFX channel that temporarily borrows a voice from the music. Because the player is ordinary Kick source in the project, users can read it, change it or replace it with another player and still use the editor's exported data.
 
 File formats owned by the IDE (`.sprites.json`, `.charset.json`, `.map.json`, `.screen.json`, `.bitmap.json`, `.sound.json`, `.song.json`) are JSON with pixel data stored as base64 bytes in the exact C64 layout, so external scripts can read them and git can diff the metadata.
 
@@ -167,7 +169,7 @@ A project is a plain folder; the IDE adds one manifest and a build folder, and n
 ```
 mygame/
   kickstudio.json        project manifest: entry file, memory layout, build profiles
-  src/main.asm           code (#import "gen/assets.asm")
+  src/main.asm           code (#import "assets.asm"; build/gen is on the library path)
   src/...
   assets/hero.sprites.json
   assets/level1.map.json
@@ -194,19 +196,19 @@ Build profiles in the manifest (Debug, Release) set `-define` symbols, crunching
 | 1. Code loop | Project manifest, code editor with full Kick highlighting and completion; warm-JVM builds, asminfo errors in the editor, Run in VICE, memory map | A sample game builds, runs, and errors land on the right line |
 | 2. Debugger | Binary monitor client, gutter breakpoints, `.break` and `.watch`, stepping; registers, memory viewer, source line tracking from the debug dump | Step through the sample game by source line |
 | 3. Graphics editors | Sprite, charset, tile map, PETSCII screen and bitmap editors on one canvas; image converter with clash handling; asset pipeline into Kick segments | Every sample-game graphic is made and exported in the IDE |
-| 4. Sound and music | reSID preview, instrument and SFX editor, the IDE's own Kick player; tracker with order lists and patterns; PSID `.sid` and raw exports | The sample game's music and SFX are made in the IDE |
+| 4. Sound and music | Managed SID emulator preview, instrument and SFX editor, the IDE's own Kick player; tracker with order lists and patterns; PSID `.sid` and raw exports | The sample game's music and SFX are made in the IDE |
 | 5. Polish and reach | Asset hot reload, VIC-II and SID inspectors, raster-time bar, D64 writer; Python plug-ins, GoatTracker import, signed installers for three OSes | |
 
-Phase 1 alone is already a useful Kick Assembler IDE, so it ships first as a preview and every later phase adds an editor on top. Version 1.0 is Phases 1 to 4, because the built-in tracker is a must. A small open-source sample game grows alongside the IDE and is the test at each gate. No dates are set yet; sizing comes once the licence, first OS and music questions below are settled.
+Phase 1 alone is already a useful Kick Assembler IDE, so it ships first as a preview and every later phase adds an editor on top. Version 1.0 is Phases 1 to 4, because the built-in tracker is a must. A small open-source sample game grows alongside the IDE and is the test at each gate. Phases 1 to 4 are done and shipped as the public beta 0.9.0-beta.1 (D64 output from Phase 5 shipped early too); 1.0 follows the beta. Phase 5 has no dates yet.
 
 ## Open questions
 
-- [x] **Licence:** decided: GPL for the whole IDE, so reSID links in directly.
+- [x] **Licence:** decided: GPL (3.0 or later) for the whole IDE, so reSID can link in directly if it is ever used.
 - [x] **First OS:** decided: Windows first; macOS and Linux keep building in CI from day one.
 - [x] **VICE delivery:** decided: do not bundle. On first run, find an existing x64sc, else offer a one-click download of the official Windows build into the app's data folder, with a manual path override.
 - [x] **Music priority:** decided: the built-in tracker is required for v1, so v1 ships only after Phase 4.
 - [x] **Name:** decided: KickStudio.
-- [x] **Repository:** decided: a new private GitHub repository named kickstudio.
+- [x] **Repository:** decided: a GitHub repository named kickstudio, now public.
 
 ## Sources
 
