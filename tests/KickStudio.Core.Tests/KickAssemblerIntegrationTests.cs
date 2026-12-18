@@ -34,6 +34,7 @@ public sealed class KickAssemblerIntegrationTests : IDisposable
         Assert.True(File.Exists(project.ProgramPath));
         Assert.True(File.Exists(project.ViceSymbolsPath), "VICE label file missing: " + project.ViceSymbolsPath);
         Assert.Contains(result.MemoryBlocks, b => b.Name == "Main" && b.Start == 0x0810);
+        Assert.Contains("VIC_BORDER_COLOR", File.ReadAllText(project.ViceSymbolsPath));
     }
 
     [Theory]

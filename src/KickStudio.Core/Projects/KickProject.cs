@@ -113,15 +113,18 @@ public sealed class KickProject
         // Starter program created by KickStudio.
         // Press F5 to build and run it in VICE.
 
+        // VIC_, SID_, CIA1_, CIA2_ and KERNAL_ names for the C64's addresses, written on every build.
+        #import "hardware.asm"
+
         BasicUpstart2(start)
 
         * = $0810 "Main"
         start:
                 sei
                 lda #BLACK
-                sta $d021           // background colour
+                sta VIC_BG_COLOR0       // background colour ($d021)
         loop:
-                inc $d020           // cycle the border colour
+                inc VIC_BORDER_COLOR    // cycle the border colour ($d020)
                 jmp loop
 
         // Sprites and other assets in the assets folder are exported on every build.

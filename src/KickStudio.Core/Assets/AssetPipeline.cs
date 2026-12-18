@@ -73,6 +73,10 @@ public static class AssetPipeline
     {
         var diagnostics = new List<Diagnostic>();
         var imports = new List<string>();
+
+        // Always written, and not imported by assets.asm: code imports it at the top, before it uses the names.
+        write(HardwareSource.FileName, Encoding.UTF8.GetBytes(HardwareSource.ToAssembly()));
+
         foreach (var path in FindAssets(project, SpriteSheet.Extension))
         {
             var relative = Path.GetRelativePath(project.RootDirectory, path).Replace('\\', '/');

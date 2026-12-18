@@ -28,3 +28,4 @@ While you type, KickStudio assembles your unsaved files in a scratch folder (aft
 - Use `.encoding "screencode_upper"` (or `screencode_mixed`) before `.text` to get screen codes rather than PETSCII.
 - To count to 256 with X, compare with `cpx #<COUNT` (the low byte of 256 is 0).
 - Generated asset labels use `.label`, so you can use them before `#import "assets.asm"`.
+- `#import "hardware.asm"` at the top gives you names for the VIC-II, SID, CIA and Kernal addresses, such as `VIC_BORDER_COLOR` and `KERNAL_CHROUT`. See [Generated labels](labels.md#c64-hardware-hardwareasm).

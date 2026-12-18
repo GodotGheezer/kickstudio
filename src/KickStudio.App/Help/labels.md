@@ -4,6 +4,44 @@ Every build exports each asset with labels named after its file. In this list, `
 
 All of them use `.label`, so code can use them before `#import "assets.asm"`. Find the exact output in `build/gen/*.asm` after a build.
 
+## C64 hardware (`hardware.asm`)
+
+Every build also writes `hardware.asm` with names for the C64's addresses. It is not part of `assets.asm`: import it at the top of your program, before the code that uses the names, so zero-page names get zero-page addressing. New projects already do.
+
+```
+#import "hardware.asm"
+        lda #BLACK
+        sta VIC_BORDER_COLOR
+        jsr KERNAL_CHROUT
+```
+
+Each name has a prefix, so it won't clash with your own labels. Completion shows the address of each one. `n` is a sprite (0 to 7), `v` a SID voice (1 to 3), `c` a CIA (1 or 2).
+
+| Label | Address |
+| --- | --- |
+| `VIC_SPRITEn_X`, `VIC_SPRITEn_Y`, `VIC_SPRITES_X_MSB` | $d000 to $d010 |
+| `VIC_CONTROL1`, `VIC_RASTER`, `VIC_LIGHTPEN_X`, `VIC_LIGHTPEN_Y` | $d011 to $d014 |
+| `VIC_SPRITE_ENABLE`, `VIC_CONTROL2`, `VIC_SPRITE_EXPAND_Y`, `VIC_MEMORY` | $d015 to $d018 |
+| `VIC_IRQ_STATUS`, `VIC_IRQ_ENABLE` | $d019, $d01a |
+| `VIC_SPRITE_PRIORITY`, `VIC_SPRITE_MULTICOLOR`, `VIC_SPRITE_EXPAND_X` | $d01b to $d01d |
+| `VIC_SPRITE_COLLISION`, `VIC_SPRITE_BG_COLLISION` | $d01e, $d01f |
+| `VIC_BORDER_COLOR`, `VIC_BG_COLOR0` to `VIC_BG_COLOR3` | $d020 to $d024 |
+| `VIC_SPRITE_MC1`, `VIC_SPRITE_MC2`, `VIC_SPRITEn_COLOR` | $d025 to $d02e |
+| `VIC_COLOR_RAM` | $d800 |
+| `SID_Vv_FREQ_LO`, `SID_Vv_FREQ_HI`, `SID_Vv_PW_LO`, `SID_Vv_PW_HI` | Voice v: $d400, $d407 or $d40e, and the next 3 |
+| `SID_Vv_CONTROL`, `SID_Vv_AD`, `SID_Vv_SR` | The 3 after those |
+| `SID_CUTOFF_LO`, `SID_CUTOFF_HI`, `SID_RESONANCE`, `SID_VOLUME` | $d415 to $d418 |
+| `SID_POT_X`, `SID_POT_Y`, `SID_V3_OSC`, `SID_V3_ENV` | $d419 to $d41c |
+| `CIAc_PORT_A`, `CIAc_PORT_B`, `CIAc_DDR_A`, `CIAc_DDR_B` | $dc00 (CIA 1) or $dd00 (CIA 2), and the next 3 |
+| `CIAc_TIMER_A_LO`, `CIAc_TIMER_A_HI`, `CIAc_TIMER_B_LO`, `CIAc_TIMER_B_HI` | +4 to +7 |
+| `CIAc_TOD_TENTHS`, `CIAc_TOD_SECONDS`, `CIAc_TOD_MINUTES`, `CIAc_TOD_HOURS` | +8 to +11 |
+| `CIAc_SERIAL`, `CIAc_INTERRUPT`, `CIAc_CONTROL_A`, `CIAc_CONTROL_B` | +12 to +15 |
+| `CPU_PORT_DDR`, `CPU_PORT` | $00, $01 |
+| `CPU_NMI_VECTOR`, `CPU_RESET_VECTOR`, `CPU_IRQ_VECTOR` | $fffa, $fffc, $fffe |
+| `KERNAL_IRQ_VECTOR`, `KERNAL_BRK_VECTOR`, `KERNAL_NMI_VECTOR` | $0314, $0316, $0318 |
+| `KERNAL_IRQ`, `KERNAL_IRQ_EXIT` | $ea31 (the Kernal's own interrupt handler), $ea81 (restore registers and `rti`) |
+| `KERNAL_` and the usual Kernal name: `CINT`, `IOINIT`, `RAMTAS`, `RESTOR`, `VECTOR`, `SETMSG`, `SECOND`, `TKSA`, `MEMTOP`, `MEMBOT`, `SCNKEY`, `SETTMO`, `ACPTR`, `CIOUT`, `UNTLK`, `UNLSN`, `LISTEN`, `TALK`, `READST`, `SETLFS`, `SETNAM`, `OPEN`, `CLOSE`, `CHKIN`, `CHKOUT`, `CLRCHN`, `CHRIN`, `CHROUT`, `LOAD`, `SAVE`, `SETTIM`, `RDTIM`, `STOP`, `GETIN`, `CLALL`, `UDTIM`, `SCREEN`, `PLOT`, `IOBASE` | The jump table, $ff81 to $fff3 |
+
 ## Sprite sheets (`*.sprites.json`)
 
 | Label | Meaning |
