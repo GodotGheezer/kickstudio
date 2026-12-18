@@ -39,9 +39,11 @@ public static class MultiplexerSource
     private const string Code = """
         // The KickStudio sprite multiplexer: up to {COUNT} sprites on the 8 hardware sprites.
         //
-        //   #import "multiplexer.asm"           where the code and tables should go (about 670 bytes)
+        //   #import "multiplexer.asm"           where the code and tables should go (about 680 bytes)
         //   lda #<frame / ldx #>frame           a routine to call once a frame (such as jsr sound_play), or 0 / 0
         //   jsr mpx_start                       takes over the raster interrupt ($0314) and turns off the CIA timer interrupt
+        //   lda #<early / ldx #>early           optional: a routine to run at MPX_BOTTOM before the sort, or 0 / 0
+        //   jsr mpx_set_raster                  (before or after mpx_start)
         //
         // Then each frame: wait until mpx_frame changes, and set the tables below for sprite n (0 to MPX_COUNT - 1).
         // mpx_x, mpx_xhi (1 when x is 256 or more), mpx_y (MPX_HIDE hides the sprite), mpx_ptr (sprite pointer) and
@@ -49,9 +51,13 @@ public static class MultiplexerSource
         // shared, so set them yourself. mpx_screen is the high byte of the screen being shown, for the sprite pointers.
         //
         // The frame interrupt at raster line MPX_BOTTOM sorts the sprites by y, shows the first 8, then calls your
-        // routine with interrupts on. Further interrupts reuse each hardware sprite once the sprite 8 places before it
+        // routine with interrupts on. With 24 sprites the sort can take about 90 lines and run into the top of the next
+        // frame, so registers that must change in the border ($d011, $d016, $d018 for scrolling or a screen switch) belong
+        // in the mpx_set_raster routine instead: it runs first, at MPX_BOTTOM, with interrupts off. Keep it short, because
+        // the sprites wait for it, and keep bit 7 of $d011 at 0 (it is bit 8 of the raster line). Further interrupts reuse each hardware sprite once the sprite 8 places before it
         // in y order has finished. A sprite needs MPX_GAP lines below that one, or it is left out for the frame: so at
-        // most 8 sprites can share a band of MPX_GAP lines. Uses A, X and Y and no zero page.
+        // most 8 sprites can share a band of MPX_GAP lines. Uses A, X and Y and no zero page; both of your routines may
+        // use A, X and Y too.
         #importonce
         .label MPX_COUNT = {COUNT}
         .label MPX_HIDE = $ff
@@ -107,6 +113,15 @@ public static class MultiplexerSource
                 cli
                 rts
 
+        // A/X = low/high byte of a routine to run at the start of the frame interrupt, before the sort, or 0/0.
+        mpx_set_raster:
+                php
+                sei                     // so the interrupt never sees half an address
+                sta mpx_raster + 1
+                stx mpx_raster + 2
+                plp
+                rts
+
         // Writes sorted sprite X into hardware sprite X & 7.
         mpx_write:
                 txa
@@ -142,6 +157,11 @@ public static class MultiplexerSource
 
         mpx_irq_bottom:
                 asl $d019
+                lda mpx_raster + 2
+                beq mpx_no_raster
+        mpx_raster:
+                jsr $0000               // set by mpx_set_raster
+        mpx_no_raster:
                 // Insertion sort of mpx_order by y. The order is kept from the last frame, so it is nearly sorted.
                 ldx #1
         mpx_sort_outer:

@@ -110,7 +110,7 @@ The pointer values assume the sprites are in the same 16 KB VIC bank as the scre
 
 ## More than 8 sprites: the multiplexer
 
-Every project with a sprite sheet also gets `build/gen/multiplexer.asm`: up to 24 sprites on the 8 hardware sprites. It is not in `assets.asm`, so import it where its code should go (about 670 bytes):
+Every project with a sprite sheet also gets `build/gen/multiplexer.asm`: up to 24 sprites on the 8 hardware sprites. It is not in `assets.asm`, so import it where its code should go (about 680 bytes):
 
 ```
 #import "multiplexer.asm"
@@ -128,3 +128,17 @@ frame:  jsr sound_play
 ```
 
 Each frame, below the text area, it sorts the sprites by y, shows the first 8, then calls your routine. Raster interrupts move each hardware sprite further down as soon as the sprite 8 places before it in y order has finished. So at most 8 sprites can share a band of 23 lines; a sprite that doesn't fit is left out for that frame. Set `mpx_y` to `MPX_HIDE` to hide a sprite, add `MPX_MULTICOLOR` to its colour for multicolour, and set `mpx_screen` to the high byte of the shown screen when it isn't $0400. `examples/sprite-swarm` shows 24 balls with it.
+
+With all 24 sprites on screen the sort can take about 90 lines, so your once-a-frame routine may only start near the top of the next frame. Registers that must change in the border, such as `$d011`, `$d016` and `$d018` for a scroll or a screen switch, go in a second routine that runs first, at line `MPX_BOTTOM`, before the sort:
+
+```
+        lda #<early             // or lda #0 / ldx #0 to remove it
+        ldx #>early
+        jsr mpx_set_raster      // before or after mpx_start
+        ...
+early:  lda scroll_x            // runs with interrupts off: keep it short
+        sta $d016
+        rts
+```
+
+It may use A, X and Y. The sprites wait for it, so keep it to a few register writes, and keep bit 7 of `$d011` at 0 (it is bit 8 of the raster line the multiplexer sets).

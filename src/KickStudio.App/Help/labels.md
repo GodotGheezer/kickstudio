@@ -2,7 +2,7 @@
 
 Every build exports each asset with labels named after its file. In this list, `name` stands for the asset's name (`assets/hero.sprites.json` is `hero`, `assets/enemies/bat.sprites.json` is `enemies_bat`), and `NAME` for the same in upper case. `ITEM` stands for a sprite, animation or object name.
 
-All of them use `.label`, so code can use them before `#import "assets.asm"`. Find the exact output in `build/gen/*.asm` after a build.
+All of them use `.label`, so code can use them before `#import "assets.asm"`. Find the exact output in `build/gen/*.asm` after a build. Each generated file starts with `#importonce`, so importing `assets.asm` and also one asset by name is fine.
 
 ## C64 hardware (`hardware.asm`)
 
@@ -62,6 +62,7 @@ The multiplexer (`multiplexer.asm`, written when the project has a sprite sheet;
 | Label | Meaning |
 | --- | --- |
 | `mpx_start` | A/X = routine to call once a frame (or 0/0); takes over the raster interrupt |
+| `mpx_set_raster` | A/X = routine to run at `MPX_BOTTOM` before the sort, with interrupts off (or 0/0): for `$d011`, `$d016` and `$d018` writes that must happen in the border |
 | `mpx_x`, `mpx_xhi`, `mpx_y`, `mpx_ptr`, `mpx_color` | Tables of `MPX_COUNT` (24) sprites: x low byte, x bit 8, y, pointer, colour |
 | `mpx_frame` | Counts frames: wait for it to change before moving sprites |
 | `mpx_screen` | High byte of the shown screen ($04) |
