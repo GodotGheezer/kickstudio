@@ -14,6 +14,21 @@ A project is a folder with a `kickstudio.json` manifest. New projects look like 
 
 The file list on the left shows the project's files. Click a `.asm` file to edit it as code, or an asset file to open its editor. **File > New File** (Ctrl+N) adds a source file.
 
+### Renaming and deleting files
+
+Right-click a file in the list for **Rename** (F2) and **Delete** (Delete).
+
+**Rename** keeps the file in its folder and keeps it open. For an asset you type just the name: `player` turns `hero.sprites.json` into `player.sprites.json`. If something uses the file, KickStudio lists it and offers **Rename and Update**:
+
+- Tile maps and PETSCII screens that use a renamed charset point at the new name.
+- `#import`, `#importif`, `#include` and `.import` lines that name the file get the new name.
+- The labels the file's name gives change in your code: `hero`, `hero_walk_frames` and `HERO_POINTER` become `player`, `player_walk_frames` and `PLAYER_POINTER`. Any of your own labels that start with `hero_` change too. Sound effects and songs get their labels from names inside the file, so they keep them.
+- Renaming the entry file always updates `kickstudio.json`.
+
+**Just Rename** only renames the file.
+
+**Delete** asks first and warns about anything that still uses the file. On Windows the file goes to the Recycle Bin; on macOS and Linux it is deleted for good. The entry file can't be deleted: rename it, or pick another entry in Project Options.
+
 **File > Open Project** (Ctrl+Shift+O) opens a project: pick its `kickstudio.json`. You can also drop a `kickstudio.json`, or a project folder, onto the window, and **File > Recent Projects** lists the last ten. **File > New Project** asks for an empty folder and creates the project there. KickStudio reopens the last project when it starts.
 
 ## Building and running

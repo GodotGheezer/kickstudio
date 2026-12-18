@@ -161,6 +161,11 @@ public class SoundTests
 
         player.PlayEffect(0); // shoot: saw on voice 3, 14 frames, gate 2 frames
         player.Play();
+        Assert.False(player.EffectPlaying); // first a frame of gate off on the music's voice, with a zero envelope
+        Assert.Equal(musicVoice3 & 0xfe, player.Registers[14 + 4]);
+        Assert.Equal(0, player.Registers[14 + 5]);
+        Assert.Equal(0, player.Registers[14 + 6]);
+        player.Play();
         Assert.True(player.EffectPlaying);
         Assert.Equal(0x21, player.Registers[14 + 4]);
         Assert.Equal(SoundTables.PalFrequencies[72], player.Registers[14] | (player.Registers[15] << 8));
@@ -188,13 +193,17 @@ public class SoundTests
         var player = new SoundPlayer(t);
         player.PlayEffect(1);
         player.Play();
+        player.Play();
         var explosion = player.Registers[14 + 4];
         player.PlayEffect(2);
         player.Play();
-        Assert.Equal(explosion & 0xf0, player.Registers[14 + 4] & 0xf0); // still noise
+        Assert.Equal(explosion & 0xf0, player.Registers[14 + 4] & 0xf0); // still noise, and no gate off
+        Assert.Equal(1, player.Registers[14 + 4] & 1);
         player.PlayEffect(1);
         player.Play();
-        Assert.Equal(0x81, player.Registers[14 + 4]); // same priority restarts it
+        Assert.Equal(0x80, player.Registers[14 + 4]); // same priority restarts it, after a frame of gate off
+        player.Play();
+        Assert.Equal(0x81, player.Registers[14 + 4]);
     }
 
     [Fact]
@@ -205,6 +214,7 @@ public class SoundTests
         bank.Normalize();
         var player = new SoundPlayer(SoundTables.Compile(null, [bank]));
         player.PlayEffect(0);
+        player.Play();
         player.Play();
         Assert.Equal(100, player.Registers[0x16]);
         Assert.Equal(0xa2, player.Registers[0x17]); // resonance 10, voice 2 filtered

@@ -84,7 +84,17 @@ public class MainWindowTests
         var about = new AboutWindow();
         about.Show();
         Assert.Equal("About KickStudio", about.Title);
+        Assert.NotNull(about.Icon);
         about.Close();
+    }
+
+    [AvaloniaFact]
+    public void WindowsShowTheAppIcon()
+    {
+        var window = new MainWindow();
+        window.Show();
+        Assert.NotNull(window.Icon);
+        window.Close();
     }
 
     [AvaloniaFact]
@@ -910,6 +920,96 @@ public class MainWindowTests
 
             editor.Save();
             Assert.Equal(48, KickStudio.Core.Sound.Song.Load(editor.FilePath).Patterns[0].Rows[1].Note);
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
+    }
+
+    [AvaloniaFact]
+    public void RenamingAnOpenAssetKeepsItOpenAndUpdatesTheCode()
+    {
+        var dir = Directory.CreateTempSubdirectory("kickstudio-app-").FullName;
+        try
+        {
+            var project = KickProject.Create(dir, "demo");
+            File.WriteAllText(project.EntryPath, "lda #HERO_POINTER\n#import \"assets.asm\"\n");
+            var window = new MainWindow();
+            window.Show();
+            window.TryOpenProject(dir);
+            var hero = Path.Combine(dir, "assets", "hero.sprites.json");
+            window.CreateSpriteSheet(hero);
+
+            var player = Path.Combine(dir, "assets", "player.sprites.json");
+            window.RenameFile(hero, player, updateReferences: true);
+
+            var editor = Assert.IsType<KickStudio.App.Assets.SpriteEditorView>(window.CurrentAssetEditor);
+            Assert.Equal(player, editor.FilePath);
+            Assert.Equal(Path.Combine("assets", "player.sprites.json"), window.FileList.SelectedItem);
+            Assert.DoesNotContain(Path.Combine("assets", "hero.sprites.json"), (IEnumerable<string>)window.FileList.ItemsSource!);
+            Assert.StartsWith("lda #PLAYER_POINTER", File.ReadAllText(project.EntryPath));
+
+            // The entry was already open, so its editor shows the new text too.
+            window.FileList.SelectedItem = Path.Combine("src", "main.asm");
+            Assert.StartsWith("lda #PLAYER_POINTER", window.Editor.Document.Text);
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
+    }
+
+    [AvaloniaFact]
+    public void RenamingTheOpenSourceFileKeepsItsTextAndMovesTheEntry()
+    {
+        var dir = Directory.CreateTempSubdirectory("kickstudio-app-").FullName;
+        try
+        {
+            var project = KickProject.Create(dir, "demo");
+            var window = new MainWindow();
+            window.Show();
+            window.TryOpenProject(dir);
+            window.Editor.Document.Insert(0, "// edited\n");
+
+            var game = Path.Combine(dir, "src", "game.asm");
+            window.RenameFile(project.EntryPath, game, updateReferences: false);
+
+            Assert.Equal(Path.Combine("src", "game.asm"), window.FileList.SelectedItem);
+            Assert.StartsWith("// edited", File.ReadAllText(game));
+            Assert.StartsWith("// edited", window.Editor.Document.Text);
+            Assert.Equal("src/game.asm", KickProject.Load(dir).Manifest.Entry);
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
+    }
+
+    [AvaloniaFact]
+    public void DeletingTheOpenAssetClosesItAndShowsTheEntry()
+    {
+        var dir = Directory.CreateTempSubdirectory("kickstudio-app-").FullName;
+        try
+        {
+            KickProject.Create(dir, "demo");
+            var window = new MainWindow();
+            window.Show();
+            window.TryOpenProject(dir);
+            var hero = Path.Combine(dir, "assets", "hero.sprites.json");
+            window.CreateSpriteSheet(hero);
+
+            Assert.NotNull(window.RenameFileMenu);
+            Assert.NotNull(window.DeleteFileMenu);
+            Assert.Same(window.FileListMenu, window.FileList.ContextMenu);
+
+            window.DeleteFile(hero, toRecycleBin: false);
+
+            Assert.False(File.Exists(hero));
+            Assert.Null(window.CurrentAssetEditor);
+            Assert.True(window.Editor.IsVisible);
+            Assert.Contains("BasicUpstart2", window.Editor.Document.Text);
+            Assert.DoesNotContain(Path.Combine("assets", "hero.sprites.json"), (IEnumerable<string>)window.FileList.ItemsSource!);
         }
         finally
         {

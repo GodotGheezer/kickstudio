@@ -2,7 +2,7 @@
 
 Create a bank of effects with **File > New Sound Effects**. A bank (`*.sound.json`) holds any number of effects; a project can have several banks.
 
-Each effect is an instrument played on one SID voice for a set number of frames. It borrows the voice from the music and gives it back when it ends.
+Each effect is an instrument played on one SID voice for a set number of frames. It borrows the voice from the music and gives it back when it ends. The voice is gated off for one frame first, so the effect starts a frame (1/50 second on PAL) after `sfx_play`.
 
 ## Effect settings
 

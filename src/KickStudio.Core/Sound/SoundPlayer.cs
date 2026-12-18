@@ -25,7 +25,7 @@ public sealed class SoundPlayer
     private readonly byte[] _ctrl = new byte[Slots], _ad = new byte[Slots], _sr = new byte[Slots];
     private readonly ushort[] _slide = new ushort[Slots], _vib = new ushort[Slots], _pw = new ushort[Slots], _outFreq = new ushort[Slots];
     private readonly int[] _patPtr = new int[Slots], _ordBase = new int[Slots];
-    private readonly byte[] _pending = new byte[3];
+    private readonly byte[] _pending = new byte[3], _gateOff = new byte[3];
 
     private byte _playing, _tick, _speed, _volume, _cutoff, _cutoffSpeed, _filterMode, _resonance;
     private int _freqOffset;
@@ -119,7 +119,7 @@ public sealed class SoundPlayer
         Array.Clear(_param); Array.Clear(_vibDelay); Array.Clear(_vibCount); Array.Clear(_vibDir); Array.Clear(_pwSpeed); Array.Clear(_trig);
         Array.Clear(_rowWait); Array.Clear(_ordPos); Array.Clear(_filt); Array.Clear(_gateTimer); Array.Clear(_lengthTimer); Array.Clear(_prio);
         Array.Clear(_ctrl); Array.Clear(_ad); Array.Clear(_sr); Array.Clear(_slide); Array.Clear(_vib); Array.Clear(_pw); Array.Clear(_outFreq);
-        Array.Clear(_patPtr); Array.Clear(_ordBase); Array.Clear(_pending); Array.Clear(Registers);
+        Array.Clear(_patPtr); Array.Clear(_ordBase); Array.Clear(_pending); Array.Clear(_gateOff); Array.Clear(Registers);
         _playing = _tick = _speed = _cutoff = _cutoffSpeed = _filterMode = _resonance = 0;
         _volume = 15;
         _freqOffset = 0;
@@ -165,7 +165,7 @@ public sealed class SoundPlayer
         }
     }
 
-    /// <summary>sfx_play: queue a sound effect for the next frame.</summary>
+    /// <summary>sfx_play: queue a sound effect. The next frame gates its voice off, and the one after starts it.</summary>
     public void PlayEffect(int sfx)
     {
         if (sfx >= 0 && sfx < _t.SfxVoice.Length)
@@ -232,13 +232,21 @@ public sealed class SoundPlayer
                 continue;
             }
 
-            _pending[x - 3] = 0;
             var y = p - 1;
             if (_active[x] != 0 && _t.SfxPriority[y] < _prio[x])
             {
+                _pending[x - 3] = _gateOff[x - 3] = 0;
                 continue;
             }
 
+            // A taken voice gets one frame of gate off (and a zero envelope) before the effect starts.
+            if (_gateOff[x - 3] == 0)
+            {
+                _gateOff[x - 3] = 1;
+                continue;
+            }
+
+            _pending[x - 3] = _gateOff[x - 3] = 0;
             _ins[x] = _t.SfxInstrument[y];
             _note[x] = _t.SfxNote[y];
             _cmd[x] = _t.SfxCommand[y];
@@ -285,9 +293,10 @@ public sealed class SoundPlayer
             Registers[o + 1] = (byte)(_outFreq[x] >> 8);
             Registers[o + 2] = (byte)_pw[x];
             Registers[o + 3] = (byte)(_pw[x] >> 8);
-            Registers[o + 5] = _ad[x];
-            Registers[o + 6] = _sr[x];
-            Registers[o + 4] = _ctrl[x];
+            var gateOff = _gateOff[v] != 0;
+            Registers[o + 5] = gateOff ? (byte)0 : _ad[x];
+            Registers[o + 6] = gateOff ? (byte)0 : _sr[x];
+            Registers[o + 4] = gateOff ? (byte)(_ctrl[x] & 0xfe) : _ctrl[x];
             if (_filt[x] != 0)
             {
                 route |= (byte)(1 << v);
