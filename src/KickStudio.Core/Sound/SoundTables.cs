@@ -100,26 +100,46 @@ public sealed class SoundTables
         var wave = new List<byte>();
         var note = new List<byte>();
         var next = new List<byte>();
+
+        // Instruments with identical wave programs share one copy. The song editor relies on this: it adds a jam effect
+        // for every instrument, and those copies would otherwise use up the steps a second time.
+        var shared = new Dictionary<string, int>();
         for (var i = 0; i < n; i++)
         {
             var ins = instruments[i];
             t.Ad[i] = ins.AttackDecay;
             t.Sr[i] = ins.SustainRelease;
-            var start = wave.Count;
-            if (start + ins.Wave.Count > 256)
+            var steps = ins.Wave.Count;
+            var stepWave = new byte[steps];
+            var stepNote = new byte[steps];
+            var stepNext = new int[steps];
+            for (var s = 0; s < steps; s++)
             {
-                throw new InvalidDataException("The wave programs of all instruments and sound effects add up to more than 256 steps.");
+                var step = ins.Wave[s];
+                stepWave[s] = (byte)((byte)step.Wave & 0xfe);
+                stepNote[s] = step.Absolute ? (byte)(0x80 | step.Note) : (byte)((step.Note + 0x40) & 0x7f);
+                stepNext[s] = s < steps - 1 ? s + 1 : ins.WaveLoop >= 0 ? ins.WaveLoop : s;
+            }
+
+            var key = string.Join(',', Enumerable.Range(0, steps).Select(s => $"{stepWave[s]}:{stepNote[s]}:{stepNext[s]}"));
+            if (!shared.TryGetValue(key, out var start))
+            {
+                start = wave.Count;
+                if (start + steps > 256)
+                {
+                    throw new InvalidDataException("The wave programs of all instruments and sound effects add up to more than 256 steps (identical programs count once).");
+                }
+
+                shared[key] = start;
+                for (var s = 0; s < steps; s++)
+                {
+                    wave.Add(stepWave[s]);
+                    note.Add(stepNote[s]);
+                    next.Add((byte)(start + stepNext[s]));
+                }
             }
 
             t.WaveStart[i] = (byte)start;
-            for (var s = 0; s < ins.Wave.Count; s++)
-            {
-                var step = ins.Wave[s];
-                wave.Add((byte)((byte)step.Wave & 0xfe));
-                note.Add(step.Absolute ? (byte)(0x80 | step.Note) : (byte)((step.Note + 0x40) & 0x7f));
-                next.Add((byte)(start + (s < ins.Wave.Count - 1 ? s + 1 : ins.WaveLoop >= 0 ? ins.WaveLoop : s)));
-            }
-
             t.PwLo[i] = (byte)ins.PulseStart;
             t.PwHi[i] = (byte)(ins.PulseStart >> 8);
             t.PwSpeed[i] = (byte)(sbyte)ins.PulseSpeed;
