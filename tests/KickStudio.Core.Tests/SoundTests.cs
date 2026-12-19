@@ -32,6 +32,47 @@ public class SoundTests
     }
 
     [Fact]
+    public void IdenticalWaveProgramsShareOneCopy()
+    {
+        var song = Song.CreateDefault();
+        var drum = Instrument.Preset("Drum");
+        song.Instruments = [drum, Instrument.Preset("Lead"), drum.Clone()];
+        song.Normalize();
+        var t = SoundTables.Compile(song, []);
+
+        Assert.Equal(t.WaveStart[0], t.WaveStart[2]);
+        Assert.NotEqual(t.WaveStart[0], t.WaveStart[1]);
+        Assert.Equal(drum.Wave.Count + song.Instruments[1].Wave.Count, t.WtWave.Length);
+
+        // A different loop point makes a different program.
+        song.Instruments[2].WaveLoop = 0;
+        Assert.NotEqual(SoundTables.Compile(song, []).WaveStart[0], SoundTables.Compile(song, []).WaveStart[2]);
+    }
+
+    [Fact]
+    public void SongEditorJamCopiesDoNotUseExtraWaveSteps()
+    {
+        // 40 instruments of 5 steps each: 200 steps. The song editor adds a jam effect per instrument, which used to need 400.
+        var song = Song.CreateDefault();
+        song.Instruments = Enumerable.Range(0, 40).Select(i => new Instrument
+        {
+            Name = $"i{i}",
+            Wave = Enumerable.Range(0, 5).Select(s => new WaveStep { Wave = SidWave.Pulse, Note = i + s }).ToList(),
+        }).ToList();
+        song.Normalize();
+        var jam = new SoundBank { Effects = song.Instruments.Select(i => new SoundEffect { Name = i.Name, Instrument = i.Clone() }).ToList() };
+        jam.Normalize();
+
+        var t = SoundTables.Compile(song, [jam]);
+
+        Assert.Equal(200, t.WtWave.Length);
+        for (var i = 0; i < 40; i++)
+        {
+            Assert.Equal(t.WaveStart[i], t.WaveStart[40 + i]);
+        }
+    }
+
+    [Fact]
     public void SongsAndBanksSurviveJson()
     {
         var song = Song.CreateDefault();
