@@ -139,6 +139,31 @@ public class SoundTests
     }
 
     [Fact]
+    public void PositionStaysOnAPatternUntilItsTrailingEmptyRowsHavePlayed()
+    {
+        // Pattern 0 has a note on row 0 and 7 empty rows, which encode as one run; pattern 1 follows it.
+        var song = Song.CreateDefault();
+        song.Patterns = [Pattern.Create(8), Pattern.Create(4)];
+        song.Patterns[0].Rows[0] = new PatternRow { Note = 48, Instrument = 0 };
+        song.Patterns[1].Rows[0] = new PatternRow { Note = 50, Instrument = 0 };
+        song.Subtunes = [new Subtune { Speed = 1, Orders = [[new() { Pattern = 0 }, new() { Pattern = 1 }], [], []], Loop = [0, -1, -1] }];
+        song.Normalize();
+        var player = new SoundPlayer(SoundTables.Compile(song, []));
+        player.StartMusic(0);
+
+        for (var row = 0; row < 8; row++)
+        {
+            player.Play();
+            Assert.Equal((0, row), player.Position(0));
+            Assert.Equal(0, player.OrderEntry(0));
+        }
+
+        player.Play();
+        Assert.Equal((1, 0), player.Position(0));
+        Assert.Equal(1, player.OrderEntry(0));
+    }
+
+    [Fact]
     public void NtscKeepsThePalTempo()
     {
         var song = Song.CreateDefault();
