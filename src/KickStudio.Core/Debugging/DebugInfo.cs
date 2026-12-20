@@ -81,10 +81,11 @@ public sealed class DebugInfo
         foreach (var row in Rows(root.Element("Labels")))
         {
             // SEGMENT,ADDRESS,NAME,START,END,FILE_IDX,LINE1,COL1,LINE2,COL2 (START/END are really FILE_IDX,LINE1 in 5.x)
+            // A label can hold any number (such as .label SPEED = -2, written as $fffffffe); only addresses are kept.
             var f = row.Split(',');
-            if (f.Length >= 5)
+            if (f.Length >= 5 && TryParseAddress(f[1], out var address))
             {
-                labels.Add(new DebugLabel(ParseAddress(f[1]), f[2],
+                labels.Add(new DebugLabel(address, f[2],
                     new SourceLocation(SourceOf(f[3]), int.Parse(f[4], CultureInfo.InvariantCulture))));
             }
         }
@@ -316,6 +317,14 @@ public sealed class DebugInfo
                 yield return row;
             }
         }
+    }
+
+    private static bool TryParseAddress(string text, out ushort address)
+    {
+        text = text.Trim();
+        return text.StartsWith('$')
+            ? ushort.TryParse(text.AsSpan(1), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out address)
+            : ushort.TryParse(text, CultureInfo.InvariantCulture, out address);
     }
 
     private static ushort ParseAddress(string text)

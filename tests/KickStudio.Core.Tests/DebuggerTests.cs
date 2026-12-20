@@ -121,6 +121,18 @@ public sealed class DebugInfoTests
     }
 
     [Fact]
+    public void SkipsLabelsThatAreNotAddresses()
+    {
+        // Kick Assembler dumps every label, so .label JUMP = -58 comes out as $ffffffc6 and a big number as is.
+        var info = DebugInfo.Parse(Xml.Replace(
+            "Default,$0810,start,1,3,1,3,6",
+            "Default,$ffffffc6,JUMP,1,2,1,2,6\n              Default,$0810,start,1,3,1,3,6\n              Default,70000,BIG,1,4,1,4,6"));
+        var label = Assert.Single(info.Labels);
+        Assert.Equal("start", label.Name);
+        Assert.Equal((ushort)0x0810, label.Address);
+    }
+
+    [Fact]
     public void MapsLinesToAddresses()
     {
         var info = DebugInfo.Parse(Xml);
