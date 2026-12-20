@@ -9,7 +9,7 @@ When a project has a song or a sound effects bank, every build writes `build/gen
 | `sound_init` | `jsr sound_init` once at the start. Silences the SID and resets the player |
 | `sound_play` | `jsr sound_play` once per frame, from your raster interrupt |
 | `music_start` | `lda #SUBTUNE_MAIN` / `jsr music_start`: starts a tune from the top |
-| `music_stop` | `jsr music_stop`: releases the music's notes. Sound effects carry on |
+| `music_stop` | `jsr music_stop`: stops the music. Its notes get the shortest release, so a long release doesn't ring on. Sound effects carry on |
 | `sfx_play` | `lda #SFX_SHOOT` / `jsr sfx_play`: the next `sound_play` gates its voice off, and the one after starts the effect |
 
 All of them change A, X and Y. Save X and Y first if your code keeps loop counters in them. `music_start` and `sfx_play` are safe to call while the interrupt plays.

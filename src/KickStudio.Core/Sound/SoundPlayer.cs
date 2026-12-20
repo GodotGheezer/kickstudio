@@ -154,7 +154,7 @@ public sealed class SoundPlayer
         _playing = 1;
     }
 
-    /// <summary>music_stop: release the music's notes.</summary>
+    /// <summary>music_stop: gate the music's notes off with the shortest release.</summary>
     public void StopMusic()
     {
         _playing = 0;
@@ -162,6 +162,7 @@ public sealed class SoundPlayer
         {
             _gate[x] = 0;
             _ctrl[x] &= 0xfe;
+            _sr[x] = 0;
         }
     }
 

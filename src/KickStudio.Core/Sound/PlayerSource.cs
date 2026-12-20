@@ -29,7 +29,7 @@ internal static class PlayerSource
                 plp
                 rts
 
-        // ---- music_stop: release the music's notes. Sound effects carry on.
+        // ---- music_stop: stop the music's notes, with the shortest release so long ones don't ring on. Sound effects carry on.
         music_stop:
                 lda #0
                 sta kp_playing
@@ -40,6 +40,7 @@ internal static class PlayerSource
                 and #$fe
                 sta kp_ctrl,x
                 lda #0
+                sta kp_sr,x
                 dex
                 bpl kp_stop_loop
                 rts
