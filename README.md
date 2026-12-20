@@ -6,7 +6,7 @@ KickStudio keeps a game's code and all of its assets in one project folder. One 
 
 ## Status
 
-Phases 1 to 4 (the code loop, the debugger, the graphics editors, and sound and music) are done, and KickStudio is in public beta (0.9.0-beta.1). Each feature has a page in the built-in help (F1), which also reads on GitHub:
+Phases 1 to 4 (the code loop, the debugger, the graphics editors, and sound and music) are done, and KickStudio is in public beta (0.9.0-beta.2). Each feature has a page in the built-in help (F1), which also reads on GitHub:
 
 | Feature | What you get | Help |
 | --- | --- | --- |

@@ -164,6 +164,30 @@ public class SoundTests
     }
 
     [Fact]
+    public void StopMusicCutsALongRelease()
+    {
+        // A release of $f takes 24 seconds; Stop has to silence the voice anyway.
+        var song = Song.CreateDefault();
+        song.Timing = VideoTiming.Pal;
+        foreach (var instrument in song.Instruments)
+        {
+            instrument.SustainRelease = 0xff;
+        }
+
+        var preview = new SoundPreview(SoundTables.Compile(song, []));
+        preview.StartMusic(0);
+        preview.RenderFrames(3);
+        Assert.True(preview.Envelope(0) > 0);
+
+        preview.StopMusic();
+        preview.RenderFrames(5);
+        for (var v = 0; v < 3; v++)
+        {
+            Assert.Equal(0, preview.Envelope(v));
+        }
+    }
+
+    [Fact]
     public void NtscKeepsThePalTempo()
     {
         var song = Song.CreateDefault();
