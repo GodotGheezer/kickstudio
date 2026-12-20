@@ -352,7 +352,9 @@ public sealed class SoundPlayer
 
     private void Row(int x)
     {
-        if (_pendingPattern[x] >= 0)
+        // The order list is read as soon as a pattern's last byte is, which can be a run of empty rows still to play,
+        // so the new pattern only shows once that run is over.
+        if (_pendingPattern[x] >= 0 && _rowWait[x] == 0)
         {
             _patternIndex[x] = _pendingPattern[x];
             _entryPos[x] = _pendingEntryPos[x];
