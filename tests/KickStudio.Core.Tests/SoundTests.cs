@@ -296,6 +296,139 @@ public class SoundTests
         Assert.Equal(0x81, player.Registers[14 + 4]);
     }
 
+    /// <summary>Effect 0 is a hum (gate 5, length 30), 1 a rock with the same priority, 2 a click with a lower one. All on voice 3.</summary>
+    private static SoundTables HeldEffectTables()
+    {
+        static SoundEffect Effect(string name, SidWave wave, int gate, int length, int priority) => new()
+        {
+            Name = name,
+            Instrument = new Instrument { AttackDecay = 0x80, SustainRelease = 0xf6, Wave = [new WaveStep { Wave = wave }] },
+            GateFrames = gate,
+            LengthFrames = length,
+            Priority = priority,
+        };
+        var bank = new SoundBank { Effects = [Effect("hum", SidWave.Triangle, 5, 30, 1), Effect("rock", SidWave.Noise, 4, 10, 1), Effect("click", SidWave.Pulse, 2, 4, 0)] };
+        bank.Normalize();
+        return SoundTables.Compile(null, [bank]);
+    }
+
+    private static List<byte> Voice3Control(SoundPlayer player, int frames)
+    {
+        var control = new List<byte>();
+        for (var f = 0; f < frames; f++)
+        {
+            player.Play();
+            control.Add(player.Registers[14 + 4]);
+        }
+
+        return control;
+    }
+
+    [Fact]
+    public void AHeldEffectSoundsUntilItIsReleased()
+    {
+        var player = new SoundPlayer(HeldEffectTables());
+        player.HoldEffect(0);
+        player.Play();
+        for (var f = 0; f < 600; f++)
+        {
+            player.HoldEffect(0); // calling it every frame is fine
+            player.Play();
+            Assert.Equal(0x11, player.Registers[14 + 4]);
+        }
+
+        player.ReleaseHeldEffect(1); // not the held one
+        Assert.All(Voice3Control(player, 5), c => Assert.Equal(0x11, c));
+
+        // The release lasts for the length minus the gate time: 25 frames.
+        player.ReleaseHeldEffect(0);
+        Assert.All(Voice3Control(player, 24), c => Assert.Equal(0x10, c));
+        Assert.True(player.EffectPlaying);
+        player.Play();
+        Assert.False(player.EffectPlaying);
+        Voice3Control(player, 50);
+        Assert.False(player.EffectPlaying);
+    }
+
+    [Fact]
+    public void AHeldEffectComesBackAfterAnotherOne()
+    {
+        var player = new SoundPlayer(HeldEffectTables());
+        player.HoldEffect(0);
+        Voice3Control(player, 20);
+
+        player.PlayEffect(2); // lower priority: the hum carries on
+        Assert.All(Voice3Control(player, 10), c => Assert.Equal(0x11, c));
+
+        player.PlayEffect(1);
+        Assert.Equal(0x10, Voice3Control(player, 1)[0]);
+        Assert.All(Voice3Control(player, 9), c => Assert.Equal(0x80, c & 0xf0));
+        Voice3Control(player, 2); // the voice is free, then a frame of gate off
+        Assert.All(Voice3Control(player, 100), c => Assert.Equal(0x11, c));
+
+        // Released while the rock plays, it stays away.
+        player.PlayEffect(1);
+        Voice3Control(player, 4);
+        player.ReleaseHeldEffect(0);
+        Assert.DoesNotContain((byte)0x11, Voice3Control(player, 60));
+        Assert.False(player.EffectPlaying);
+    }
+
+    [Fact]
+    public void HoldingWaitsForABusyVoiceAndSwitchesEffects()
+    {
+        var player = new SoundPlayer(HeldEffectTables());
+        player.PlayEffect(1);
+        Voice3Control(player, 3);
+        player.HoldEffect(0); // the rock has the same priority, so it plays to its end
+        Assert.DoesNotContain((byte)0x11, Voice3Control(player, 8));
+        Assert.Equal(0x11, Voice3Control(player, 5)[^1]);
+
+        player.HoldEffect(1);
+        Assert.All(Voice3Control(player, 100).Skip(1), c => Assert.Equal(0x81, c));
+
+        // Let go before it started: it never sounds.
+        player.Init();
+        player.HoldEffect(0);
+        player.Play();
+        player.ReleaseHeldEffect(0);
+        Assert.All(Voice3Control(player, 20), c => Assert.Equal(0, c & 1));
+        Assert.False(player.EffectPlaying);
+    }
+
+    [Fact]
+    public void AHeldEffectHasNoDipsAndSwellsBackFromItsRelease()
+    {
+        var preview = new SoundPreview(HeldEffectTables());
+        preview.HoldEffect(0);
+        preview.RenderFrames(15);
+        for (var f = 0; f < 300; f++)
+        {
+            preview.RenderFrames(1);
+            Assert.Equal(255, preview.Envelope(2));
+        }
+
+        preview.ReleaseHeldEffects();
+        preview.RenderFrames(4);
+        var level = preview.Envelope(2);
+        Assert.InRange(level, 20, 240);
+
+        // The same through the player: held again while fading, the gate opens at once and the envelope registers stay.
+        var player = new SoundPlayer(HeldEffectTables());
+        player.HoldEffect(0);
+        Voice3Control(player, 20);
+        player.ReleaseHeldEffect(0);
+        Voice3Control(player, 4);
+        player.HoldEffect(0);
+        for (var f = 0; f < 100; f++)
+        {
+            player.Play();
+            Assert.Equal(0x11, player.Registers[14 + 4]);
+            Assert.Equal(0x80, player.Registers[14 + 5]);
+            Assert.Equal(0xf6, player.Registers[14 + 6]);
+        }
+    }
+
     [Fact]
     public void FilterAndPulseSweepsRun()
     {
@@ -323,7 +456,7 @@ public class SoundTests
     public void ExportHasThePlayerLabelsAndConstants()
     {
         var asm = SoundExporter.ToAssembly(SoundTables.Compile(Song.CreateDefault(), [SoundBank.CreateDefault()]), "x");
-        foreach (var label in new[] { "sound_init:", "sound_play:", "music_start:", "music_stop:", "sfx_play:", ".label SFX_SHOOT = 0", ".label SFX_PICKUP = 2", ".label SUBTUNE_MAIN = 0", "kp_detect1:" })
+        foreach (var label in new[] { "sound_init:", "sound_play:", "music_start:", "music_stop:", "sfx_play:", "sfx_hold:", "sfx_release:", ".label SFX_SHOOT = 0", ".label SFX_PICKUP = 2", ".label SUBTUNE_MAIN = 0", "kp_detect1:" })
         {
             Assert.Contains(label, asm);
         }

@@ -27,6 +27,9 @@ public sealed class SoundPlayer
     private readonly int[] _patPtr = new int[Slots], _ordBase = new int[Slots];
     private readonly byte[] _pending = new byte[3], _gateOff = new byte[3];
 
+    // Per voice: the effect sfx_hold asked for, the held one that is playing, and the last one started (all number + 1).
+    private readonly byte[] _hold = new byte[3], _held = new byte[3], _current = new byte[3];
+
     private byte _playing, _tick, _speed, _volume, _cutoff, _cutoffSpeed, _filterMode, _resonance;
     private int _freqOffset;
     private readonly bool _keepTempo;
@@ -119,7 +122,7 @@ public sealed class SoundPlayer
         Array.Clear(_param); Array.Clear(_vibDelay); Array.Clear(_vibCount); Array.Clear(_vibDir); Array.Clear(_pwSpeed); Array.Clear(_trig);
         Array.Clear(_rowWait); Array.Clear(_ordPos); Array.Clear(_filt); Array.Clear(_gateTimer); Array.Clear(_lengthTimer); Array.Clear(_prio);
         Array.Clear(_ctrl); Array.Clear(_ad); Array.Clear(_sr); Array.Clear(_slide); Array.Clear(_vib); Array.Clear(_pw); Array.Clear(_outFreq);
-        Array.Clear(_patPtr); Array.Clear(_ordBase); Array.Clear(_pending); Array.Clear(_gateOff); Array.Clear(Registers);
+        Array.Clear(_patPtr); Array.Clear(_ordBase); Array.Clear(_pending); Array.Clear(_gateOff); Array.Clear(_hold); Array.Clear(_held); Array.Clear(_current); Array.Clear(Registers);
         _playing = _tick = _speed = _cutoff = _cutoffSpeed = _filterMode = _resonance = 0;
         _volume = 15;
         _freqOffset = 0;
@@ -175,6 +178,76 @@ public sealed class SoundPlayer
         }
     }
 
+    /// <summary>sfx_hold: keep an effect sounding until <see cref="ReleaseHeldEffect"/>, and bring it back after another one has used its voice.</summary>
+    public void HoldEffect(int sfx)
+    {
+        if (sfx >= 0 && sfx < _t.SfxVoice.Length && _hold[_t.SfxVoice[sfx]] != sfx + 1)
+        {
+            SetHold(_t.SfxVoice[sfx], (byte)(sfx + 1));
+        }
+    }
+
+    /// <summary>sfx_release: let a held effect go. It plays its release and ends.</summary>
+    public void ReleaseHeldEffect(int sfx)
+    {
+        if (sfx >= 0 && sfx < _t.SfxVoice.Length && _hold[_t.SfxVoice[sfx]] == sfx + 1)
+        {
+            SetHold(_t.SfxVoice[sfx], 0);
+        }
+    }
+
+    /// <summary>Editor only: lets every held effect go, even one whose voice was edited while it sounded.</summary>
+    public void ReleaseHeldEffects()
+    {
+        for (var v = 0; v < 3; v++)
+        {
+            SetHold(v, 0);
+        }
+    }
+
+    private void SetHold(int voice, byte value)
+    {
+        // The old one is dropped if it was still waiting to start.
+        if (_hold[voice] == _pending[voice])
+        {
+            _pending[voice] = _gateOff[voice] = 0;
+        }
+
+        _hold[voice] = value;
+    }
+
+    /// <summary>
+    /// The effect to hold isn't the one being held: lets the old one go, then starts the new one if its voice is free or has
+    /// a lower priority effect. Otherwise it tries again next frame.
+    /// </summary>
+    private void HoldStep(int x)
+    {
+        var v = x - 3;
+        if (_held[v] != 0)
+        {
+            var old = _held[v] - 1;
+            _held[v] = _gate[x] = _gateTimer[x] = 0;
+            _lengthTimer[x] = (byte)Math.Max(1, _t.SfxLength[old] - _t.SfxGate[old]);
+            if (_pending[v] == 0)
+            {
+                _pending[v] = _hold[v];
+            }
+        }
+        else if (_pending[v] == 0)
+        {
+            if (_active[x] != 0 && _current[v] == _hold[v])
+            {
+                // Still fading out: open the gate again, so the attack carries on from the level it has reached.
+                _held[v] = _hold[v];
+                _gate[x] = 1;
+            }
+            else if (_active[x] == 0 || _prio[x] < _t.SfxPriority[_hold[v] - 1])
+            {
+                _pending[v] = _hold[v];
+            }
+        }
+    }
+
     /// <summary>sound_play: one frame (call 50 times a second on PAL, 60 on NTSC).</summary>
     public void Play()
     {
@@ -227,6 +300,11 @@ public sealed class SoundPlayer
 
         for (var x = 5; x >= 3; x--)
         {
+            if (_hold[x - 3] != _held[x - 3])
+            {
+                HoldStep(x);
+            }
+
             var p = _pending[x - 3];
             if (p == 0)
             {
@@ -256,6 +334,8 @@ public sealed class SoundPlayer
             _lengthTimer[x] = _t.SfxLength[y];
             _prio[x] = _t.SfxPriority[y];
             _active[x] = 1;
+            _current[x - 3] = p;
+            _held[x - 3] = _hold[x - 3] == p ? p : (byte)0;
             Trigger(x);
         }
 
@@ -269,7 +349,7 @@ public sealed class SoundPlayer
 
         for (var x = 5; x >= 3; x--)
         {
-            if (_active[x] == 0)
+            if (_active[x] == 0 || _held[x - 3] != 0)
             {
                 continue;
             }

@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Platform.Storage;
@@ -26,6 +27,7 @@ public sealed class SoundEditorView : UserControl, IAssetEditor
     private readonly ComboBox _voice = new() { ItemsSource = new[] { "1", "2", "3" }, Width = 70 };
     private readonly NumericUpDown _gate = SoundUi.Number(1, 255, 90), _length = SoundUi.Number(1, 255, 90), _slide = SoundUi.Number(-255, 255, 100), _priority = SoundUi.Number(0, 255, 90);
     private readonly CheckBox _autoPlay = new() { Content = "Play on change", IsChecked = true };
+    private readonly ToggleButton _hold = new() { Content = "Hold", Margin = new Thickness(0, 2, 6, 2) };
     private readonly TextBlock _info = new() { Opacity = 0.75, Margin = new Thickness(8, 4), TextWrapping = Avalonia.Media.TextWrapping.Wrap };
     private readonly InstrumentPanel _instrument = new();
     private readonly List<string> _undo = [];
@@ -68,7 +70,9 @@ public sealed class SoundEditorView : UserControl, IAssetEditor
     {
         var actions = new WrapPanel { Margin = new Thickness(8, 6, 8, 0) };
         actions.Children.Add(SoundUi.Button("Play", "Play the effect (Space)", PlayCurrent));
-        actions.Children.Add(SoundUi.Button("Stop", "Silence (Esc)", () => _preview.Silence()));
+        actions.Children.Add(SoundUi.Button("Stop", "Silence (Esc)", StopPlaying));
+        ToolTip.SetTip(_hold, "Keep the effect sounding, as sfx_hold does in a game. Click again to release it.");
+        actions.Children.Add(_hold);
         actions.Children.Add(_autoPlay);
         actions.Children.Add(new Separator { Width = 12 });
         actions.Children.Add(SoundUi.Button("New", "Add a sound effect", () => AddEffect(new SoundEffect { Name = "sfx" + (_bank.Effects.Count + 1) })));
@@ -126,6 +130,17 @@ public sealed class SoundEditorView : UserControl, IAssetEditor
 
     private void Wire()
     {
+        _hold.IsCheckedChanged += (_, _) =>
+        {
+            if (_hold.IsChecked == true)
+            {
+                PlayCurrent();
+            }
+            else
+            {
+                _preview.ReleaseHeldEffects();
+            }
+        };
         _list.SelectionChanged += (_, _) =>
         {
             if (!_updating)
@@ -158,7 +173,7 @@ public sealed class SoundEditorView : UserControl, IAssetEditor
             }
             else if (e.Key == Key.Escape)
             {
-                _preview.Silence();
+                StopPlaying();
                 e.Handled = true;
             }
         }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
@@ -185,8 +200,27 @@ public sealed class SoundEditorView : UserControl, IAssetEditor
         if (_list.SelectedIndex >= 0)
         {
             AudioOutput.Shared.Source = _preview;
-            _preview.PlayEffect(_list.SelectedIndex);
+            if (_hold.IsChecked == true)
+            {
+                _preview.HoldEffect(_list.SelectedIndex);
+            }
+            else
+            {
+                _preview.PlayEffect(_list.SelectedIndex);
+            }
         }
+    }
+
+    internal void SetHold(bool on) => _hold.IsChecked = on;
+
+    internal void Select(int index) => _list.SelectedIndex = index;
+
+    internal bool IsHolding => _hold.IsChecked == true;
+
+    private void StopPlaying()
+    {
+        _hold.IsChecked = false;
+        _preview.Silence();
     }
 
     private void FillList(int select)
@@ -201,8 +235,9 @@ public sealed class SoundEditorView : UserControl, IAssetEditor
     private void LoadFields()
     {
         var e = Current;
+        _hold.IsChecked = false;
         _updating = true;
-        foreach (var c in new Control[] { _name, _note, _voice, _gate, _length, _slide, _priority })
+        foreach (var c in new Control[] { _hold, _name, _note, _voice, _gate, _length, _slide, _priority })
         {
             c.IsEnabled = e is not null;
         }
@@ -228,7 +263,7 @@ public sealed class SoundEditorView : UserControl, IAssetEditor
     {
         var audio = AudioOutput.Shared;
         var id = _list.SelectedItem as string;
-        _info.Text = (id is null ? "Add an effect with New." : $"In code: lda #{id} / jsr sfx_play (after jsr sound_init, and jsr sound_play once per frame). ")
+        _info.Text = (id is null ? "Add an effect with New." : $"In code: lda #{id} / jsr sfx_play, or sfx_hold and sfx_release (after jsr sound_init, and jsr sound_play once per frame). ")
             + $"{_bank.Effects.Count} effects." + (audio.Available ? "" : " " + audio.Error);
     }
 
