@@ -30,8 +30,17 @@ The same instrument panel is used in the [tracker](tracker.md):
 ## Playing
 
 - **Space** plays the effect, **Esc** silences it. With **Play on change** on, every change plays at once.
+- **Hold** keeps the effect sounding, as `sfx_hold` does in a game. Click it again to hear the release.
 - Sound comes from KickStudio's built-in SID emulator, running a C# twin of the same player your game uses.
 - **Export WAV** saves the effect as a .wav file.
 - **New**, **Duplicate**, **Up**, **Down** and **Delete** manage the list. Ctrl+Z and Ctrl+Y undo and redo.
+
+## Held effects
+
+A game can hold any effect for as long as it needs, such as an engine or a lift, with `sfx_hold` and `sfx_release`. While it is held:
+
+- **Attack** fades it in, and it stays at the **sustain** level. Sustain 0 falls silent.
+- **Gate frames** doesn't matter. After `sfx_release` the effect keeps the voice for **Length frames** minus **Gate frames**, so make that long enough for the **release** to fade out: release 9 takes 750 ms, about 38 frames on PAL.
+- The wave program should **Loop to step** or stay on its last step, and **Slide** should be 0, because a slide never stops. Use vibrato or a pulse sweep for movement.
 
 In your code: `lda #SFX_SHOOT` / `jsr sfx_play`. See [Sound player in your code](sound-player.md).

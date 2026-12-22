@@ -1,6 +1,6 @@
 # Sound player in your code
 
-When a project has a song or a sound effects bank, every build writes `build/gen/sound.asm`: the KickStudio sound player (about 1.4 KB of code, at most about 2,300 cycles a frame) with all music and effects. `assets.asm` imports it.
+When a project has a song or a sound effects bank, every build writes `build/gen/sound.asm`: the KickStudio sound player (about 1.6 KB of code, at most about 3,000 cycles a frame) with all music and effects. `assets.asm` imports it.
 
 ## Routines
 
@@ -11,8 +11,10 @@ When a project has a song or a sound effects bank, every build writes `build/gen
 | `music_start` | `lda #SUBTUNE_MAIN` / `jsr music_start`: starts a tune from the top |
 | `music_stop` | `jsr music_stop`: stops the music. Its notes get the shortest release, so a long release doesn't ring on. Sound effects carry on |
 | `sfx_play` | `lda #SFX_SHOOT` / `jsr sfx_play`: the next `sound_play` gates its voice off, and the one after starts the effect |
+| `sfx_hold` | `lda #SFX_HUM` / `jsr sfx_hold`: starts the effect and keeps it sounding until `sfx_release`. See [Held effects](#held-effects) |
+| `sfx_release` | `lda #SFX_HUM` / `jsr sfx_release`: lets the held effect go, so it fades out with its release. Does nothing if that effect isn't held |
 
-All of them change A, X and Y. Save X and Y first if your code keeps loop counters in them. `music_start` and `sfx_play` are safe to call while the interrupt plays.
+All of them change A, X and Y. Save X and Y first if your code keeps loop counters in them. `music_start`, `sfx_play`, `sfx_hold` and `sfx_release` are safe to call while the interrupt plays.
 
 ## Constants
 
@@ -62,6 +64,27 @@ Play an effect from your game code:
 ```
 
 An effect takes its voice from the music, plays for its length, then gives the voice back. Before it starts, the voice gets one frame of gate off with attack, decay, sustain and release at 0, so the note that was playing stops cleanly and the effect's attack always starts from silence (a hard restart, the same one the music does before its notes). A new effect only cuts off a playing one on the same voice if its priority is the same or higher.
+
+## Held effects
+
+`sfx_play` effects end after their length. For a sound that lasts as long as something happens in the game, such as an engine, a lift or a siren, hold the effect instead:
+
+```
+        lda #SFX_HUM
+        jsr sfx_hold        // when the lift starts
+
+        lda #SFX_HUM
+        jsr sfx_release     // when it stops
+```
+
+The attack fades the sound in, it stays at the sustain level while it is held, and the release fades it out. Any effect can be held; see [Sound effects editor](sound-effects.md#held-effects) for the settings that suit one.
+
+- Calling `sfx_hold` again for the effect that is held changes nothing, so you can call it every frame while the lift moves.
+- If another effect takes the voice, the held one comes back when that effect ends, unless you released it in the meantime.
+- If the voice is busy with an effect of the same or a higher priority when you call `sfx_hold`, the held effect starts when that one ends.
+- Holding it again while it is still fading out swells it back up from where it is, without a gap.
+- Each voice holds one effect. Holding another on the same voice lets the first one go.
+- `music_start` and `music_stop` leave held effects alone. `sound_init` drops them.
 
 ## PAL and NTSC
 

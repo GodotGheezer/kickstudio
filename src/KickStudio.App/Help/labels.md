@@ -126,6 +126,8 @@ The multiplexer (`multiplexer.asm`, written when the project has a sprite sheet;
 | `music_start` | A = tune number |
 | `music_stop` | Stops the music |
 | `sfx_play` | A = effect number |
+| `sfx_hold` | A = effect number. Keeps it sounding until `sfx_release` |
+| `sfx_release` | A = effect number. Lets the held effect fade out |
 | `SFX_ITEM` | Each effect's number |
 | `SUBTUNE_ITEM` | Each tune's number |
 | `SOUND_SFX_COUNT`, `SOUND_SUBTUNES` | Counts |

@@ -431,6 +431,19 @@ public sealed class SoundPreview
 
     public void PlayEffect(int sfx) { lock (_lock) { _player.PlayEffect(sfx); } }
 
+    /// <summary>Starts an effect from the top and holds it until <see cref="ReleaseHeldEffects"/>. Any other held effect is let go.</summary>
+    public void HoldEffect(int sfx)
+    {
+        lock (_lock)
+        {
+            _player.ReleaseHeldEffects();
+            _player.HoldEffect(sfx);
+            _player.PlayEffect(sfx);
+        }
+    }
+
+    public void ReleaseHeldEffects() { lock (_lock) { _player.ReleaseHeldEffects(); } }
+
     /// <summary>Silences everything at once.</summary>
     public void Silence()
     {

@@ -54,6 +54,44 @@ internal static class PlayerSource
                 sta kp_pend,x
                 rts
 
+        // ---- sfx_hold: A = sound effect number. Keeps the effect sounding until sfx_release, and brings it back after
+        // another effect has used its voice. Calling it again while the effect is held changes nothing.
+        sfx_hold:
+                tay
+                ldx kp_sfx_voice,y
+                iny
+                tya
+                cmp kp_hold,x
+                bne kp_sethold
+                rts
+
+        // ---- sfx_release: A = sound effect number. Lets a held effect go: it plays its release and ends.
+        sfx_release:
+                tay
+                ldx kp_sfx_voice,y
+                iny
+                tya
+                cmp kp_hold,x
+                bne kp_sethold_done
+                lda #0
+        kp_sethold:
+                // Sets voice X's held effect. The old one is dropped if it was still waiting to start.
+                php
+                sei
+                tay
+                lda kp_hold,x
+                cmp kp_pend,x
+                bne kp_sethold_store
+                lda #0
+                sta kp_pend,x
+                sta kp_gateoff,x
+        kp_sethold_store:
+                tya
+                sta kp_hold,x
+                plp
+        kp_sethold_done:
+                rts
+
         // ---- music_start: A = subtune number. Starts the tune from the top.
         music_start:
                 php
@@ -162,6 +200,11 @@ internal static class PlayerSource
         kp_sfxstart:
                 ldx #5
         kp_sfxloop:
+                lda kp_hold-3,x
+                cmp kp_held-3,x
+                beq kp_sfxpend
+                jsr kp_holdstep
+        kp_sfxpend:
                 ldy kp_pend-3,x
                 beq kp_sfxnext
                 dey
@@ -201,11 +244,21 @@ internal static class PlayerSource
                 sta kp_prio,x
                 lda #1
                 sta kp_active,x
+                iny
+                tya
+                sta kp_cur-3,x
+                cmp kp_hold-3,x
+                beq kp_sfxheld
+                lda #0
+        kp_sfxheld:
+                sta kp_held-3,x
                 jsr kp_trigger
         kp_sfxnext:
                 dex
                 cpx #3
-                bcs kp_sfxloop
+                bcc kp_sfxdone
+                jmp kp_sfxloop
+        kp_sfxdone:
 
                 ldx #5
         kp_slotloop:
@@ -226,6 +279,8 @@ internal static class PlayerSource
         kp_timerloop:
                 lda kp_active,x
                 beq kp_timernext
+                lda kp_held-3,x
+                bne kp_timernext
                 lda kp_gatet,x
                 beq kp_timerlen
                 dec kp_gatet,x
@@ -300,6 +355,53 @@ internal static class PlayerSource
                 lda kp_fmode
                 ora kp_volume
                 sta $d418
+                rts
+
+        // Effect slot X: the effect to hold (kp_hold) isn't the one being held (kp_held). Lets the old one go, then starts
+        // the new one if its voice is free or has a lower priority effect; otherwise it tries again next frame.
+        kp_holdstep:
+                ldy kp_held-3,x
+                beq kp_holdnew
+                lda #0
+                sta kp_held-3,x
+                sta kp_gate,x
+                sta kp_gatet,x
+                lda kp_sfx_len-1,y
+                sec
+                sbc kp_sfx_gate-1,y
+                beq kp_holdmin
+                bcs kp_holdlen
+        kp_holdmin:
+                lda #1
+        kp_holdlen:
+                sta kp_lent,x
+                ldy kp_pend-3,x
+                bne kp_holddone
+                lda kp_hold-3,x
+                sta kp_pend-3,x
+                rts
+        kp_holdnew:
+                ldy kp_pend-3,x
+                bne kp_holddone
+                tay
+                lda kp_active,x
+                beq kp_holdqueue
+                tya
+                cmp kp_cur-3,x
+                beq kp_holdresume
+                lda kp_prio,x
+                cmp kp_sfx_prio-1,y
+                bcs kp_holddone
+        kp_holdqueue:
+                tya
+                sta kp_pend-3,x
+                rts
+        kp_holdresume:
+                // Still fading out: open the gate again, so the attack carries on from the level it has reached.
+                sta kp_held-3,x
+                lda #1
+                sta kp_gate,x
+        kp_holddone:
                 rts
 
         // Reads the order list of slot X until it reaches a pattern.

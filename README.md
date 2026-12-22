@@ -19,7 +19,7 @@ Phases 1 to 4 (the code loop, the debugger, the graphics editors, and sound and 
 | PETSCII screens | Screens in the ROM fonts or a project charset, with drawing and text tools, and a show macro | [Screens](src/KickStudio.App/Help/screens.md) |
 | Bitmaps | Hires, multicolour, FLI and AFLI pictures, a picture converter with dithering, and Koala and Art Studio files | [Bitmaps](src/KickStudio.App/Help/bitmaps.md) |
 | Sound effects and music | An effects editor and a three-voice tracker, played through a built-in SID emulator, with WAV and `.sid` export | [Sound effects](src/KickStudio.App/Help/sound-effects.md), [Tracker](src/KickStudio.App/Help/tracker.md) |
-| Sound player | A 6502 player (about 1.4 KB) for your game's music and effects, on PAL and NTSC | [Sound player](src/KickStudio.App/Help/sound-player.md) |
+| Sound player | A 6502 player (about 1.6 KB) for your game's music and effects, on PAL and NTSC | [Sound player](src/KickStudio.App/Help/sound-player.md) |
 | Generated code | Every asset becomes Kick Assembler data with labels and macros on each build, and `hardware.asm` names the C64's registers | [Assets](src/KickStudio.App/Help/assets.md), [Labels](src/KickStudio.App/Help/labels.md) |
 
 Three samples in `examples` show it all working together: Nebula Guard (`sample-game`, a one-screen shooter), Cave Runner (`scroll-sample`, a sideways scroller on a D64) and Swarm (`sprite-swarm`, the multiplexer). All three run on PAL and NTSC.

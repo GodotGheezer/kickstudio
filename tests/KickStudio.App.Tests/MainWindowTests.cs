@@ -904,6 +904,24 @@ public class MainWindowTests
             editor.Preview.Render(samples);
             Assert.Contains(samples, s => Math.Abs(s) > 0.01f);
 
+            // Hold keeps the effect going past its length, until it is switched off.
+            editor.SetHold(true);
+            editor.Preview.RenderFrames(400);
+            Assert.True(editor.Preview.EffectPlaying);
+            editor.SetHold(false);
+            editor.Preview.RenderFrames(260);
+            Assert.False(editor.Preview.EffectPlaying);
+
+            // Playing it again while held keeps it held; choosing another effect lets it go.
+            editor.SetHold(true);
+            editor.PlayCurrent();
+            editor.Preview.RenderFrames(400);
+            Assert.True(editor.Preview.EffectPlaying);
+            editor.Select(1);
+            Assert.False(editor.IsHolding);
+            editor.Preview.RenderFrames(260);
+            Assert.False(editor.Preview.EffectPlaying);
+
             editor.Save();
             Assert.False(editor.IsDirty);
             Assert.Equal(3, KickStudio.Core.Sound.SoundBank.Load(editor.FilePath).Effects.Count);

@@ -7,7 +7,7 @@ namespace KickStudio.Core.Sound;
 /// <summary>
 /// Writes the sound player and its data as one Kick Assembler include. Labels for game code: <c>sound_init</c>,
 /// <c>sound_play</c> (once per frame), <c>music_start</c> (A = subtune), <c>music_stop</c>, <c>sfx_play</c> (A = effect),
-/// and the constants <c>SFX_name</c> and <c>SUBTUNE_name</c>.
+/// <c>sfx_hold</c> and <c>sfx_release</c> (A = effect, for one that sounds until it is released), and the constants <c>SFX_name</c> and <c>SUBTUNE_name</c>.
 /// </summary>
 public static class SoundExporter
 {
@@ -17,7 +17,7 @@ public static class SoundExporter
     public const int DefaultZeroPage = 0xfb;
 
     /// <summary>Roughly the code size, for skipping reserved memory before the exact size is known.</summary>
-    public const int CodeSize = 1450;
+    public const int CodeSize = 1670;
 
     public static string ToAssembly(SoundTables t, string sourceDescription, string? address = null, int zeroPage = DefaultZeroPage, bool importOnce = true)
     {
@@ -33,6 +33,7 @@ public static class SoundExporter
         sb.AppendLine("// The KickStudio sound player. Call sound_init once, then sound_play once per frame (from your raster interrupt).");
         sb.AppendLine("//   lda #SUBTUNE_MAIN / jsr music_start    start a tune        jsr music_stop    stop it");
         sb.AppendLine("//   lda #SFX_SHOOT / jsr sfx_play          play a sound effect on its voice (it takes the voice from the music)");
+        sb.AppendLine("//   lda #SFX_SHOOT / jsr sfx_hold          keep an effect sounding until lda #SFX_SHOOT / jsr sfx_release");
         Line($"// Timing: {t.Timing switch { VideoTiming.Pal => "PAL note table", VideoTiming.Ntsc => "NTSC note table", _ => "picks the PAL or NTSC note table in sound_init" }}.");
         if (t.KeepPalTempo && t.Timing != VideoTiming.Pal)
         {
@@ -138,6 +139,9 @@ public static class SoundExporter
         sb.AppendLine("kp_tmp: .byte 0, 0");
         sb.AppendLine("kp_pend: .byte 0, 0, 0");
         sb.AppendLine("kp_gateoff: .byte 0, 0, 0");
+        sb.AppendLine("kp_hold: .byte 0, 0, 0");
+        sb.AppendLine("kp_held: .byte 0, 0, 0");
+        sb.AppendLine("kp_cur: .byte 0, 0, 0");
         sb.AppendLine("kp_vars_end:");
         return sb.ToString();
     }
