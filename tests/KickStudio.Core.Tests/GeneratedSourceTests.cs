@@ -14,7 +14,16 @@ public sealed class GeneratedSourceTests
         { "bitmap", BitmapExporter.ToAssembly(new C64Bitmap(), "pic", new BitmapExporter.Files("a.bin", "b.bin", "c.bin"), "x") },
         { "fli", BitmapExporter.ToAssembly(new C64Bitmap { Mode = BitmapMode.Fli }, "pic", new BitmapExporter.Files("a.bin", "b.bin", "c.bin"), "x") },
         { "sound", SoundExporter.ToAssembly(SoundTables.Compile(new Song(), []), "x") },
+        { "shared sound", SoundExporter.ToSharedAssembly(Songs(), [], "x") },
+        { "song", Songs()[0].ToAssembly("a.prg", "x") },
     };
+
+    private static SongData[] Songs()
+    {
+        SongData[] songs = [new(Song.CreateDefault(), "a"), new(Song.CreateDefault(), "b")];
+        SongData.NameTunes(songs);
+        return songs;
+    }
 
     [Theory]
     [MemberData(nameof(AssetSources))]

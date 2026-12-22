@@ -8,6 +8,7 @@ namespace KickStudio.Core.Sound;
 /// Writes the sound player and its data as one Kick Assembler include. Labels for game code: <c>sound_init</c>,
 /// <c>sound_play</c> (once per frame), <c>music_start</c> (A = subtune), <c>music_stop</c>, <c>sfx_play</c> (A = effect),
 /// <c>sfx_hold</c> and <c>sfx_release</c> (A = effect, for one that sounds until it is released), and the constants <c>SFX_name</c> and <c>SUBTUNE_name</c>.
+/// With several songs, the include has the player and the effects only (<see cref="ToSharedAssembly"/>), and each song is a <see cref="SongData"/>.
 /// </summary>
 public static class SoundExporter
 {
@@ -19,7 +20,21 @@ public static class SoundExporter
     /// <summary>Roughly the code size, for skipping reserved memory before the exact size is known.</summary>
     public const int CodeSize = 1670;
 
-    public static string ToAssembly(SoundTables t, string sourceDescription, string? address = null, int zeroPage = DefaultZeroPage, bool importOnce = true)
+    /// <summary>What music_select and the longer music_start add to <see cref="CodeSize"/>.</summary>
+    public const int SelectCodeSize = 260;
+
+    public static string ToAssembly(SoundTables t, string sourceDescription, string? address = null, int zeroPage = DefaultZeroPage, bool importOnce = true) =>
+        Write(t, null, sourceDescription, address, zeroPage, importOnce);
+
+    /// <summary>
+    /// The player and the sound effects for a project with several songs. No song data is in it: music_select says where a
+    /// song is, and music_start plays from there. Every song's tune numbers and sizes are, so code can use them for songs
+    /// that are still on disk.
+    /// </summary>
+    public static string ToSharedAssembly(IReadOnlyList<SongData> songs, IEnumerable<SoundBank> banks, string sourceDescription) =>
+        Write(SoundTables.CompileShared(songs.Select(s => s.Tables).ToList(), banks), songs, sourceDescription, null, DefaultZeroPage, true);
+
+    private static string Write(SoundTables t, IReadOnlyList<SongData>? songs, string sourceDescription, string? address, int zeroPage, bool importOnce)
     {
         var sb = new StringBuilder();
         void Line(FormattableString s) => sb.AppendLine(s.ToString(CultureInfo.InvariantCulture));
@@ -31,7 +46,17 @@ public static class SoundExporter
         }
 
         sb.AppendLine("// The KickStudio sound player. Call sound_init once, then sound_play once per frame (from your raster interrupt).");
-        sb.AppendLine("//   lda #SUBTUNE_MAIN / jsr music_start    start a tune        jsr music_stop    stop it");
+        if (songs is null)
+        {
+            sb.AppendLine("//   lda #SUBTUNE_MAIN / jsr music_start    start a tune        jsr music_stop    stop it");
+        }
+        else
+        {
+            sb.AppendLine("//   lda #<song / ldx #>song / jsr music_select    choose the song at that address, in memory or just loaded");
+            Line($"//   lda #{songs[0].TuneLabels[0]} / jsr music_start    start one of its tunes        jsr music_stop    stop it");
+            sb.AppendLine("// The songs are not in this file or in assets.asm. For each one, #import its .song.asm or load its .prg from disk.");
+        }
+
         sb.AppendLine("//   lda #SFX_SHOOT / jsr sfx_play          play a sound effect on its voice (it takes the voice from the music)");
         sb.AppendLine("//   lda #SFX_SHOOT / jsr sfx_hold          keep an effect sounding until lda #SFX_SHOOT / jsr sfx_release");
         Line($"// Timing: {t.Timing switch { VideoTiming.Pal => "PAL note table", VideoTiming.Ntsc => "NTSC note table", _ => "picks the PAL or NTSC note table in sound_init" }}.");
@@ -46,16 +71,41 @@ public static class SoundExporter
             Line($".label SFX_{sfxIds[i].ToUpperInvariant()} = {i}");
         }
 
-        var tuneIds = AssetNames.UniqueIdentifiers(t.SubtuneNames);
-        for (var i = 0; i < tuneIds.Count; i++)
+        if (songs is null)
         {
-            Line($".label SUBTUNE_{tuneIds[i].ToUpperInvariant()} = {i}");
+            var tuneIds = AssetNames.UniqueIdentifiers(t.SubtuneNames);
+            for (var i = 0; i < tuneIds.Count; i++)
+            {
+                Line($".label SUBTUNE_{tuneIds[i].ToUpperInvariant()} = {i}");
+            }
+
+            Line($".label SOUND_SFX_COUNT = {sfxIds.Count}");
+            Line($".label SOUND_SUBTUNES = {tuneIds.Count}");
+        }
+        else
+        {
+            Line($".label SOUND_SFX_COUNT = {sfxIds.Count}");
+            foreach (var song in songs)
+            {
+                for (var i = 0; i < song.TuneLabels.Count; i++)
+                {
+                    Line($".label {song.TuneLabels[i]} = {i}");
+                }
+
+                var upper = "SONG_" + song.Id.ToUpperInvariant();
+                Line($".label {upper}_TUNES = {song.TuneLabels.Count}");
+                Line($".label {upper}_SIZE = {song.Bytes.Length}");
+                if (song.Address is { } fixedAddress)
+                {
+                    Line($".label {upper}_ADDRESS = ${fixedAddress:x4}");
+                }
+            }
+
+            Line($".label SOUND_MAX_SONG_SIZE = {songs.Max(s => s.Bytes.Length)}          // bytes to reserve for any one of the songs");
         }
 
-        Line($".label SOUND_SFX_COUNT = {sfxIds.Count}");
-        Line($".label SOUND_SUBTUNES = {tuneIds.Count}");
         sb.AppendLine();
-        var size = CodeSize + DataSize(t);
+        var size = CodeSize + (songs is null ? 0 : SelectCodeSize) + DataSize(t);
         if (AssetNames.TryParseAddress(address, out var at))
         {
             Line($"* = ${at:x4} \"sound player\"");
@@ -74,6 +124,8 @@ public static class SoundExporter
         // Source files may have CRLF line ends (Windows checkouts), so replace the marker with and without its newline.
         var tempoCode = tempo ? PlayerSource.Tempo + "\n" : "";
         code = code.Replace("TEMPO\n", tempoCode, StringComparison.Ordinal).Replace("TEMPO", tempoCode, StringComparison.Ordinal);
+        code = code.Replace("MUSICSTART", songs is null ? PlayerSource.MusicStart : PlayerSource.MusicStartSelected.Replace("INSTRUMENTTABLES", CopyTargets(), StringComparison.Ordinal), StringComparison.Ordinal);
+        code = code.Replace("PATTERNPTR", songs is null ? PlayerSource.PatternPointer : PlayerSource.PatternPointerSelected, StringComparison.Ordinal);
         sb.AppendLine(code);
         sb.AppendLine();
 
@@ -87,26 +139,11 @@ public static class SoundExporter
         Bytes(sb, "kp_freq_lo", freq.Select(f => (byte)f));
         Bytes(sb, "kp_freq_hi", freq.Select(f => (byte)(f >> 8)));
 
-        Bytes(sb, "kp_i_ad", t.Ad);
-        Bytes(sb, "kp_i_sr", t.Sr);
-        Bytes(sb, "kp_i_wave", t.WaveStart);
-        Bytes(sb, "kp_i_pwlo", t.PwLo);
-        Bytes(sb, "kp_i_pwhi", t.PwHi);
-        Bytes(sb, "kp_i_pwspd", t.PwSpeed);
-        Bytes(sb, "kp_i_pwminlo", t.PwMinLo);
-        Bytes(sb, "kp_i_pwminhi", t.PwMinHi);
-        Bytes(sb, "kp_i_pwmaxlo", t.PwMaxLo);
-        Bytes(sb, "kp_i_pwmaxhi", t.PwMaxHi);
-        Bytes(sb, "kp_i_filter", t.Filter);
-        Bytes(sb, "kp_i_res", t.Resonance);
-        Bytes(sb, "kp_i_cutoff", t.Cutoff);
-        Bytes(sb, "kp_i_cutspd", t.CutoffSpeed);
-        Bytes(sb, "kp_i_vdelay", t.VibDelay);
-        Bytes(sb, "kp_i_vspeed", t.VibSpeed);
-        Bytes(sb, "kp_i_vdepth", t.VibDepth);
-        Bytes(sb, "kp_wt_wave", t.WtWave);
-        Bytes(sb, "kp_wt_note", t.WtNote);
-        Bytes(sb, "kp_wt_next", t.WtNext);
+        foreach (var (name, values) in InstrumentTables(t))
+        {
+            Bytes(sb, name, values);
+        }
+
         Bytes(sb, "kp_sfx_ins", t.SfxInstrument);
         Bytes(sb, "kp_sfx_note", t.SfxNote);
         Bytes(sb, "kp_sfx_voice", t.SfxVoice);
@@ -115,12 +152,15 @@ public static class SoundExporter
         Bytes(sb, "kp_sfx_cmd", t.SfxCommand);
         Bytes(sb, "kp_sfx_param", t.SfxParam);
         Bytes(sb, "kp_sfx_prio", t.SfxPriority);
-        Bytes(sb, "kp_sub_speed", t.SubtuneSpeed);
-        Words(sb, "kp_sub_lo", "<", t.OrderOffsets);
-        Words(sb, "kp_sub_hi", ">", t.OrderOffsets);
-        Words(sb, "kp_pat_lo", "<", t.PatternOffsets);
-        Words(sb, "kp_pat_hi", ">", t.PatternOffsets);
-        Bytes(sb, "kp_data", t.Data);
+        if (songs is null)
+        {
+            Bytes(sb, "kp_sub_speed", t.SubtuneSpeed);
+            Words(sb, "kp_sub_lo", "<", t.OrderOffsets);
+            Words(sb, "kp_sub_hi", ">", t.OrderOffsets);
+            Words(sb, "kp_pat_lo", "<", t.PatternOffsets);
+            Words(sb, "kp_pat_hi", ">", t.PatternOffsets);
+            Bytes(sb, "kp_data", t.Data);
+        }
 
         sb.AppendLine("// Player variables (cleared by sound_init).");
         sb.AppendLine("kp_vars:");
@@ -149,6 +189,38 @@ public static class SoundExporter
     public static int DataSize(SoundTables t) =>
         (t.Timing == VideoTiming.Auto ? 384 : 192) + (t.InstrumentCount * 17) + (t.WtWave.Length * 3) + (t.SfxNames.Count * 8)
         + t.SubtuneSpeed.Length + (t.OrderOffsets.Length * 2) + (t.PatternOffsets.Length * 2) + t.Data.Length + 240;
+
+    /// <summary>The 17 instrument tables, then the 3 wave program tables, in the order song data has them and music_start copies them.</summary>
+    internal static (string Name, byte[] Values)[] InstrumentTables(SoundTables t) =>
+    [
+        ("kp_i_ad", t.Ad),
+        ("kp_i_sr", t.Sr),
+        ("kp_i_wave", t.WaveStart),
+        ("kp_i_pwlo", t.PwLo),
+        ("kp_i_pwhi", t.PwHi),
+        ("kp_i_pwspd", t.PwSpeed),
+        ("kp_i_pwminlo", t.PwMinLo),
+        ("kp_i_pwminhi", t.PwMinHi),
+        ("kp_i_pwmaxlo", t.PwMaxLo),
+        ("kp_i_pwmaxhi", t.PwMaxHi),
+        ("kp_i_filter", t.Filter),
+        ("kp_i_res", t.Resonance),
+        ("kp_i_cutoff", t.Cutoff),
+        ("kp_i_cutspd", t.CutoffSpeed),
+        ("kp_i_vdelay", t.VibDelay),
+        ("kp_i_vspeed", t.VibSpeed),
+        ("kp_i_vdepth", t.VibDepth),
+        ("kp_wt_wave", t.WtWave),
+        ("kp_wt_note", t.WtNote),
+        ("kp_wt_next", t.WtNext),
+    ];
+
+    private static string CopyTargets()
+    {
+        var names = InstrumentTables(new SoundTables()).Select(x => x.Name).ToList();
+        string List(string part) => string.Join("\n", names.Chunk(5).Select(c => "        .byte " + string.Join(", ", c.Select(n => part + n))));
+        return $"kp_ms_lo:\n{List("<")}\nkp_ms_hi:\n{List(">")}";
+    }
 
     private static void Bytes(StringBuilder sb, string label, IEnumerable<byte> values)
     {

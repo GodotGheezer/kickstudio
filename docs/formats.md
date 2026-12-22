@@ -135,7 +135,7 @@ A bank has `effects`, a list of effects. An **effect** has:
 | --- | --- | --- | --- |
 | `timing` | `"auto"`, `"pal"`, `"ntsc"` | `"auto"` | Note table |
 | `keepPalTempo` | boolean | `true` | Skip every sixth frame on NTSC |
-| `address` | address | automatic | Where the player and its data go |
+| `address` | address | automatic | Where the player and its data go. In a project with several songs, where this song's data goes |
 | `title`, `author`, `released` | string | left out | For `.sid` export |
 | `instruments` | instrument[] | `[]` | Shared by every tune |
 | `patterns` | pattern[] | `[]` | |
@@ -144,6 +144,21 @@ A bank has `effects`, a list of effects. An **effect** has:
 A **pattern** has `name` and `rows`. A **row** has `note` (-1 for none, -2 for note off, otherwise 0 to 95), `instrument` (an index, or -1 to keep the voice's instrument), `command` (0 to 15) and `param` (0 to 255). The commands are listed on the [tracker help page](../src/KickStudio.App/Help/tracker.md#commands).
 
 A **subtune** has `name`, `speed` (frames per row at the start, default 6), `orders` (three lists, one per voice, of `{ "pattern": index, "transpose": semitones }`) and `loop` (three order-step indexes to jump back to at the end, or -1 to stop that voice).
+
+### Song data on the C64
+
+In a project with several songs, the build writes each one as `build/gen/name.prg`: a 2-byte load address, then a block that works at any address. Words are low byte first, and offsets count from the start of the block (after the load address).
+
+| Offset | Size | Meaning |
+| --- | --- | --- |
+| 0 | 1 | Number of instruments |
+| 1 | 1 | Number of wave steps (0 is 256) |
+| 2 | 2 | Offset of the pattern offsets' low bytes |
+| 4 | 2 | Offset of the pattern offsets' high bytes |
+| 6 | 2 | Offset of the tunes: 7 bytes each, the speed and then the offset of each voice's order list |
+| 8 | | 17 instrument tables (one byte per instrument each), then 3 wave tables (one byte per step each) |
+
+The player and the song files must come from the same build, because the player has room for the instruments of the largest song.
 
 ## Instrument
 

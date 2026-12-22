@@ -56,7 +56,7 @@ public partial class MainWindow
 
         if (path.EndsWith(Song.Extension, StringComparison.OrdinalIgnoreCase))
         {
-            return new SongEditorView(path, AssembleStandaloneAsync);
+            return new SongEditorView(path, AssembleStandaloneAsync, () => _project is null ? null : AssetPipeline.SongId(_project, path));
         }
 
         return new SpriteEditorView(path);
@@ -441,13 +441,6 @@ public partial class MainWindow
 
     private async void OnNewSong(object? sender, RoutedEventArgs e)
     {
-        if (_project is not null && AssetPipeline.FindAssets(_project, Song.Extension).FirstOrDefault() is { } existing)
-        {
-            SetStatus($"The project already has a song ({Path.GetFileName(existing)}). A song holds several tunes: add one with New tune in the tracker.");
-            OpenFile(existing);
-            return;
-        }
-
         if (await PickNewAsset("New song: type a name such as music", "music", "Song", Song.Extension) is { } path)
         {
             CreateSong(path);
@@ -514,7 +507,9 @@ public partial class MainWindow
 
         RefreshFileList();
         OpenFile(path);
-        SetStatus($"Created {Path.GetFileName(path)}. In code: jsr sound_init, lda #SUBTUNE_MAIN / jsr music_start, then jsr sound_play every frame.");
+        SetStatus(_project is not null && AssetPipeline.SongId(_project, path) is { } id
+            ? $"Created {Path.GetFileName(path)}. With several songs, tune numbers have the song's name (SUBTUNE_{id.ToUpperInvariant()}_MAIN) and code picks a song with music_select: press F1 for how."
+            : $"Created {Path.GetFileName(path)}. In code: jsr sound_init, lda #SUBTUNE_MAIN / jsr music_start, then jsr sound_play every frame.");
     }
 
     /// <summary>Assembles a stand-alone source (such as a .sid player) with the configured Kick Assembler.</summary>

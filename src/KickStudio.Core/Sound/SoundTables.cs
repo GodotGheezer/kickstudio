@@ -214,6 +214,49 @@ public sealed class SoundTables
         return t;
     }
 
+    /// <summary>
+    /// The tables of a player that several songs share: the sound effects, with room in front of their instruments and wave
+    /// steps for the largest song's, which music_start copies in. There are no patterns or tunes in it.
+    /// </summary>
+    /// <param name="songs">Each song compiled without sound banks.</param>
+    public static SoundTables CompileShared(IReadOnlyList<SoundTables> songs, IEnumerable<SoundBank> banks)
+    {
+        var fx = Compile(null, banks);
+        var instruments = songs.Max(s => s.InstrumentCount);
+        var steps = songs.Max(s => s.WtWave.Length);
+        var effects = fx.SfxNames.Count;
+        if (instruments + effects > 255)
+        {
+            throw new InvalidDataException($"Too many instruments and sound effects ({instruments} in the largest song and {effects} effects); the player handles 255.");
+        }
+
+        var fxSteps = effects == 0 ? 0 : fx.WtWave.Length;
+        if (steps + fxSteps > 256)
+        {
+            throw new InvalidDataException($"The wave programs of the largest song ({steps} steps) and the sound effects ({fxSteps} steps) add up to more than 256 steps.");
+        }
+
+        byte[] After(int room, byte[] values, int add = 0) => [.. new byte[room], .. values.Select(v => (byte)(v + add))];
+        byte[] Ins(byte[] values, int add = 0) => After(instruments, values, add);
+        byte[] Wave(byte[] values, int add = 0) => After(steps, effects == 0 ? [] : values, add);
+        var t = new SoundTables
+        {
+            Timing = SharedTiming(songs), KeepPalTempo = songs[0].KeepPalTempo, MusicInstruments = instruments,
+            Ad = Ins(fx.Ad), Sr = Ins(fx.Sr), WaveStart = Ins(fx.WaveStart, steps), PwLo = Ins(fx.PwLo), PwHi = Ins(fx.PwHi), PwSpeed = Ins(fx.PwSpeed),
+            PwMinLo = Ins(fx.PwMinLo), PwMinHi = Ins(fx.PwMinHi), PwMaxLo = Ins(fx.PwMaxLo), PwMaxHi = Ins(fx.PwMaxHi), Filter = Ins(fx.Filter),
+            Resonance = Ins(fx.Resonance), Cutoff = Ins(fx.Cutoff), CutoffSpeed = Ins(fx.CutoffSpeed), VibDelay = Ins(fx.VibDelay), VibSpeed = Ins(fx.VibSpeed), VibDepth = Ins(fx.VibDepth),
+            WtWave = Wave(fx.WtWave), WtNote = Wave(fx.WtNote), WtNext = Wave(fx.WtNext, steps),
+            SfxInstrument = After(0, fx.SfxInstrument, instruments), SfxNote = fx.SfxNote, SfxVoice = fx.SfxVoice, SfxGate = fx.SfxGate,
+            SfxLength = fx.SfxLength, SfxCommand = fx.SfxCommand, SfxParam = fx.SfxParam, SfxPriority = fx.SfxPriority,
+        };
+        t.SfxNames.AddRange(fx.SfxNames);
+        return t;
+    }
+
+    /// <summary>The songs' timing if they agree, else Auto, which has both note tables and picks the machine's.</summary>
+    private static VideoTiming SharedTiming(IReadOnlyList<SoundTables> songs) =>
+        songs.All(s => s.Timing == songs[0].Timing) ? songs[0].Timing : VideoTiming.Auto;
+
     public static byte[] EncodePattern(Pattern pattern)
     {
         var bytes = new List<byte>();

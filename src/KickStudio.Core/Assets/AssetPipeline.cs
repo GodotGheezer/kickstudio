@@ -221,27 +221,32 @@ public static class AssetPipeline
         return diagnostics;
     }
 
-    /// <summary>The song (at most one) and every sound bank become one sound.asm with the player.</summary>
+    /// <summary>
+    /// One song and every sound bank become one sound.asm with the player. With several songs, sound.asm has the player and
+    /// the banks, and each song becomes a .song.asm include and a .prg that code imports or loads from disk as it needs them.
+    /// </summary>
     private static void ExportSound(KickProject project, List<string> imports, List<Diagnostic> diagnostics, Action<string, byte[]> write)
     {
-        var songs = FindAssets(project, Song.Extension).ToList();
+        var songPaths = FindAssets(project, Song.Extension).ToList();
         var banks = FindAssets(project, SoundBank.Extension).ToList();
-        if (songs.Count == 0 && banks.Count == 0)
+        if (songPaths.Count == 0 && banks.Count == 0)
         {
             return;
         }
 
-        var current = songs.FirstOrDefault() ?? banks[0];
+        string Relative(string path) => Path.GetRelativePath(project.RootDirectory, path).Replace('\\', '/');
+        var all = songPaths.Concat(banks).ToList();
+        var sources = string.Join(", ", all.Select(Relative));
+        var current = all[0];
         try
         {
-            if (songs.Count > 1)
+            var songs = new List<Song>();
+            foreach (var path in songPaths)
             {
-                var names = string.Join(", ", songs.Select(p => Path.GetRelativePath(project.RootDirectory, p).Replace('\\', '/')));
-                diagnostics.Add(new Diagnostic(DiagnosticSeverity.Error, $"A project has one song; found {names}. Put each tune in one song as a subtune (New tune in the tracker).", songs[1], 1, 1, 1, 1));
-                return;
+                current = path;
+                songs.Add(Song.Load(path));
             }
 
-            var song = songs.Count == 1 ? Song.Load(songs[0]) : null;
             var soundBanks = new List<SoundBank>();
             foreach (var path in banks)
             {
@@ -249,18 +254,62 @@ public static class AssetPipeline
                 soundBanks.Add(SoundBank.Load(path));
             }
 
-            current = songs.FirstOrDefault() ?? banks[0];
-            var tables = SoundTables.Compile(song, soundBanks);
-            var sources = string.Join(", ", songs.Concat(banks).Select(p => Path.GetRelativePath(project.RootDirectory, p).Replace('\\', '/')));
-            write(SoundExporter.FileName,
-                Encoding.UTF8.GetBytes(SoundExporter.ToAssembly(tables, sources, song?.Address)));
+            current = all[0];
+            string asm;
+            if (songs.Count > 1)
+            {
+                var ids = SongIds(songPaths);
+                var data = new List<SongData>();
+                for (var i = 0; i < songs.Count; i++)
+                {
+                    current = songPaths[i];
+                    data.Add(new SongData(songs[i], ids[i]));
+                }
+
+                current = songPaths[0];
+                SongData.NameTunes(data);
+                asm = SoundExporter.ToSharedAssembly(data, soundBanks, sources);
+                for (var i = 0; i < songs.Count; i++)
+                {
+                    var stem = GeneratedStem(project, songPaths[i], Song.Extension);
+                    write(stem + ".prg", data[i].ToPrg());
+                    write(stem + ".song.asm", Encoding.UTF8.GetBytes(data[i].ToAssembly(stem + ".prg", Relative(songPaths[i]))));
+                    if (songs[i].Timing != songs[0].Timing)
+                    {
+                        diagnostics.Add(new Diagnostic(DiagnosticSeverity.Warning, $"{Relative(songPaths[i])} and {Relative(songPaths[0])} have different Timing settings. The songs share one player, so it uses Auto.", songPaths[i], 1, 1, 1, 1));
+                    }
+
+                    if (songs[i].KeepPalTempo != songs[0].KeepPalTempo)
+                    {
+                        diagnostics.Add(new Diagnostic(DiagnosticSeverity.Warning, $"{Relative(songPaths[i])} and {Relative(songPaths[0])} have different PAL tempo on NTSC settings. The songs share one player, so it uses the setting of {Relative(songPaths[0])}.", songPaths[i], 1, 1, 1, 1));
+                    }
+                }
+            }
+            else
+            {
+                var song = songs.FirstOrDefault();
+                asm = SoundExporter.ToAssembly(SoundTables.Compile(song, soundBanks), sources, song?.Address);
+            }
+
+            write(SoundExporter.FileName, Encoding.UTF8.GetBytes(asm));
             imports.Add(SoundExporter.FileName);
         }
         catch (Exception ex) when (ex is IOException or System.Text.Json.JsonException or InvalidDataException or UnauthorizedAccessException)
         {
-            var relative = Path.GetRelativePath(project.RootDirectory, current).Replace('\\', '/');
-            diagnostics.Add(new Diagnostic(DiagnosticSeverity.Error, $"Could not export {relative}: {ex.Message}", current, 1, 1, 1, 1));
+            diagnostics.Add(new Diagnostic(DiagnosticSeverity.Error, $"Could not export {Relative(current)}: {ex.Message}", current, 1, 1, 1, 1));
         }
+    }
+
+    /// <summary>The name each song has in labels, from its file name: assets/boss.song.json gives boss.</summary>
+    private static List<string> SongIds(IEnumerable<string> paths) =>
+        AssetNames.UniqueIdentifiers(paths.Select(p => Path.GetFileName(p)[..^Song.Extension.Length]));
+
+    /// <summary>The song's name in labels when the project has several songs, or null when it is the only one.</summary>
+    public static string? SongId(KickProject project, string path)
+    {
+        var songs = FindAssets(project, Song.Extension).ToList();
+        var index = songs.FindIndex(p => string.Equals(Path.GetFullPath(p), Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase));
+        return songs.Count > 1 && index >= 0 ? SongIds(songs)[index] : null;
     }
 
     /// <summary>The 8 FLI screens, each padded to the 1 KB the VIC-II steps through.</summary>

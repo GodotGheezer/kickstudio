@@ -1,3 +1,4 @@
+using KickStudio.Core.Build;
 using KickStudio.Core.Assets;
 using KickStudio.Core.Projects;
 using KickStudio.Core.Sound;
@@ -533,15 +534,119 @@ public class SoundTests
             Assert.Empty(AssetPipeline.Run(project));
             Assert.Contains("#import \"sound.asm\"", File.ReadAllText(Path.Combine(project.GeneratedDirectory, "assets.asm")));
             Assert.Contains("music_start:", File.ReadAllText(Path.Combine(project.GeneratedDirectory, "sound.asm")));
-
-            Song.CreateDefault().Save(Path.Combine(dir, "assets", "other.song.json"));
-            var problems = AssetPipeline.Run(project);
-            Assert.Contains(problems, d => d.Message.Contains("one song", StringComparison.Ordinal));
+            Assert.False(File.Exists(Path.Combine(project.GeneratedDirectory, "music.song.asm")));
         }
         finally
         {
             Directory.Delete(dir, true);
         }
+    }
+
+    [Fact]
+    public void SeveralSongsGetTheirOwnFiles()
+    {
+        var dir = Directory.CreateTempSubdirectory("kickstudio-songs-").FullName;
+        try
+        {
+            var project = KickProject.Create(dir, "demo");
+            Song.CreateDefault().Save(Path.Combine(dir, "assets", "music.song.json"));
+            Assert.Null(AssetPipeline.SongId(project, Path.Combine(dir, "assets", "music.song.json")));
+            var boss = Song.CreateDefault();
+            boss.Address = "$8000";
+            boss.Timing = VideoTiming.Pal;
+            boss.KeepPalTempo = false;
+            boss.Save(Path.Combine(dir, "assets", "boss.song.json"));
+            SoundBank.CreateDefault().Save(Path.Combine(dir, "assets", "sfx.sound.json"));
+            Assert.Equal("boss", AssetPipeline.SongId(project, Path.Combine(dir, "assets", "boss.song.json")));
+
+            // The songs share a player, so settings that differ give warnings, not errors.
+            var problems = AssetPipeline.Run(project);
+            Assert.Equal(2, problems.Count);
+            Assert.All(problems, d => Assert.Equal(DiagnosticSeverity.Warning, d.Severity));
+
+            string Read(string name) => File.ReadAllText(Path.Combine(project.GeneratedDirectory, name));
+            var sound = Read("sound.asm");
+            foreach (var label in new[] { "music_select:", "music_start:", "sfx_play:", "kp_detect1:", ".label SFX_SHOOT = 0", ".label SUBTUNE_BOSS_MAIN = 0", ".label SUBTUNE_MUSIC_MAIN = 0", ".label SONG_BOSS_ADDRESS = $8000" })
+            {
+                Assert.Contains(label, sound);
+            }
+
+            Assert.DoesNotContain("kp_data", sound);
+            Assert.DoesNotContain("SONG_MUSIC_ADDRESS", sound);
+            Assert.Contains("#import \"sound.asm\"", Read("assets.asm"));
+            Assert.DoesNotContain(".song.asm", Read("assets.asm"));
+
+            Assert.Contains("* = $8000 \"boss song\"", Read("boss.song.asm"));
+            Assert.Contains("song_boss: .import binary \"boss.prg\", 2", Read("boss.song.asm"));
+            Assert.Contains("song_music: .import binary \"music.prg\", 2", Read("music.song.asm"));
+            var prg = File.ReadAllBytes(Path.Combine(project.GeneratedDirectory, "boss.prg"));
+            Assert.Equal([0x00, 0x80], prg[..2]);
+            Assert.Contains($".label SONG_BOSS_SIZE = {prg.Length - 2}", sound);
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
+    }
+
+    [Fact]
+    public void SongDataHasOffsetsFromItsStart()
+    {
+        var song = Song.CreateDefault();
+        var data = new SongData(song, "boss");
+        var t = data.Tables;
+        var b = data.Bytes;
+        int Word(int at) => b[at] | (b[at + 1] << 8);
+        Assert.Equal(song.Instruments.Count, b[0]);
+        Assert.Equal(t.WtWave.Length, b[1]);
+        Assert.Equal(t.Ad, b[8..(8 + b[0])]);
+
+        var tune = Word(6);
+        Assert.Equal(8 + (17 * b[0]) + (3 * b[1]), tune);
+        Assert.Equal(song.Subtunes[0].Speed, b[tune]);
+        var orders = SoundTables.EncodeOrders(song.Subtunes[0].Orders[1], song.Subtunes[0].Loop[1]);
+        Assert.Equal(orders, b.Skip(Word(tune + 3)).Take(orders.Length));
+
+        var pattern = b[Word(2) + 1] | (b[Word(4) + 1] << 8);
+        var rows = SoundTables.EncodePattern(song.Patterns[1]);
+        Assert.Equal(rows, b.Skip(pattern).Take(rows.Length));
+    }
+
+    [Fact]
+    public void TheSharedPlayerHasRoomForTheLargestSong()
+    {
+        var small = Song.CreateDefault();
+        var big = Song.CreateDefault();
+        big.Instruments.Add(new Instrument { Name = "long", Wave = Enumerable.Range(0, 60).Select(n => new WaveStep { Note = n - 30 }).ToList() });
+        var bank = SoundBank.CreateDefault();
+        var fx = SoundTables.Compile(null, [bank]);
+        var songs = new[] { small, big }.Select(s => SoundTables.Compile(s, [])).ToList();
+        var shared = SoundTables.CompileShared(songs, [bank]);
+
+        var room = big.Instruments.Count;
+        var steps = songs[1].WtWave.Length;
+        Assert.Equal(room + 3, shared.InstrumentCount);
+        Assert.Equal(room, shared.SfxInstrument[0]);
+        Assert.Equal(steps + fx.WaveStart[1], shared.WaveStart[room + 1]);
+        Assert.Equal(fx.WtNext.Select(n => (byte)(n + steps)), shared.WtNext[steps..]);
+
+        // Too many wave steps for the largest song and the effects together.
+        for (var i = 0; i < 3; i++)
+        {
+            var wave = Enumerable.Range(0, 64).Select(n => new WaveStep { Note = n - i - 1 }).ToList();
+            big.Instruments.Add(new Instrument { Name = "more", Wave = wave });
+        }
+
+        Assert.Throws<InvalidDataException>(() => SoundTables.CompileShared([SoundTables.Compile(big, []), songs[0]], [bank]));
+    }
+
+    [Fact]
+    public void TunesOfDifferentSongsNeverShareALabel()
+    {
+        Song With(string tune) => new() { Subtunes = [new Subtune { Name = tune }] };
+        SongData[] songs = [new(With("b c"), "a"), new(With("c"), "a_b")];
+        SongData.NameTunes(songs);
+        Assert.Equal(["SUBTUNE_A_B_C", "SUBTUNE_A_B_C_2"], songs.SelectMany(s => s.TuneLabels));
     }
 
     [Theory]

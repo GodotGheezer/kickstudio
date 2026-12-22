@@ -92,58 +92,7 @@ internal static class PlayerSource
         kp_sethold_done:
                 rts
 
-        // ---- music_start: A = subtune number. Starts the tune from the top.
-        music_start:
-                php
-                sei
-                pha
-                ldx #2
-        kp_ms_clear:
-                txa
-        kp_ms_clear2:
-                tay
-                lda #0
-                sta kp_slotvars,y
-                tya
-                clc
-                adc #6
-                cmp #kp_slotvars_end - kp_slotvars
-                bcc kp_ms_clear2
-                dex
-                bpl kp_ms_clear
-                pla
-                tay
-                lda kp_sub_speed,y
-                sta kp_speed
-                sec
-                sbc #1
-                sta kp_tick
-                tya
-                sta kp_tmp
-                asl
-                adc kp_tmp
-                tay
-                ldx #0
-        kp_ms_voice:
-                lda kp_sub_lo,y
-                sta kp_ordlo,x
-                lda kp_sub_hi,y
-                sta kp_ordhi,x
-                lda #1
-                sta kp_active,x
-                tya
-                pha
-                jsr kp_nextpat
-                pla
-                tay
-                iny
-                inx
-                cpx #3
-                bne kp_ms_voice
-                lda #1
-                sta kp_playing
-                plp
-                rts
+        MUSICSTART
 
         // ---- sound_play: call once per frame, from the raster interrupt.
         sound_play:
@@ -433,10 +382,7 @@ internal static class PlayerSource
                 jmp kp_nextpat
         kp_np_pattern:
                 tay
-                lda kp_pat_lo,y
-                sta kp_patlo,x
-                lda kp_pat_hi,y
-                sta kp_pathi,x
+        PATTERNPTR
                 rts
 
         // Reads one row for music slot X.
@@ -876,5 +822,262 @@ internal static class PlayerSource
     public const string NtscFlag = """
                 lda #1
                 sta kp_ntsc
+        """;
+
+    /// <summary>music_start for a project with one song, whose tables are assembled with the player.</summary>
+    public const string MusicStart = """
+        // ---- music_start: A = subtune number. Starts the tune from the top.
+        music_start:
+                php
+                sei
+                pha
+                ldx #2
+        kp_ms_clear:
+                txa
+        kp_ms_clear2:
+                tay
+                lda #0
+                sta kp_slotvars,y
+                tya
+                clc
+                adc #6
+                cmp #kp_slotvars_end - kp_slotvars
+                bcc kp_ms_clear2
+                dex
+                bpl kp_ms_clear
+                pla
+                tay
+                lda kp_sub_speed,y
+                sta kp_speed
+                sec
+                sbc #1
+                sta kp_tick
+                tya
+                sta kp_tmp
+                asl
+                adc kp_tmp
+                tay
+                ldx #0
+        kp_ms_voice:
+                lda kp_sub_lo,y
+                sta kp_ordlo,x
+                lda kp_sub_hi,y
+                sta kp_ordhi,x
+                lda #1
+                sta kp_active,x
+                tya
+                pha
+                jsr kp_nextpat
+                pla
+                tay
+                iny
+                inx
+                cpx #3
+                bne kp_ms_voice
+                lda #1
+                sta kp_playing
+                plp
+                rts
+        """;
+
+    /// <summary>Points slot X at pattern Y of the only song.</summary>
+    public const string PatternPointer = """
+                lda kp_pat_lo,y
+                sta kp_patlo,x
+                lda kp_pat_hi,y
+                sta kp_pathi,x
+        """;
+
+    /// <summary>
+    /// music_select and music_start for a project with several songs. The song is a block of data that can be anywhere in
+    /// memory (<see cref="SongData"/>): music_start copies its instruments and wave programs in front of the sound
+    /// effects' ones, and leaves its patterns and order lists where they are. The copy runs with interrupts on, so a big
+    /// song does not hold up raster interrupts; sound_play leaves kp_ptr and the music's instruments alone while kp_playing is 0.
+    /// </summary>
+    public const string MusicStartSelected = """
+        // ---- music_select: A = low byte, X = high byte of a song's address. The next music_start plays from there.
+        // Starts nothing, and sound_init keeps the choice. Songs loaded to the same address need it only once.
+        music_select:
+                sta kp_song
+                stx kp_song+1
+                rts
+
+        // ---- music_start: A = subtune number. Starts that tune of the selected song from the top.
+        // Reads the song's data afresh, so it plays whatever was last loaded there. Does nothing before music_select.
+        music_start:
+                ldx kp_song+1
+                bne kp_ms_selected
+                rts
+        kp_ms_selected:
+                pha
+                lda #0
+                sta kp_playing
+                stx kp_base+1
+                stx kp_ptr+1
+                lda kp_song
+                sta kp_base
+                sta kp_ptr
+                // The header: instruments, wave steps (0 = 256), then offsets from the start of the song.
+                ldy #0
+                lda (kp_ptr),y
+                sta kp_count
+                iny
+                lda (kp_ptr),y
+                sta kp_steps
+                iny
+                lda (kp_ptr),y
+                clc
+                adc kp_base
+                sta kp_np_lo+1
+                iny
+                lda (kp_ptr),y
+                adc kp_base+1
+                sta kp_np_lo+2
+                iny
+                lda (kp_ptr),y
+                clc
+                adc kp_base
+                sta kp_np_hi+1
+                iny
+                lda (kp_ptr),y
+                adc kp_base+1
+                sta kp_np_hi+2
+                iny
+                lda (kp_ptr),y
+                clc
+                adc kp_base
+                sta kp_sub
+                iny
+                lda (kp_ptr),y
+                adc kp_base+1
+                sta kp_sub+1
+                // 17 instrument tables, then 3 wave tables, one after another from the end of the header.
+                lda kp_ptr
+                clc
+                adc #8
+                sta kp_ptr
+                bcc kp_ms_tables
+                inc kp_ptr+1
+        kp_ms_tables:
+                ldx #0
+        kp_ms_table:
+                lda kp_ms_lo,x
+                sta kp_ms_put+1
+                lda kp_ms_hi,x
+                sta kp_ms_put+2
+                ldy #0
+        kp_ms_copy:
+                lda (kp_ptr),y
+        kp_ms_put:
+                sta $ffff,y
+                iny
+                cpy kp_count
+                bne kp_ms_copy
+                tya
+                bne kp_ms_advance
+                inc kp_ptr+1
+        kp_ms_advance:
+                clc
+                adc kp_ptr
+                sta kp_ptr
+                bcc kp_ms_nexttable
+                inc kp_ptr+1
+        kp_ms_nexttable:
+                inx
+                cpx #17
+                bne kp_ms_samecount
+                lda kp_steps
+                sta kp_count
+        kp_ms_samecount:
+                cpx #20
+                bne kp_ms_table
+
+                // The tune: its speed, then the offset of each voice's order list (7 bytes a tune).
+                lda kp_sub+1
+                sta kp_ptr+1
+                lda kp_sub
+                sta kp_ptr
+                pla
+                tax
+                beq kp_ms_found
+        kp_ms_find:
+                lda kp_ptr
+                clc
+                adc #7
+                sta kp_ptr
+                bcc kp_ms_findnext
+                inc kp_ptr+1
+        kp_ms_findnext:
+                dex
+                bne kp_ms_find
+        kp_ms_found:
+                php
+                sei
+                ldx #2
+        kp_ms_clear:
+                txa
+        kp_ms_clear2:
+                tay
+                lda #0
+                sta kp_slotvars,y
+                tya
+                clc
+                adc #6
+                cmp #kp_slotvars_end - kp_slotvars
+                bcc kp_ms_clear2
+                dex
+                bpl kp_ms_clear
+                ldy #0
+                lda (kp_ptr),y
+                sta kp_speed
+                sec
+                sbc #1
+                sta kp_tick
+                ldx #0
+        kp_ms_voice:
+                iny
+                lda (kp_ptr),y
+                clc
+                adc kp_base
+                sta kp_ordlo,x
+                iny
+                lda (kp_ptr),y
+                adc kp_base+1
+                sta kp_ordhi,x
+                lda #1
+                sta kp_active,x
+                inx
+                cpx #3
+                bne kp_ms_voice
+                dex
+        kp_ms_first:
+                jsr kp_nextpat
+                dex
+                bpl kp_ms_first
+                lda #1
+                sta kp_playing
+                plp
+                rts
+
+        // Where music_start copies the song's instrument and wave tables to.
+        INSTRUMENTTABLES
+        kp_song: .byte 0, 0
+        kp_base: .byte 0, 0
+        kp_sub: .byte 0, 0
+        kp_count: .byte 0
+        kp_steps: .byte 0
+        """;
+
+    /// <summary>Points slot X at pattern Y of the song at kp_base. music_start sets the two table addresses.</summary>
+    public const string PatternPointerSelected = """
+        kp_np_lo:
+                lda $ffff,y
+                clc
+                adc kp_base
+                sta kp_patlo,x
+        kp_np_hi:
+                lda $ffff,y
+                adc kp_base+1
+                sta kp_pathi,x
         """;
 }

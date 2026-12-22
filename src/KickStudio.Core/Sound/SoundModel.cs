@@ -368,7 +368,7 @@ public sealed class Subtune
 
 /// <summary>
 /// A <c>.song.json</c> asset: instruments, patterns and one or more subtunes (for title music, in-game music, jingles).
-/// A project has at most one song; the build exports it with the player and every sound bank.
+/// The build exports a project's only song with the player and every sound bank, and each of several songs as its own <see cref="SongData"/>.
 /// </summary>
 public sealed class Song
 {
@@ -387,7 +387,10 @@ public sealed class Song
     /// </summary>
     public bool KeepPalTempo { get; set; } = true;
 
-    /// <summary>Where the player and its data go, such as "$1000". Empty means wherever assets.asm is imported.</summary>
+    /// <summary>
+    /// Where the player and its data go, such as "$1000". Empty means wherever assets.asm is imported. In a project with
+    /// several songs, where this song's data goes.
+    /// </summary>
     public string? Address { get; set; }
 
     /// <summary>For .sid export: the tune's title, author and release line.</summary>

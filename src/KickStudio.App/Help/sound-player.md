@@ -1,6 +1,6 @@
 # Sound player in your code
 
-When a project has a song or a sound effects bank, every build writes `build/gen/sound.asm`: the KickStudio sound player (about 1.6 KB of code, at most about 3,000 cycles a frame) with all music and effects. `assets.asm` imports it.
+When a project has a song or a sound effects bank, every build writes `build/gen/sound.asm`: the KickStudio sound player (about 1.6 KB of code, at most about 3,000 cycles a frame) with all music and effects. `assets.asm` imports it. With several songs, each song's data is in files of its own instead: see [Several songs](#several-songs).
 
 ## Routines
 
@@ -85,6 +85,72 @@ The attack fades the sound in, it stays at the sustain level while it is held, a
 - Holding it again while it is still fading out swells it back up from where it is, without a gap.
 - Each voice holds one effect. Holding another on the same voice lets the first one go.
 - `music_start` and `music_stop` leave held effects alone. `sound_init` drops them.
+
+## Several songs
+
+Tunes in one song are all in memory. To keep only the music you need there, make a song for each part of the game (**File > New Song**) and load them from disk. As soon as a project has two songs, the build changes:
+
+- `sound.asm` has the player, every sound effect and the constants for all songs, but no music. `assets.asm` still imports it.
+- Each song, such as `assets/boss.song.json`, gets an include `build/gen/boss.song.asm` and a program file `build/gen/boss.prg`. `assets.asm` does not import them, so a song takes memory only where you put it.
+- Tune numbers have the song's name in them: `SUBTUNE_MAIN` becomes `SUBTUNE_MUSIC_MAIN` for `music.song.json`.
+- `music_select` chooses the song that `music_start` plays: call it with the low byte of the song's address in A and the high byte in X.
+
+For a song that stays in memory, import its include where the data should go:
+
+```
+        lda #<song_title
+        ldx #>song_title
+        jsr music_select
+        lda #SUBTUNE_TITLE_MAIN
+        jsr music_start
+
+#import "title.song.asm"
+```
+
+For a song on disk:
+
+1. Set the song's **Address** in the tracker, such as `$8000`. Songs that replace each other can have the same address.
+2. In **Build > Project Options**, choose the D64 output format and add `build/gen/boss.prg` to **Extra files**. It is called `BOSS` on the disk.
+3. Stop the music, load the file, and start it:
+
+```
+#import "hardware.asm"
+
+load_boss:
+        jsr music_stop
+        lda #boss_name_end - boss_name
+        ldx #<boss_name
+        ldy #>boss_name
+        jsr KERNAL_SETNAM
+        lda #1
+        ldx #8                      // drive
+        ldy #1                      // load to the address in the file
+        jsr KERNAL_SETLFS
+        lda #0
+        jsr KERNAL_LOAD
+        bcs load_failed
+        lda #<SONG_BOSS_ADDRESS
+        ldx #>SONG_BOSS_ADDRESS
+        jsr music_select
+        lda #SUBTUNE_BOSS_MAIN
+        jsr music_start
+load_failed:
+        rts
+
+.encoding "petscii_upper"
+boss_name: .text "BOSS"
+boss_name_end:
+```
+
+- Always call `music_stop` before you load over a song that is playing.
+- `music_start` reads the song's data afresh each time. If all your songs load to the same address, call `music_select` once and `music_start` plays whichever was loaded last.
+- The data works at any address, so you can also load it somewhere else (secondary address 0 and the address in X and Y), or use a fast loader. The `.prg` of a song without an address loads to `$c000`.
+- To reserve memory for any of the songs, use `SOUND_MAX_SONG_SIZE`.
+- `music_start` does nothing until you call `music_select`. `sound_init` keeps the selected song.
+- `music_start` copies the song's instruments into the player, so it takes longer than with one song: about 7,000 cycles for a small song and 26,000 (more than a frame) for a very big one. Interrupts stay on while it copies.
+- The player's code is about 250 bytes bigger, and it has room for the instruments of the largest song. `sound_play` takes the same time.
+- Rebuild the disk when you change a song or the effects: the files must come from the same build as the player.
+- To put the player at a fixed address, set `*` and import `sound.asm` there, before `assets.asm`.
 
 ## PAL and NTSC
 

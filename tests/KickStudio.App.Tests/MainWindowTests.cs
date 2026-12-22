@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
 using KickStudio.App.Views;
 using KickStudio.Core.Projects;
@@ -930,6 +931,32 @@ public class MainWindowTests
         {
             Directory.Delete(dir, true);
         }
+    }
+
+    [AvaloniaFact]
+    public void ASecondSongShowsItsNameInTheTuneConstants()
+    {
+        var dir = Directory.CreateTempSubdirectory("kickstudio-app-").FullName;
+        try
+        {
+            KickProject.Create(dir, "demo");
+            var window = new MainWindow();
+            window.Show();
+            window.TryOpenProject(dir);
+            window.CreateSong(Path.Combine(dir, "assets", "music"));
+            Assert.Contains("0: SUBTUNE_MAIN", TuneNames(window));
+            window.CreateSong(Path.Combine(dir, "assets", "boss"));
+            Assert.Contains("0: SUBTUNE_BOSS_MAIN", TuneNames(window));
+            window.Close();
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
+
+        static IEnumerable<string> TuneNames(MainWindow window) =>
+            Assert.IsType<KickStudio.App.Sound.SongEditorView>(window.CurrentAssetEditor).GetLogicalDescendants().OfType<ComboBox>()
+                .SelectMany(c => c.Items.OfType<string>());
     }
 
     [AvaloniaFact]
