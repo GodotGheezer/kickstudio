@@ -2,6 +2,8 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.VisualTree;
 using KickStudio.App.Views;
 using KickStudio.Core.Projects;
 
@@ -319,6 +321,45 @@ public class MainWindowTests
         {
             Directory.Delete(dir, recursive: true);
         }
+    }
+
+    [AvaloniaFact]
+    public void ClickingAPenPaintsWithThatPenStraightAway()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".sprites.json");
+        var editor = new KickStudio.App.Assets.SpriteEditorView(path);
+        var window = new Avalonia.Controls.Window { Width = 1400, Height = 900, Content = editor };
+        window.Show();
+        editor.Edit(s => s.Multicolor = true);
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        var pens = editor.GetVisualDescendants().OfType<Avalonia.Controls.RadioButton>().OrderBy(p => (int)p.Tag!).ToList();
+        var canvas = editor.GetVisualDescendants().OfType<KickStudio.App.Assets.SpriteCanvas>().First(c => c.Interactive);
+
+        void Click(Avalonia.Visual target)
+        {
+            var at = target.TranslatePoint(new Point(target.Bounds.Width / 2, target.Bounds.Height / 2), window)!.Value;
+            window.MouseDown(at, MouseButton.Left);
+            window.MouseUp(at, MouseButton.Left);
+        }
+
+        // Every change of pen, to the right and to the left: MC 1 to MC 2 used to keep painting with MC 1.
+        foreach (var from in Enumerable.Range(0, 4))
+        {
+            foreach (var to in Enumerable.Range(0, 4).Where(r => r != from))
+            {
+                Click(pens[from]);
+                Click(pens[to]);
+                editor.CurrentSprite.Clear();
+                Click(canvas);
+                var painted = editor.CurrentSprite.Data.Any(b => b != 0)
+                    ? Enumerable.Range(0, 12 * 21).Select(i => editor.CurrentSprite.GetPixel(i % 12, i / 12)).Max()
+                    : 0;
+                Assert.True(KickStudio.App.Assets.SpriteEditorView.PenValue(to, true) == painted, $"pen {from} to {to} painted {painted}");
+                Assert.Equal(to, editor.ObjectCanvasForTest.PenRole);
+            }
+        }
+
+        window.Close();
     }
 
     [Theory]

@@ -379,13 +379,9 @@ public sealed class SpriteEditorView : UserControl, IAssetEditor
 
         foreach (var pen in _pens)
         {
-            pen.IsCheckedChanged += (_, _) =>
-            {
-                if (pen.IsChecked == true)
-                {
-                    ApplyPen();
-                }
-            };
+            // The new pen is checked before the old one is unchecked, so apply on both: only after
+            // the second change is exactly one pen checked.
+            pen.IsCheckedChanged += (_, _) => ApplyPen();
         }
 
         _spriteColour.SelectionChanged += (_, _) => SetColour(_spriteColour, c => CurrentSprite.Color != c, c =>
