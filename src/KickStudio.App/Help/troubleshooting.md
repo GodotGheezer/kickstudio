@@ -21,9 +21,10 @@ Many "why does it look wrong?" moments are the C64's own rules. Here are the com
 - **A build says Kick Assembler is missing**: set the path to `KickAss.jar` in Tools > Settings.
 - **An asset can't be exported**: the error is in the Problems list with the file name. A broken JSON file is usually a hand edit.
 - **"A project has one song"**: put each tune in one song as a subtune.
-- **Labels not found**: check that `main.asm` has `#import "assets.asm"`, and look at `build/gen/*.asm` for the exact names. If another asset has the same name, the labels may have the type in them (`MEDUSA_SPRITES_COUNT`): see [Assets with the same name](assets.md#assets-with-the-same-name).
+- **Labels not found**: check that `main.asm` has `#import "assets.asm"`, and look at `build/gen/*.asm` for the exact names.
 - **Zero page labels give long instructions**: define zero-page labels before you use them.
 - **Wrong letters from `.text`**: add `.encoding "screencode_upper"` (or `screencode_mixed`) before it.
+- **An asset's labels not found after adding another with the same name**: labels that would clash get the type in them (`MEDUSA_SPRITES_COUNT`). See [Assets with the same name](assets.md#assets-with-the-same-name).
 
 ## Running and debugging
 
