@@ -8,9 +8,9 @@ public static class TileMapExporter
 {
     public sealed record Files(string Tiles, string Colors, string Flags, string Map);
 
-    public static string ToAssembly(TileMap map, string baseName, Files files, string sourceDescription)
+    public static string ToAssembly(TileMap map, string baseName, Files files, string sourceDescription, string? label = null)
     {
-        var id = AssetNames.Identifier(baseName);
+        var id = label ?? AssetNames.Identifier(baseName);
         var upper = id.ToUpperInvariant();
         var sb = new StringBuilder();
         void Line(FormattableString s) => sb.AppendLine(s.ToString(CultureInfo.InvariantCulture));

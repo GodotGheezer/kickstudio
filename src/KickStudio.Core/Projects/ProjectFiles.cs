@@ -7,6 +7,9 @@ namespace KickStudio.Core.Projects;
 /// <summary>A file that refers to another one, and how many times.</summary>
 public sealed record FileReference(string Path, int Count);
 
+/// <summary>An asset whose label a rename changes, and the source files that use the old label.</summary>
+public sealed record LabelChange(string AssetPath, string OldLabel, string NewLabel, IReadOnlyList<FileReference> Uses);
+
 /// <summary>Everything in a project that points at one file, so a rename can follow it and a delete can warn about it.</summary>
 public sealed class FileReferences
 {
@@ -16,7 +19,7 @@ public sealed class FileReferences
     /// <summary>Source files with #import, #include or .import lines that name this file.</summary>
     public List<FileReference> Imports { get; } = [];
 
-    /// <summary>The label the file's name gives (hero for hero.sprites.json), or null for files that make no labels.</summary>
+    /// <summary>The file's label in code (hero for hero.sprites.json, see <see cref="AssetLabels"/>), or null for files that make no labels.</summary>
     public string? Label { get; init; }
 
     /// <summary>Source files that use the file's labels (hero, hero_walk, HERO_POINTER).</summary>
@@ -33,12 +36,8 @@ public static partial class ProjectFiles
 {
     public static readonly string[] SourceExtensions = [".asm", ".s", ".inc", ".a"];
 
-    /// <summary>Asset kinds whose labels come from the file name (sound and songs take theirs from names inside the file).</summary>
-    private static readonly string[] LabelledAssetExtensions =
-        [SpriteSheet.Extension, CharSet.Extension, TileMap.Extension, PetsciiScreen.Extension, C64Bitmap.Extension];
-
     public static readonly string[] AssetExtensions =
-        [.. LabelledAssetExtensions, SoundBank.Extension, Song.Extension];
+        [.. AssetLabels.Extensions, SoundBank.Extension, Song.Extension];
 
     /// <summary>The asset extension a path ends with (".sprites.json"), or null for anything else.</summary>
     public static string? AssetExtension(string path) =>
@@ -46,13 +45,6 @@ public static partial class ProjectFiles
 
     public static bool IsSource(string path) =>
         SourceExtensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase);
-
-    /// <summary>The label a file's name gives in code, such as hero for assets/hero.sprites.json.</summary>
-    public static string? LabelFor(string path)
-    {
-        var extension = LabelledAssetExtensions.FirstOrDefault(e => path.EndsWith(e, StringComparison.OrdinalIgnoreCase));
-        return extension is null ? null : AssetNames.Identifier(Path.GetFileName(path)[..^extension.Length]);
-    }
 
     /// <summary>
     /// The full path a typed name gives, in the same folder as the file. Asset files keep their kind: "player",
@@ -106,7 +98,7 @@ public static partial class ProjectFiles
     public static FileReferences FindReferences(KickProject project, string path)
     {
         path = Path.GetFullPath(path);
-        var label = LabelFor(path);
+        var label = AssetLabels.Resolve(project).For(path);
         var references = new FileReferences { Label = label, IsEntry = SamePath(project.EntryPath, path) };
 
         if (path.EndsWith(CharSet.Extension, StringComparison.OrdinalIgnoreCase))
@@ -146,8 +138,46 @@ public static partial class ProjectFiles
     }
 
     /// <summary>
+    /// The labels that change when an asset file is renamed: its own, and those of other assets when the rename makes or
+    /// ends a clash of names. With no new path, the labels of other assets that change when the file is deleted.
+    /// </summary>
+    public static IReadOnlyList<LabelChange> LabelChanges(KickProject project, string path, string? newPath)
+    {
+        path = Path.GetFullPath(path);
+        if (AssetLabels.DefaultFor(path) is null)
+        {
+            return [];
+        }
+
+        var before = AssetLabels.Resolve(project);
+        var after = AssetLabels.Resolve(project, path, newPath is null ? null : Path.GetFullPath(newPath));
+        var texts = new List<(string Path, string Text)>();
+        foreach (var source in SourceFiles(project))
+        {
+            try
+            {
+                texts.Add((source, File.ReadAllText(source)));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Left out, as in FindReferences.
+            }
+        }
+
+        // The renamed file first: if two assets share a label without a clash, code follows the one being renamed.
+        return before.All
+            .Where(asset => after.All.TryGetValue(asset.Key, out var label) && label != asset.Value)
+            .OrderByDescending(asset => SamePath(asset.Key, path))
+            .Select(asset => new LabelChange(asset.Key, asset.Value, after.All[asset.Key], texts
+                .Select(t => new FileReference(t.Path, LabelRegex(asset.Value).Count(t.Text)))
+                .Where(use => use.Count > 0)
+                .ToList()))
+            .ToList();
+    }
+
+    /// <summary>
     /// Renames a file in its folder. With <paramref name="updateReferences"/>, also points maps and screens at a
-    /// renamed charset, fixes import lines, renames the file's labels in code (hero_walk becomes player_walk).
+    /// renamed charset, fixes import lines, renames the labels that change in code (hero_walk becomes player_walk).
     /// The project's entry always follows. Returns every other file it changed.
     /// </summary>
     public static IReadOnlyList<string> Rename(KickProject project, string path, string newPath, bool updateReferences)
@@ -173,6 +203,16 @@ public static partial class ProjectFiles
         var isEntry = SamePath(project.EntryPath, path);
         var references = updateReferences ? FindReferences(project, path) : new FileReferences();
         var charsetUsers = references.CharsetUsers;
+        var newLabels = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (updateReferences)
+        {
+            foreach (var change in LabelChanges(project, path, newPath))
+            {
+                newLabels.TryAdd(change.OldLabel, change.NewLabel);
+                newLabels.TryAdd(change.OldLabel.ToUpperInvariant(), change.NewLabel.ToUpperInvariant());
+            }
+        }
+
 
         if (caseOnly)
         {
@@ -208,9 +248,7 @@ public static partial class ProjectFiles
             }
         }
 
-        var oldLabel = LabelFor(path);
-        var newLabel = LabelFor(newPath);
-        var renameLabels = oldLabel is not null && newLabel is not null && oldLabel != newLabel;
+        var labelRegex = newLabels.Count > 0 ? LabelRegex([.. newLabels.Keys]) : null;
         var newFileName = Path.GetFileName(newPath);
         foreach (var source in SourceFiles(project))
         {
@@ -226,12 +264,10 @@ public static partial class ProjectFiles
                 updated = updated[..group.Index] + written[..(slash + 1)] + newFileName + updated[(group.Index + group.Length)..];
             }
 
-            if (renameLabels)
+            if (labelRegex is not null)
             {
-                updated = LabelRegex(oldLabel!).Replace(updated, m =>
-                    m.Value == oldLabel!.ToUpperInvariant() && oldLabel != oldLabel.ToUpperInvariant()
-                        ? newLabel!.ToUpperInvariant()
-                        : newLabel!);
+                // All at once, so that a new label is not taken for another asset's old one.
+                updated = labelRegex.Replace(updated, m => newLabels[m.Value]);
             }
 
             if (!string.Equals(updated, text, StringComparison.Ordinal))
@@ -349,10 +385,9 @@ public static partial class ProjectFiles
     /// A file's labels in code: the label itself (hero), labels that start with it (hero_walk) and the upper case
     /// constants (HERO_POINTER). Not part of a longer name (superhero, my_hero).
     /// </summary>
-    internal static Regex LabelRegex(string label)
-    {
-        var lower = Regex.Escape(label);
-        var upper = Regex.Escape(label.ToUpperInvariant());
-        return new Regex($@"(?<!\w)(?:{lower}|{upper})(?=_|\b)", RegexOptions.CultureInvariant);
-    }
+    internal static Regex LabelRegex(string label) => LabelRegex([label, label.ToUpperInvariant()]);
+
+    /// <summary>Matches any of the labels, the longest one first (medusa_sprites before medusa).</summary>
+    private static Regex LabelRegex(IReadOnlyList<string> labels) =>
+        new($@"(?<!\w)(?:{string.Join('|', labels.OrderByDescending(l => l.Length).Select(Regex.Escape))})(?=_|\b)", RegexOptions.CultureInvariant);
 }

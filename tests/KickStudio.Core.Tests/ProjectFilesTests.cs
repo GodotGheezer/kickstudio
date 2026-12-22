@@ -79,6 +79,30 @@ public sealed class ProjectFilesTests : IDisposable
     }
 
     [Fact]
+    public void RenamingAnAssetOutOfAndIntoAClashUpdatesBothAssetsLabels()
+    {
+        var project = KickProject.Create(_dir, "demo");
+        var charset = Assets("medusa.charset.json");
+        SpriteSheet.CreateDefault().Save(Assets("medusa.sprites.json"));
+        new CharSet().Save(charset);
+        const string Clashing = "lda #MEDUSA_SPRITES_COUNT\nldx #MEDUSA_CHARSET_COUNT\nldy medusa_charset_colors\n";
+        File.WriteAllText(project.EntryPath, Clashing);
+
+        Assert.Equal("medusa_charset", ProjectFiles.FindReferences(project, charset).Label);
+        var font = Assets("font.charset.json");
+        var changes = ProjectFiles.LabelChanges(project, charset, font);
+        Assert.Equal([("medusa_charset", "font", 2), ("medusa_sprites", "medusa", 1)],
+            changes.Select(c => (c.OldLabel, c.NewLabel, Assert.Single(c.Uses).Count)));
+        Assert.Equal("medusa_sprites", Assert.Single(ProjectFiles.LabelChanges(project, charset, null)).OldLabel);
+
+        ProjectFiles.Rename(project, charset, font, updateReferences: true);
+        Assert.Equal("lda #MEDUSA_COUNT\nldx #FONT_COUNT\nldy font_colors\n", File.ReadAllText(project.EntryPath));
+
+        ProjectFiles.Rename(project, font, charset, updateReferences: true);
+        Assert.Equal(Clashing, File.ReadAllText(project.EntryPath));
+    }
+
+    [Fact]
     public void JustRenameLeavesCodeAlone()
     {
         var project = KickProject.Create(_dir, "demo");

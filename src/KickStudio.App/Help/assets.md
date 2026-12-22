@@ -24,7 +24,16 @@ All sound (the song and every sound effects bank) goes into one `build/gen/sound
 
 ## Names
 
-Labels come from the file name. `assets/hero.sprites.json` gives `hero`, `HERO_COUNT` and so on. A file in a subfolder gets the folder in its name: `assets/enemies/bat.sprites.json` gives `enemies_bat`. Names become lower case, and anything that is not a letter or digit becomes `_`. Sprites, animations, objects, sound effects and tunes are named the same way from the names you give them in the editors; duplicates get `_2`, `_3`.
+Labels come from the file name. `assets/hero.sprites.json` gives `hero`, `HERO_COUNT` and so on. Names become lower case, and anything that is not a letter or digit becomes `_`. Sprites, animations, objects, sound effects and tunes are named the same way from the names you give them in the editors; duplicates get `_2`, `_3`.
+
+### Assets with the same name
+
+Assets can share a name if their labels differ: `cave.map.json` and `cave.charset.json` both use `cave`. If two assets would define the same label, each gets a longer name instead:
+
+- **Different types**: the type is added. `medusa.sprites.json` and `medusa.charset.json` would both define `MEDUSA_COUNT`, so they become `medusa_sprites` (`MEDUSA_SPRITES_COUNT`) and `medusa_charset` (`MEDUSA_CHARSET_COUNT`).
+- **The same type in different folders**: the folder is added. Next to `assets/bat.sprites.json`, `assets/enemies/bat.sprites.json` becomes `enemies_bat`.
+
+The Problems list shows a note with the new names after a build. Code that used the short name needs the longer one from then on. Renaming one of the files in KickStudio gives the short names back, and **Rename and Update** changes your code to match.
 
 Lower case names are data (`hero_walk_frames`). Upper case names are constants (`HERO_POINTER`). See [Generated labels and macros](labels.md) for the full list.
 

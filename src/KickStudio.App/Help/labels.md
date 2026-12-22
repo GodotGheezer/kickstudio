@@ -1,6 +1,6 @@
 # Generated labels and macros
 
-Every build exports each asset with labels named after its file. In this list, `name` stands for the asset's name (`assets/hero.sprites.json` is `hero`, `assets/enemies/bat.sprites.json` is `enemies_bat`), and `NAME` for the same in upper case. `ITEM` stands for a sprite, animation or object name.
+Every build exports each asset with labels named after its file. In this list, `name` stands for the asset's name (`assets/hero.sprites.json` is `hero`; [assets with the same name](assets.md#assets-with-the-same-name) can get a longer one), and `NAME` for the same in upper case. `ITEM` stands for a sprite, animation or object name.
 
 All of them use `.label`, so code can use them before `#import "assets.asm"`. Find the exact output in `build/gen/*.asm` after a build. Each generated file starts with `#importonce`, so importing `assets.asm` and also one asset by name is fine.
 
