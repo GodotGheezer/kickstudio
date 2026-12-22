@@ -58,6 +58,24 @@ public sealed class KickProject
     public string Resolve(string relativePath) =>
         Path.GetFullPath(Path.Combine(RootDirectory, relativePath));
 
+    /// <summary>What is wrong with a library folder entry, as a message for the user, or null when it is a folder.</summary>
+    public string? LibraryDirectoryProblem(string entry)
+    {
+        string path;
+        try
+        {
+            path = Resolve(entry);
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return $"{entry} is not a valid path.";
+        }
+
+        return Directory.Exists(path) ? null
+            : File.Exists(path) ? $"{entry} is a file, not a folder."
+            : $"The folder {entry} does not exist.";
+    }
+
     /// <summary>Loads the project in a folder, or the project whose folder holds the given file (its kickstudio.json).</summary>
     public static KickProject Load(string rootDirectory)
     {

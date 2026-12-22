@@ -25,6 +25,8 @@ public sealed class ProjectOptionsWindow : Window
     private readonly TextBox _outputName = new();
     private readonly TextBox _libraries = Lines("One folder per line, relative to the project");
 
+    private readonly TextBlock _libraryWarning = new() { Foreground = Brushes.OrangeRed, TextWrapping = TextWrapping.Wrap, FontSize = 12 };
+
     private readonly ComboBox _format = new() { ItemsSource = FormatNames, HorizontalAlignment = HorizontalAlignment.Stretch };
     private readonly TextBox _diskName = new() { PlaceholderText = "Project name", MaxLength = 16 };
     private readonly TextBox _diskId = new() { MaxLength = 2, Width = 60, HorizontalAlignment = HorizontalAlignment.Left };
@@ -122,6 +124,13 @@ public sealed class ProjectOptionsWindow : Window
         root.Children.Add(tabs);
         Content = root;
 
+        _libraries.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == TextBox.TextProperty)
+            {
+                UpdateLibraryWarning();
+            }
+        };
         _format.SelectionChanged += (_, _) => UpdateOutput();
         _cartridge.SelectionChanged += (_, _) => UpdateOutput();
         _machine.SelectionChanged += (_, _) => UpdateViceLine();
@@ -146,6 +155,7 @@ public sealed class ProjectOptionsWindow : Window
         };
 
         RefreshProfiles();
+        UpdateLibraryWarning();
         UpdateOutput();
         UpdateViceLine();
     }
@@ -184,6 +194,10 @@ public sealed class ProjectOptionsWindow : Window
 
     internal void SetOutputName(string name) => _outputName.Text = name;
 
+    internal void SetLibraries(string folders) => _libraries.Text = folders;
+
+    internal string? LibraryWarningForTest => _libraryWarning.IsVisible ? _libraryWarning.Text : null;
+
     internal void AddProfileForTest(string name)
     {
         _newProfile.Text = name;
@@ -207,6 +221,7 @@ public sealed class ProjectOptionsWindow : Window
         panel.Children.Add(Field("Output folder", _outputDirectory));
         panel.Children.Add(Field("Output name (without extension)", _outputName));
         panel.Children.Add(Field("Library folders (#import searches these)", _libraries));
+        panel.Children.Add(_libraryWarning);
         return panel;
     }
 
@@ -264,6 +279,14 @@ public sealed class ProjectOptionsWindow : Window
     }
 
     // ----- Behaviour -----
+
+    /// <summary>Warns about library entries that aren't folders. They can still be saved: the folder may be made later.</summary>
+    private void UpdateLibraryWarning()
+    {
+        var problems = SplitLines(_libraries.Text).Select(_project.LibraryDirectoryProblem).OfType<string>().ToList();
+        _libraryWarning.Text = string.Join('\n', problems);
+        _libraryWarning.IsVisible = problems.Count > 0;
+    }
 
     private void UpdateOutput()
     {

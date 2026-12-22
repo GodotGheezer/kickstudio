@@ -296,6 +296,38 @@ public class MainWindowTests
     }
 
     [AvaloniaFact]
+    public void ProjectOptionsWarnAboutLibraryEntriesThatAreNotFolders()
+    {
+        var dir = Directory.CreateTempSubdirectory("kickstudio-app-").FullName;
+        try
+        {
+            var project = KickProject.Create(dir, "demo");
+            Directory.CreateDirectory(Path.Combine(dir, "lib"));
+            File.WriteAllText(Path.Combine(dir, "music.prg"), string.Empty);
+            var options = new ProjectOptionsWindow(project);
+            options.Show();
+            Assert.Null(options.LibraryWarningForTest);
+
+            options.SetLibraries("lib\nmusic.prg\nmissing");
+            Assert.Equal("music.prg is a file, not a folder.\nThe folder missing does not exist.", options.LibraryWarningForTest);
+            options.SetLibraries("lib\n");
+            Assert.Null(options.LibraryWarningForTest);
+
+            // Only a warning: the entry is saved, and shown again the next time the window opens.
+            options.SetLibraries("music.prg");
+            Assert.True(options.Apply());
+            options.Close();
+            var saved = KickProject.Load(dir);
+            Assert.Equal(["music.prg"], saved.Manifest.LibraryDirectories);
+            Assert.Equal("music.prg is a file, not a folder.", new ProjectOptionsWindow(saved).LibraryWarningForTest);
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [AvaloniaFact]
     public void CharsetEditorPreviewsEcmBackgrounds()
     {
         var dir = Directory.CreateTempSubdirectory("kickstudio-app-").FullName;

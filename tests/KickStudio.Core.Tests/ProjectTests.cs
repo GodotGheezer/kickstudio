@@ -62,6 +62,20 @@ public sealed class ProjectTests : IDisposable
     }
 
     [Fact]
+    public void LibraryDirectoryProblemNamesEntriesThatAreNotFolders()
+    {
+        var project = KickProject.Create(_dir, "game");
+        Directory.CreateDirectory(Path.Combine(_dir, "lib"));
+        File.WriteAllText(Path.Combine(_dir, "music.prg"), string.Empty);
+
+        Assert.Null(project.LibraryDirectoryProblem("lib"));
+        Assert.Null(project.LibraryDirectoryProblem(Path.Combine(_dir, "lib")));
+        Assert.Equal("music.prg is a file, not a folder.", project.LibraryDirectoryProblem("music.prg"));
+        Assert.Equal("The folder missing does not exist.", project.LibraryDirectoryProblem("missing"));
+        Assert.Contains("not a valid path", project.LibraryDirectoryProblem("bad\0path"));
+    }
+
+    [Fact]
     public void ManifestUsesCamelCaseAndAllowsComments()
     {
         var manifest = ProjectManifest.FromJson("""
