@@ -23,9 +23,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Pull requests test on Windows and Linux only, so a wait for GitHub's macOS runners never holds up a merge.
-        # Pushes to main (and releases) test on macOS too.
-        os: ${{ fromJSON(github.event_name == 'pull_request' && '["windows-latest","ubuntu-latest"]' || '["windows-latest","ubuntu-latest","macos-latest"]') }}
+        # No macOS here: GitHub has few macOS runners, and a job that never gets one fails the whole run.
+        # The Release workflow tests and builds on macOS.
+        os: [windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5

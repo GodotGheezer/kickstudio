@@ -28,7 +28,7 @@ The tests in `tests/KickStudio.Core.Tests` cover the core, and `tests/KickStudio
 - `KICKASS_JAR`: the path to `KickAss.jar`, for the end-to-end build tests
 - `VICE_PATH`: the path to `x64sc`, for the debugger test (needs `KICKASS_JAR` too)
 
-CI runs `dotnet build -c Release` and `dotnet test -c Release` on Windows and Linux for every pull request, and on macOS too for pushes to `main`.
+CI runs `dotnet build -c Release` and `dotnet test -c Release` on Windows and Linux for every pull request and every push to `main`. macOS is tested only by the Release workflow.
 
 ## Where things go
 
