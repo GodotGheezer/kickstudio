@@ -1,6 +1,6 @@
 # Tracker
 
-Create a song with **File > New Song**. A song (`*.song.json`) holds instruments, patterns and one or more tunes (subtunes), such as title music, in-game music and jingles. A project has one song; put every tune in it.
+Create a song with **File > New Song**. A song (`*.song.json`) holds instruments, patterns and one or more tunes (subtunes), such as title music, in-game music and jingles. Tunes that are in memory together belong in one song. Music that you load from disk as the game needs it goes in songs of its own: see [Several songs](sound-player.md#several-songs).
 
 ## How a song is built
 
@@ -52,11 +52,13 @@ Z X C V B N M , .       Q W E R T Y U I O P
 
 **Follow** keeps the cursor on the playing row. Music keeps playing while you edit.
 
-**Timing** picks the PAL or NTSC note table, or **Auto**, which checks the machine in `sound_init`. **PAL tempo on NTSC** (on by default) makes the player skip every sixth frame on NTSC machines, so tunes keep the speed you hear here; off, they play 20% faster there. **Player at** sets where the player and its data go, such as `$1000` (empty means wherever `assets.asm` is imported).
+**Timing** picks the PAL or NTSC note table, or **Auto**, which checks the machine in `sound_init`. **PAL tempo on NTSC** (on by default) makes the player skip every sixth frame on NTSC machines, so tunes keep the speed you hear here; off, they play 20% faster there. **Address** sets where the player and its data go, such as `$1000` (empty means wherever `assets.asm` is imported). In a project with several songs, it sets where this song's data goes.
+
+The songs of a project share one player. If their **Timing** differs, it uses Auto; if **PAL tempo on NTSC** differs, it uses the first song's setting (by file name). The build warns about both.
 
 ## Exporting
 
 - **Export WAV** renders the tune (up to 5 minutes) to a .wav file.
 - **Export .sid** saves every tune as a PSID file for SID players, with title, author and release. It needs Kick Assembler (set its path in Tools > Settings). The .sid has init at $1000 and play at $1003.
 
-In your code: `lda #SUBTUNE_MAIN` / `jsr music_start`. See [Sound player in your code](sound-player.md).
+In your code: `lda #SUBTUNE_MAIN` / `jsr music_start`. With several songs, `jsr music_select` picks one first, and the names have the song's name in them (`SUBTUNE_BOSS_MAIN`). See [Sound player in your code](sound-player.md).

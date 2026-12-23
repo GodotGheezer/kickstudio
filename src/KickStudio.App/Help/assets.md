@@ -10,7 +10,7 @@ Every asset is a JSON file in the project (usually in `assets/`):
 | `*.screen.json` | [PETSCII screen editor](screens.md) |
 | `*.bitmap.json` | [Bitmap editor](bitmaps.md) |
 | `*.sound.json` | [Sound effects editor](sound-effects.md) |
-| `*.song.json` | [Tracker](tracker.md) (one song per project) |
+| `*.song.json` | [Tracker](tracker.md) (one song, or several to load from disk) |
 
 ## What a build writes
 
@@ -20,7 +20,7 @@ Before every build, KickStudio exports each asset to `build/gen`: binary files p
 #import "assets.asm"
 ```
 
-All sound (the song and every sound effects bank) goes into one `build/gen/sound.asm` with the player, which `assets.asm` imports too.
+All sound (the song and every sound effects bank) goes into one `build/gen/sound.asm` with the player, which `assets.asm` imports too. With several songs, `sound.asm` has the player and the effects, and each song gets its own `.song.asm` and `.prg`, which `assets.asm` leaves out: see [Several songs](sound-player.md#several-songs).
 
 ## Names
 

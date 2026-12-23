@@ -117,7 +117,7 @@ The multiplexer (`multiplexer.asm`, written when the project has a sprite sheet;
 | `NAME_D011`, `NAME_D016`, `NAME_D018`, `NAME_DD00` | Register values |
 | `name_show()` | Macro: shows the picture (FLI and AFLI install a raster interrupt) |
 
-## Sound (`*.sound.json` and `*.song.json`, all in `sound.asm`)
+## Sound (`*.sound.json` and `*.song.json`, in `sound.asm`)
 
 | Label | Meaning |
 | --- | --- |
@@ -132,5 +132,16 @@ The multiplexer (`multiplexer.asm`, written when the project has a sprite sheet;
 | `SUBTUNE_ITEM` | Each tune's number |
 | `SOUND_SFX_COUNT`, `SOUND_SUBTUNES` | Counts |
 | `kp_ptr` | The player's zero-page pointer ($fb) |
+
+With [several songs](sound-player.md#several-songs), these replace `SUBTUNE_ITEM` and `SOUND_SUBTUNES` (`NAME` is the song's name, without its folder):
+
+| Label | Meaning |
+| --- | --- |
+| `music_select` | A and X = low and high byte of a song's address, for the next `music_start` |
+| `SUBTUNE_NAME_ITEM` | Each tune's number in its song |
+| `SONG_NAME_TUNES`, `SONG_NAME_SIZE` | The song's number of tunes and bytes |
+| `SONG_NAME_ADDRESS` | The song's address, if it has one set |
+| `SOUND_MAX_SONG_SIZE` | Bytes of the largest song |
+| `song_name` | The song's data, in its own `name.song.asm` (not in `sound.asm`) |
 
 Labels starting with `kp_` are the player's own. Don't use the other `kp_` labels; they can change.

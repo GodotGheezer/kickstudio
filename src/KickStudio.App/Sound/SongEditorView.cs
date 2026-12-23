@@ -45,15 +45,18 @@ public sealed class SongEditorView : UserControl, IAssetEditor
     private bool _updating;
 
     private readonly Func<string, string, Task<(bool Success, string Output)>>? _assemble;
+    private readonly Func<string?>? _songId;
     private readonly TextBox _address = new() { Width = 80, PlaceholderText = "any" };
     private readonly TextBox _title = new() { Width = 140, PlaceholderText = "title" };
     private readonly TextBox _author = new() { Width = 120, PlaceholderText = "author" };
 
     /// <param name="assemble">Assembles a source file to a .prg with Kick Assembler (source, output), for .sid export.</param>
-    public SongEditorView(string path, Func<string, string, Task<(bool Success, string Output)>>? assemble = null)
+    /// <param name="songId">The song's name in labels when the project has several songs, else null.</param>
+    public SongEditorView(string path, Func<string, string, Task<(bool Success, string Output)>>? assemble = null, Func<string?>? songId = null)
     {
         FilePath = path;
         _assemble = assemble;
+        _songId = songId;
         _song = File.Exists(path) ? Song.Load(path) : Song.CreateDefault();
         _preview = new SoundPreview(Compile(), ntsc: _song.Timing == VideoTiming.Ntsc);
         _gridScroll = new ScrollViewer { Content = _grid, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto };
@@ -120,7 +123,7 @@ public sealed class SongEditorView : UserControl, IAssetEditor
         bar2.Children.Add(SoundUi.Button("Redo", "Ctrl+Y", Redo));
         bar2.Children.Add(SoundUi.Button("Export WAV...", "Render the tune (one pass, up to 5 minutes) to a .wav file", ExportWav));
         bar2.Children.Add(new Separator { Width = 12 });
-        bar2.Children.Add(SoundUi.Labelled("Player at", _address, "Where the player and song go in memory, such as $1000. Empty puts them where assets.asm is imported."));
+        bar2.Children.Add(SoundUi.Labelled("Address", _address, "Where the player and song go in memory, such as $1000. Empty puts them where assets.asm is imported. In a project with several songs, where this song's data goes: the address its .prg loads to."));
         bar2.Children.Add(_title);
         bar2.Children.Add(_author);
         bar2.Children.Add(SoundUi.Button("Export .sid...", "Save every tune as a PSID .sid file for SID players (needs Kick Assembler)", ExportSid));
@@ -497,7 +500,7 @@ public sealed class SongEditorView : UserControl, IAssetEditor
 
         if (box == _address && value is not null && !AssetNames.TryParseAddress(value, out _))
         {
-            _info.Text = "The player address must look like $1000, 1000 or #4096. Leave it empty to place it where assets.asm is imported.";
+            _info.Text = "The address must look like $1000, 1000 or #4096. Leave it empty to place the song where it is imported.";
             box.Text = get();
             return;
         }
@@ -562,7 +565,8 @@ public sealed class SongEditorView : UserControl, IAssetEditor
     {
         _updating = true;
         var ids = AssetNames.UniqueIdentifiers(_song.Subtunes.Select(s => s.Name));
-        _subtune.ItemsSource = ids.Select((id, i) => $"{i}: SUBTUNE_{id.ToUpperInvariant()}").ToList();
+        var prefix = _songId?.Invoke() is { } song ? $"SUBTUNE_{song.ToUpperInvariant()}_" : "SUBTUNE_";
+        _subtune.ItemsSource = ids.Select((id, i) => $"{i}: {prefix}{id.ToUpperInvariant()}").ToList();
         _subtune.SelectedIndex = Math.Clamp(select, 0, _song.Subtunes.Count - 1);
         _updating = false;
         LoadSubtune();

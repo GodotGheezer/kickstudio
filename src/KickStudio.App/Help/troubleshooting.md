@@ -20,7 +20,8 @@ Many "why does it look wrong?" moments are the C64's own rules. Here are the com
 
 - **A build says Kick Assembler is missing**: set the path to `KickAss.jar` in Tools > Settings.
 - **An asset can't be exported**: the error is in the Problems list with the file name. A broken JSON file is usually a hand edit.
-- **"A project has one song"**: put each tune in one song as a subtune.
+- **`SUBTUNE_` labels not found after adding a second song**: with several songs, tune numbers have the song's name in them (`SUBTUNE_MUSIC_MAIN`), and code picks a song with `music_select`. See [Several songs](sound-player.md#several-songs).
+- **No music in a project with several songs**: import each song's `.song.asm` or load its `.prg`, and call `music_select` before `music_start`.
 - **Labels not found**: check that `main.asm` has `#import "assets.asm"`, and look at `build/gen/*.asm` for the exact names.
 - **Zero page labels give long instructions**: define zero-page labels before you use them.
 - **Wrong letters from `.text`**: add `.encoding "screencode_upper"` (or `screencode_mixed`) before it.
