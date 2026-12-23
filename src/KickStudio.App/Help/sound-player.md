@@ -63,7 +63,7 @@ Play an effect from your game code:
         jsr sfx_play
 ```
 
-An effect takes its voice from the music, plays for its length, then gives the voice back. Before it starts, the voice gets one frame of gate off with attack, decay, sustain and release at 0, so the note that was playing stops cleanly and the effect's attack always starts from silence (a hard restart, the same one the music does before its notes). A new effect only cuts off a playing one on the same voice if its priority is the same or higher.
+An effect takes its voice from the music, plays for its length, then gives the voice back. The music stays silent on that voice until its next note, so the note the effect interrupted doesn't start again halfway through. Before it starts, the voice gets one frame of gate off with attack, decay, sustain and release at 0, so the note that was playing stops cleanly and the effect's attack always starts from silence (a hard restart, the same one the music does before its notes). A new effect only cuts off a playing one on the same voice if its priority is the same or higher.
 
 ## Held effects
 
