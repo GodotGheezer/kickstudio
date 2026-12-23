@@ -11,7 +11,7 @@ namespace KickStudio.Core.Assets;
 /// </summary>
 public sealed class AssetLabels
 {
-    /// <summary>Asset kinds whose labels come from the file name (sound and songs take theirs from names inside the file).</summary>
+    /// <summary>Asset kinds whose labels come from the file name (sound effects take theirs from names inside the file, and <see cref="AssetPipeline.SongNames"/> has the songs').</summary>
     internal static readonly string[] Extensions =
         [SpriteSheet.Extension, CharSet.Extension, TileMap.Extension, PetsciiScreen.Extension, C64Bitmap.Extension];
 

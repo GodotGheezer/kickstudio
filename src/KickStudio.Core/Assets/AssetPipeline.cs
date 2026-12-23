@@ -313,6 +313,32 @@ public static class AssetPipeline
         return songs.Count > 1 && index >= 0 ? SongIds(songs)[index] : null;
     }
 
+    /// <summary>
+    /// Every song's names in code by full path, or none when the project has fewer than two songs. With
+    /// <paramref name="renamedFrom"/>, as they would be if that file were called <paramref name="renamedTo"/>
+    /// (it is still listed under its present path).
+    /// </summary>
+    internal static IReadOnlyDictionary<string, SongData> SongNames(KickProject project, string? renamedFrom = null, string? renamedTo = null)
+    {
+        string NameOf(string path) => renamedTo is not null && string.Equals(path, renamedFrom, StringComparison.OrdinalIgnoreCase) ? renamedTo : path;
+        var result = new Dictionary<string, SongData>(StringComparer.OrdinalIgnoreCase);
+        var paths = FindAssets(project, Song.Extension).Select(Path.GetFullPath).OrderBy(NameOf, StringComparer.OrdinalIgnoreCase).ToList();
+        if (paths.Count < 2)
+        {
+            return result;
+        }
+
+        var ids = SongIds(paths.Select(NameOf));
+        var songs = paths.Select((path, i) => new SongData(Song.Load(path), ids[i])).ToList();
+        SongData.NameTunes(songs);
+        for (var i = 0; i < songs.Count; i++)
+        {
+            result[paths[i]] = songs[i];
+        }
+
+        return result;
+    }
+
     /// <summary>The 8 FLI screens, each padded to the 1 KB the VIC-II steps through.</summary>
     private static byte[] FliScreenFile(C64Bitmap bitmap)
     {

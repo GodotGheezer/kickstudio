@@ -8,7 +8,14 @@ namespace KickStudio.Core.Projects;
 public sealed record FileReference(string Path, int Count);
 
 /// <summary>An asset whose label a rename changes, and the source files that use the old label.</summary>
-public sealed record LabelChange(string AssetPath, string OldLabel, string NewLabel, IReadOnlyList<FileReference> Uses);
+public sealed record LabelChange(string AssetPath, string OldLabel, string NewLabel, IReadOnlyList<FileReference> Uses)
+{
+    /// <summary>
+    /// For a song, the names that change, old to new (SUBTUNE_BOSS_MAIN), because they don't start with the label. Only
+    /// these change in code. Null for other assets, where everything that starts with the label changes.
+    /// </summary>
+    public IReadOnlyDictionary<string, string>? Names { get; init; }
+}
 
 /// <summary>Everything in a project that points at one file, so a rename can follow it and a delete can warn about it.</summary>
 public sealed class FileReferences
@@ -19,6 +26,9 @@ public sealed class FileReferences
     /// <summary>Source files with #import, #include or .import lines that name this file.</summary>
     public List<FileReference> Imports { get; } = [];
 
+    /// <summary>For a song, its entries in the project's list of extra disk files (build/gen/boss.prg).</summary>
+    public List<string> DiskFiles { get; } = [];
+
     /// <summary>The file's label in code (hero for hero.sprites.json, see <see cref="AssetLabels"/>), or null for files that make no labels.</summary>
     public string? Label { get; init; }
 
@@ -28,7 +38,7 @@ public sealed class FileReferences
     /// <summary>The project's entry source file (kickstudio.json names it).</summary>
     public bool IsEntry { get; init; }
 
-    public bool Any => CharsetUsers.Count > 0 || Imports.Count > 0 || LabelUses.Count > 0 || IsEntry;
+    public bool Any => CharsetUsers.Count > 0 || DiskFiles.Count > 0 || Imports.Count > 0 || LabelUses.Count > 0 || IsEntry;
 }
 
 /// <summary>Renames and finds references to source and asset files in a project.</summary>
@@ -106,6 +116,11 @@ public static partial class ProjectFiles
             references.CharsetUsers.AddRange(CharsetUsers(project, path));
         }
 
+        if (path.EndsWith(Song.Extension, StringComparison.OrdinalIgnoreCase))
+        {
+            references.DiskFiles.AddRange(project.Manifest.Target.DiskFiles.Where(f => IsSongProgram(project, f, path)));
+        }
+
         foreach (var source in SourceFiles(project))
         {
             string text;
@@ -118,7 +133,7 @@ public static partial class ProjectFiles
                 continue;
             }
 
-            var imports = ImportMatches(project, source, text, path).Count;
+            var imports = ImportMatches(project, source, text, path).Count + (SongIncludeRegex(project, path)?.Count(text) ?? 0);
             if (imports > 0)
             {
                 references.Imports.Add(new FileReference(source, imports));
@@ -144,13 +159,12 @@ public static partial class ProjectFiles
     public static IReadOnlyList<LabelChange> LabelChanges(KickProject project, string path, string? newPath)
     {
         path = Path.GetFullPath(path);
-        if (AssetLabels.DefaultFor(path) is null)
+        var isSong = path.EndsWith(Song.Extension, StringComparison.OrdinalIgnoreCase);
+        if (AssetLabels.DefaultFor(path) is null && !(isSong && newPath is not null))
         {
             return [];
         }
 
-        var before = AssetLabels.Resolve(project);
-        var after = AssetLabels.Resolve(project, path, newPath is null ? null : Path.GetFullPath(newPath));
         var texts = new List<(string Path, string Text)>();
         foreach (var source in SourceFiles(project))
         {
@@ -164,6 +178,14 @@ public static partial class ProjectFiles
             }
         }
 
+        if (isSong)
+        {
+            return SongChanges(project, path, Path.GetFullPath(newPath!), texts);
+        }
+
+        var before = AssetLabels.Resolve(project);
+        var after = AssetLabels.Resolve(project, path, newPath is null ? null : Path.GetFullPath(newPath));
+
         // The renamed file first: if two assets share a label without a clash, code follows the one being renamed.
         return before.All
             .Where(asset => after.All.TryGetValue(asset.Key, out var label) && label != asset.Value)
@@ -176,8 +198,54 @@ public static partial class ProjectFiles
     }
 
     /// <summary>
+    /// The names that change when a song is renamed: its own, and those of another song when two have the same name
+    /// (boss_2). None when it is the project's only song, whose names don't come from the file.
+    /// </summary>
+    private static List<LabelChange> SongChanges(KickProject project, string path, string newPath, List<(string Path, string Text)> texts)
+    {
+        IReadOnlyDictionary<string, SongData> before, after;
+        try
+        {
+            before = AssetPipeline.SongNames(project);
+            after = AssetPipeline.SongNames(project, path, newPath);
+        }
+        catch (Exception ex) when (ex is IOException or System.Text.Json.JsonException or InvalidDataException or UnauthorizedAccessException)
+        {
+            // The build reports songs it can't read, and has no names for any of them until then.
+            return [];
+        }
+
+        var changes = new List<LabelChange>();
+        foreach (var (song, old) in before.OrderByDescending(s => SamePath(s.Key, path)))
+        {
+            var names = old.Symbols.Zip(after[song].Symbols).Where(n => n.First != n.Second).ToDictionary(n => n.First, n => n.Second, StringComparer.Ordinal);
+            if (names.Count > 0)
+            {
+                var regex = CodeRegex([.. names.Keys], []);
+                changes.Add(new LabelChange(song, old.Id, after[song].Id,
+                    texts.Select(t => new FileReference(t.Path, regex.Count(t.Text))).Where(use => use.Count > 0).ToList()) { Names = names });
+            }
+        }
+
+        return changes;
+    }
+
+    /// <summary>Whether a file in the disk list is the .prg a build writes for a song.</summary>
+    private static bool IsSongProgram(KickProject project, string diskFile, string songPath) =>
+        !string.IsNullOrWhiteSpace(diskFile)
+        && SamePath(project.Resolve(diskFile.Trim()), Path.Combine(project.GeneratedDirectory, AssetPipeline.GeneratedStem(project, songPath, Song.Extension) + ".prg"));
+
+    /// <summary>Matches the file name in lines that import a song's generated include (boss.song.asm), or null for other files.</summary>
+    private static Regex? SongIncludeRegex(KickProject project, string path) =>
+        path.EndsWith(Song.Extension, StringComparison.OrdinalIgnoreCase)
+            ? new Regex($@"(?<=#import(?:if\b[^""\r\n]*)?\s*""(?:[^""\r\n]*[/\\])?){Regex.Escape(AssetPipeline.GeneratedStem(project, path, Song.Extension))}\.song\.asm(?="")",
+                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)
+            : null;
+
+    /// <summary>
     /// Renames a file in its folder. With <paramref name="updateReferences"/>, also points maps and screens at a
-    /// renamed charset, fixes import lines, renames the labels that change in code (hero_walk becomes player_walk).
+    /// renamed charset, fixes import lines, renames the labels that change in code (hero_walk becomes player_walk), and
+    /// follows a song's generated files in import lines and the disk list.
     /// The project's entry always follows. Returns every other file it changed.
     /// </summary>
     public static IReadOnlyList<string> Rename(KickProject project, string path, string newPath, bool updateReferences)
@@ -204,15 +272,27 @@ public static partial class ProjectFiles
         var references = updateReferences ? FindReferences(project, path) : new FileReferences();
         var charsetUsers = references.CharsetUsers;
         var newLabels = new Dictionary<string, string>(StringComparer.Ordinal);
+        var newNames = new Dictionary<string, string>(StringComparer.Ordinal);
+        var songInclude = updateReferences ? SongIncludeRegex(project, path) : null;
+        var newStem = songInclude is null ? string.Empty : AssetPipeline.GeneratedStem(project, newPath, Song.Extension);
         if (updateReferences)
         {
             foreach (var change in LabelChanges(project, path, newPath))
             {
+                if (change.Names is { } names)
+                {
+                    foreach (var (oldName, newName) in names)
+                    {
+                        newNames.TryAdd(oldName, newName);
+                    }
+
+                    continue;
+                }
+
                 newLabels.TryAdd(change.OldLabel, change.NewLabel);
                 newLabels.TryAdd(change.OldLabel.ToUpperInvariant(), change.NewLabel.ToUpperInvariant());
             }
         }
-
 
         if (caseOnly)
         {
@@ -227,10 +307,23 @@ public static partial class ProjectFiles
         }
 
         var changed = new List<string>();
-        if (isEntry)
+        if (isEntry || references.DiskFiles.Count > 0)
         {
-            // Always: a build can't start from a file that is gone.
-            project.Manifest.Entry = Path.GetRelativePath(project.RootDirectory, newPath).Replace('\\', '/');
+            if (isEntry)
+            {
+                // Always: a build can't start from a file that is gone.
+                project.Manifest.Entry = Path.GetRelativePath(project.RootDirectory, newPath).Replace('\\', '/');
+            }
+
+            var disk = project.Manifest.Target.DiskFiles;
+            for (var i = 0; i < disk.Count; i++)
+            {
+                if (references.DiskFiles.Contains(disk[i]))
+                {
+                    disk[i] = disk[i][..(disk[i].LastIndexOfAny(['/', '\\']) + 1)] + newStem + ".prg";
+                }
+            }
+
             project.Save();
             changed.Add(project.ManifestPath);
         }
@@ -248,7 +341,7 @@ public static partial class ProjectFiles
             }
         }
 
-        var labelRegex = newLabels.Count > 0 ? LabelRegex([.. newLabels.Keys]) : null;
+        var labelRegex = newLabels.Count + newNames.Count > 0 ? CodeRegex([.. newNames.Keys], [.. newLabels.Keys]) : null;
         var newFileName = Path.GetFileName(newPath);
         foreach (var source in SourceFiles(project))
         {
@@ -264,10 +357,15 @@ public static partial class ProjectFiles
                 updated = updated[..group.Index] + written[..(slash + 1)] + newFileName + updated[(group.Index + group.Length)..];
             }
 
+            if (songInclude is not null)
+            {
+                updated = songInclude.Replace(updated, _ => newStem + ".song.asm");
+            }
+
             if (labelRegex is not null)
             {
                 // All at once, so that a new label is not taken for another asset's old one.
-                updated = labelRegex.Replace(updated, m => newLabels[m.Value]);
+                updated = labelRegex.Replace(updated, m => (m.Groups["name"].Success ? newNames : newLabels)[m.Value]);
             }
 
             if (!string.Equals(updated, text, StringComparison.Ordinal))
@@ -385,9 +483,26 @@ public static partial class ProjectFiles
     /// A file's labels in code: the label itself (hero), labels that start with it (hero_walk) and the upper case
     /// constants (HERO_POINTER). Not part of a longer name (superhero, my_hero).
     /// </summary>
-    internal static Regex LabelRegex(string label) => LabelRegex([label, label.ToUpperInvariant()]);
+    internal static Regex LabelRegex(string label) => CodeRegex([], [label, label.ToUpperInvariant()]);
 
-    /// <summary>Matches any of the labels, the longest one first (medusa_sprites before medusa).</summary>
-    private static Regex LabelRegex(IReadOnlyList<string> labels) =>
-        new($@"(?<!\w)(?:{string.Join('|', labels.OrderByDescending(l => l.Length).Select(Regex.Escape))})(?=_|\b)", RegexOptions.CultureInvariant);
+    /// <summary>
+    /// Matches any of the whole names, as the group "name", or a name that is or starts with one of the labels, the
+    /// longest label first (medusa_sprites before medusa).
+    /// </summary>
+    private static Regex CodeRegex(IReadOnlyList<string> names, IReadOnlyList<string> labels)
+    {
+        static string Any(IReadOnlyList<string> items) => string.Join('|', items.OrderByDescending(l => l.Length).Select(Regex.Escape));
+        var parts = new List<string>();
+        if (names.Count > 0)
+        {
+            parts.Add($@"(?<name>{Any(names)})\b");
+        }
+
+        if (labels.Count > 0)
+        {
+            parts.Add($@"(?:{Any(labels)})(?=_|\b)");
+        }
+
+        return new Regex($@"(?<!\w)(?:{string.Join('|', parts)})", RegexOptions.CultureInvariant);
+    }
 }
