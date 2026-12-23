@@ -204,7 +204,7 @@ Phase 1 alone is already a useful Kick Assembler IDE, so it ships first as a pre
 ## Open questions
 
 - [x] **Licence:** decided: GPL (3.0 or later) for the whole IDE, so reSID can link in directly if it is ever used.
-- [x] **First OS:** decided: Windows first; macOS and Linux keep building in CI from day one.
+- [x] **First OS:** decided: Windows first; Linux builds in CI, and macOS builds in the Release workflow.
 - [x] **VICE delivery:** decided: do not bundle. On first run, find an existing x64sc, else offer a one-click download of the official Windows build into the app's data folder, with a manual path override.
 - [x] **Music priority:** decided: the built-in tracker is required for v1, so v1 ships only after Phase 4.
 - [x] **Name:** decided: KickStudio.
