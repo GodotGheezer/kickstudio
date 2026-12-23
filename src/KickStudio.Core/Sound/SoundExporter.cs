@@ -18,7 +18,7 @@ public static class SoundExporter
     public const int DefaultZeroPage = 0xfb;
 
     /// <summary>Roughly the code size, for skipping reserved memory before the exact size is known.</summary>
-    public const int CodeSize = 1670;
+    public const int CodeSize = 1700;
 
     /// <summary>What music_select and the longer music_start add to <see cref="CodeSize"/>.</summary>
     public const int SelectCodeSize = 260;
@@ -179,6 +179,7 @@ public static class SoundExporter
         sb.AppendLine("kp_tmp: .byte 0, 0");
         sb.AppendLine("kp_pend: .byte 0, 0, 0");
         sb.AppendLine("kp_gateoff: .byte 0, 0, 0");
+        sb.AppendLine("kp_wait: .byte 0, 0, 0, 0, 0, 0");
         sb.AppendLine("kp_hold: .byte 0, 0, 0");
         sb.AppendLine("kp_held: .byte 0, 0, 0");
         sb.AppendLine("kp_cur: .byte 0, 0, 0");

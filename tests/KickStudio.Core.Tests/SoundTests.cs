@@ -277,6 +277,32 @@ public class SoundTests
     }
 
     [Fact]
+    public void AfterAnEffectTheMusicWaitsForItsNextNote()
+    {
+        var song = new Song { Timing = VideoTiming.Pal };
+        song.Normalize();
+        song.Instruments[0].SustainRelease = 0xf0;
+        song.Instruments[0].Wave = [new WaveStep { Wave = SidWave.Pulse }];
+        song.Subtunes[0].Speed = 6;
+        song.Subtunes[0].Orders[2] = [new OrderEntry { Pattern = 0 }];
+        song.Patterns[0].Rows[0].Note = 40;
+        song.Patterns[0].Rows[0].Instrument = 1;
+        song.Patterns[0].Rows[8].Note = 45; // frame 49
+        var bank = new SoundBank { Effects = [new SoundEffect { Name = "tick", Voice = 2, GateFrames = 2, LengthFrames = 6 }] };
+        bank.Normalize();
+        var player = new SoundPlayer(SoundTables.Compile(song, [bank]));
+        player.StartMusic(0);
+        Assert.Equal(1, Voice3Control(player, 10)[^1] & 1);
+        player.PlayEffect(0);
+        Voice3Control(player, 7);
+        var after = Voice3Control(player, 40);
+        Assert.False(player.EffectPlaying);
+        var note = after.FindIndex(c => (c & 1) != 0);
+        Assert.InRange(note, 28, 34); // silent until row 8, about frame 49
+        Assert.All(after.Skip(note), c => Assert.Equal(1, c & 1));
+    }
+
+    [Fact]
     public void LowerPriorityEffectsWait()
     {
         var bank = SoundBank.CreateDefault(); // shoot (priority 0), explosion (priority 1), pickup (priority 0)

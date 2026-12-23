@@ -25,7 +25,7 @@ public sealed class SoundPlayer
     private readonly byte[] _ctrl = new byte[Slots], _ad = new byte[Slots], _sr = new byte[Slots];
     private readonly ushort[] _slide = new ushort[Slots], _vib = new ushort[Slots], _pw = new ushort[Slots], _outFreq = new ushort[Slots];
     private readonly int[] _patPtr = new int[Slots], _ordBase = new int[Slots];
-    private readonly byte[] _pending = new byte[3], _gateOff = new byte[3];
+    private readonly byte[] _pending = new byte[3], _gateOff = new byte[3], _wait = new byte[Slots];
 
     // Per voice: the effect sfx_hold asked for, the held one that is playing, and the last one started (all number + 1).
     private readonly byte[] _hold = new byte[3], _held = new byte[3], _current = new byte[3];
@@ -122,7 +122,7 @@ public sealed class SoundPlayer
         Array.Clear(_param); Array.Clear(_vibDelay); Array.Clear(_vibCount); Array.Clear(_vibDir); Array.Clear(_pwSpeed); Array.Clear(_trig);
         Array.Clear(_rowWait); Array.Clear(_ordPos); Array.Clear(_filt); Array.Clear(_gateTimer); Array.Clear(_lengthTimer); Array.Clear(_prio);
         Array.Clear(_ctrl); Array.Clear(_ad); Array.Clear(_sr); Array.Clear(_slide); Array.Clear(_vib); Array.Clear(_pw); Array.Clear(_outFreq);
-        Array.Clear(_patPtr); Array.Clear(_ordBase); Array.Clear(_pending); Array.Clear(_gateOff); Array.Clear(_hold); Array.Clear(_held); Array.Clear(_current); Array.Clear(Registers);
+        Array.Clear(_patPtr); Array.Clear(_ordBase); Array.Clear(_pending); Array.Clear(_gateOff); Array.Clear(_wait); Array.Clear(_hold); Array.Clear(_held); Array.Clear(_current); Array.Clear(Registers);
         _playing = _tick = _speed = _cutoff = _cutoffSpeed = _filterMode = _resonance = 0;
         _volume = 15;
         _freqOffset = 0;
@@ -374,7 +374,12 @@ public sealed class SoundPlayer
             Registers[o + 1] = (byte)(_outFreq[x] >> 8);
             Registers[o + 2] = (byte)_pw[x];
             Registers[o + 3] = (byte)(_pw[x] >> 8);
-            var gateOff = _gateOff[v] != 0;
+            var gateOff = _gateOff[v] != 0 || (x == v && _wait[v] != 0);
+            if (x != v)
+            {
+                _wait[v] = 1;   // the music stays silent here until its next note
+            }
+
             Registers[o + 5] = gateOff ? (byte)0 : _ad[x];
             Registers[o + 6] = gateOff ? (byte)0 : _sr[x];
             Registers[o + 4] = gateOff ? (byte)(_ctrl[x] & 0xfe) : _ctrl[x];
@@ -577,6 +582,7 @@ public sealed class SoundPlayer
     private void Trigger(int x)
     {
         _trig[x] = 1;
+        _wait[x] = 0;
         _slide[x] = 0;
         _vib[x] = 0;
         _vibDir[x] = 0;

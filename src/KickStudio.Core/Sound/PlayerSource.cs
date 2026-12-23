@@ -254,9 +254,13 @@ internal static class PlayerSource
                 ldx kp_v
                 ldy kp_voff,x
                 lda kp_gateoff,x
+                ora kp_wait,x
                 sta kp_tmp
                 lda kp_active+3,x
                 beq kp_writemusic
+                sta kp_wait,x        // the music stays silent here until its next note
+                lda kp_gateoff,x
+                sta kp_tmp
                 inx
                 inx
                 inx
@@ -566,6 +570,7 @@ internal static class PlayerSource
                 sta kp_trig,x
                 sta kp_gate,x
                 lda #0
+                sta kp_wait,x
                 sta kp_slidelo,x
                 sta kp_slidehi,x
                 sta kp_viblo,x
