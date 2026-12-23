@@ -6,9 +6,9 @@ namespace KickStudio.Core.Assets;
 /// <summary>Turns a PETSCII screen into a screen code .bin, a colour .bin and a Kick include with a show macro.</summary>
 public static class PetsciiScreenExporter
 {
-    public static string ToAssembly(PetsciiScreen screen, string baseName, string charsFile, string colorsFile, string sourceDescription)
+    public static string ToAssembly(PetsciiScreen screen, string baseName, string charsFile, string colorsFile, string sourceDescription, string? label = null, string? charsetLabel = null)
     {
-        var id = AssetNames.Identifier(baseName);
+        var id = label ?? AssetNames.Identifier(baseName);
         var upper = id.ToUpperInvariant();
         var sb = new StringBuilder();
         void Line(FormattableString s) => sb.AppendLine(s.ToString(CultureInfo.InvariantCulture));
@@ -34,7 +34,7 @@ public static class PetsciiScreenExporter
                 charsetName = charsetName[..^CharSet.Extension.Length];
             }
 
-            var charsetId = AssetNames.Identifier(charsetName).ToUpperInvariant();
+            var charsetId = (charsetLabel ?? AssetNames.Identifier(charsetName)).ToUpperInvariant();
             Line($".label {upper}_D018 = {charsetId}_D018 | %00010000   // screen at $0400 with charset {screen.Charset}");
             Line($".label {upper}_D011 = $1b | ({charsetId}_ECM << 6)        // text mode (ECM if the charset is), screen on, 25 rows");
             Line($".label {upper}_D016 = $08 | ({charsetId}_MULTICOLOR << 4) // 40 columns, multicolour if the charset is");

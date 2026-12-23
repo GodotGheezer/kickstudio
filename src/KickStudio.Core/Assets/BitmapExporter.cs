@@ -49,9 +49,9 @@ public static class BitmapExporter
     /// </summary>
     public const int FliLoopLines = 211;
 
-    public static string ToAssembly(C64Bitmap bitmap, string baseName, Files files, string sourceDescription)
+    public static string ToAssembly(C64Bitmap bitmap, string baseName, Files files, string sourceDescription, string? label = null)
     {
-        var id = AssetNames.Identifier(baseName);
+        var id = label ?? AssetNames.Identifier(baseName);
         var upper = id.ToUpperInvariant();
         if (bitmap.IsFli)
         {

@@ -71,7 +71,8 @@ public static class AssetPipeline
 
     private static IReadOnlyList<Diagnostic> Export(KickProject project, Action<string, byte[]> write)
     {
-        var diagnostics = new List<Diagnostic>();
+        var labels = AssetLabels.Resolve(project);
+        var diagnostics = new List<Diagnostic>(labels.Diagnostics);
         var imports = new List<string>();
 
         // Always written, and not imported by assets.asm: code imports it at the top, before it uses the names.
@@ -89,7 +90,7 @@ public static class AssetPipeline
                 var asmName = stem + ".sprites.asm";
                 write(binName, SpriteExporter.ToBinary(sheet));
                 write(asmName,
-                    Encoding.UTF8.GetBytes(SpriteExporter.ToAssembly(sheet, baseName, binName, relative)));
+                    Encoding.UTF8.GetBytes(SpriteExporter.ToAssembly(sheet, baseName, binName, relative, labels.For(path))));
                 imports.Add(asmName);
             }
             catch (Exception ex) when (ex is IOException or System.Text.Json.JsonException or InvalidDataException or UnauthorizedAccessException)
@@ -118,7 +119,7 @@ public static class AssetPipeline
                 write(binName, set.Data);
                 write(colorsName, set.Colors);
                 write(asmName,
-                    Encoding.UTF8.GetBytes(CharSetExporter.ToAssembly(set, baseName, binName, colorsName, relative)));
+                    Encoding.UTF8.GetBytes(CharSetExporter.ToAssembly(set, baseName, binName, colorsName, relative, labels.For(path))));
                 imports.Add(asmName);
             }
             catch (Exception ex) when (ex is IOException or System.Text.Json.JsonException or InvalidDataException or UnauthorizedAccessException)
@@ -144,7 +145,7 @@ public static class AssetPipeline
                 write(files.Flags, map.TileFlagBytes());
                 write(files.Map, map.MapBytes());
                 write(asmName,
-                    Encoding.UTF8.GetBytes(TileMapExporter.ToAssembly(map, baseName, files, relative)));
+                    Encoding.UTF8.GetBytes(TileMapExporter.ToAssembly(map, baseName, files, relative, labels.For(path))));
                 imports.Add(asmName);
                 if (charsetPath is not null && set is null)
                 {
@@ -171,7 +172,7 @@ public static class AssetPipeline
                 write(charsName, screen.Chars);
                 write(colorsName, screen.Colors);
                 write(asmName,
-                    Encoding.UTF8.GetBytes(PetsciiScreenExporter.ToAssembly(screen, baseName, charsName, colorsName, relative)));
+                    Encoding.UTF8.GetBytes(PetsciiScreenExporter.ToAssembly(screen, baseName, charsName, colorsName, relative, labels.For(path), screen.CharsetPath(path) is { } used ? labels.For(used) : null)));
                 imports.Add(asmName);
                 if (screen.CharsetPath(path) is { } charsetPath && !File.Exists(charsetPath))
                 {
@@ -194,7 +195,7 @@ public static class AssetPipeline
                 var stem = GeneratedStem(project, path, C64Bitmap.Extension);
                 var files = new BitmapExporter.Files(stem + ".bitmap.bin", stem + ".bitmap.screen.bin", stem + ".bitmap.colors.bin");
                 var asmName = stem + ".bitmap.asm";
-                var asm = BitmapExporter.ToAssembly(bitmap, baseName, files, relative);
+                var asm = BitmapExporter.ToAssembly(bitmap, baseName, files, relative, labels.For(path));
                 write(files.Bitmap, bitmap.Bitmap);
                 write(files.Screen, bitmap.IsFli ? FliScreenFile(bitmap) : bitmap.Screen);
                 write(files.Colors, bitmap.ColorRam);
@@ -333,7 +334,7 @@ public static class AssetPipeline
     }
 
     /// <summary>assets/enemies/bat.sprites.json becomes "enemies_bat", so files in different folders don't collide.</summary>
-    private static string GeneratedStem(KickProject project, string path, string extension)
+    internal static string GeneratedStem(KickProject project, string path, string extension)
     {
         var relative = Path.GetRelativePath(project.RootDirectory, path)[..^extension.Length];
         var parts = relative.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar).ToList();

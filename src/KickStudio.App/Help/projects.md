@@ -22,7 +22,7 @@ Right-click a file in the list for **Rename** (F2) and **Delete** (Delete).
 
 - Tile maps and PETSCII screens that use a renamed charset point at the new name.
 - `#import`, `#importif`, `#include` and `.import` lines that name the file get the new name.
-- The labels the file's name gives change in your code: `hero`, `hero_walk_frames` and `HERO_POINTER` become `player`, `player_walk_frames` and `PLAYER_POINTER`. Any of your own labels that start with `hero_` change too. Sound effects and songs get their labels from names inside the file, so they keep them.
+- The labels the file's name gives change in your code: `hero`, `hero_walk_frames` and `HERO_POINTER` become `player`, `player_walk_frames` and `PLAYER_POINTER`. Any of your own labels that start with `hero_` change too. Sound effects and songs get their labels from names inside the file, so they keep them. If the rename makes or ends a clash with [an asset of the same name](assets.md#assets-with-the-same-name), the other asset's labels are updated too.
 - Renaming the entry file always updates `kickstudio.json`.
 
 **Just Rename** only renames the file.

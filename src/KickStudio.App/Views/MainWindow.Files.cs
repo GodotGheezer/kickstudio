@@ -77,9 +77,7 @@ public partial class MainWindow
 
         SaveAll();
         var references = ProjectFiles.FindReferences(_project, path);
-        var newLabel = ProjectFiles.LabelFor(newPath);
-        var labelsChange = references.Label is not null && newLabel is not null && references.Label != newLabel;
-        var details = DescribeForRename(references, labelsChange ? newLabel : null);
+        var details = DescribeForRename(references, ProjectFiles.LabelChanges(_project, path, newPath));
         var update = false;
         if (details.Length > 0)
         {
@@ -170,7 +168,7 @@ public partial class MainWindow
         var where = OperatingSystem.IsWindows() ? "It goes to the Recycle Bin." : "This can't be undone.";
         var choice = await FileDialogs.ChooseAsync(this, "Delete",
             $"Delete {name}? {where}",
-            DescribeForDelete(references), "Delete", "Cancel");
+            DescribeForDelete(references, ProjectFiles.LabelChanges(_project, path, null)), "Delete", "Cancel");
         if (choice != 0)
         {
             return;
@@ -239,7 +237,7 @@ public partial class MainWindow
         _assetEditors.Remove(file);
     }
 
-    private string DescribeForRename(FileReferences references, string? newLabel)
+    private string DescribeForRename(FileReferences references, IReadOnlyList<LabelChange> labelChanges)
     {
         var sb = new StringBuilder();
         if (references.IsEntry)
@@ -257,22 +255,23 @@ public partial class MainWindow
             sb.AppendLine($"{Relative(import.Path)} imports it ({Times(import.Count)}).");
         }
 
-        if (newLabel is not null && references.LabelUses.Count > 0)
+        foreach (var change in labelChanges.Where(c => c.Uses.Count > 0))
         {
+            var (oldLabel, newLabel) = (change.OldLabel, change.NewLabel);
             sb.AppendLine();
-            sb.AppendLine($"Its labels change from {references.Label} to {newLabel} ({references.Label!.ToUpperInvariant()}_... to {newLabel.ToUpperInvariant()}_...). Code that uses them:");
-            foreach (var use in references.LabelUses)
+            sb.AppendLine($"The labels of {Relative(change.AssetPath)} change from {oldLabel} to {newLabel} ({oldLabel.ToUpperInvariant()}_... to {newLabel.ToUpperInvariant()}_...). Code that uses them:");
+            foreach (var use in change.Uses)
             {
                 sb.AppendLine($"  {Relative(use.Path)}: {Times(use.Count)}");
             }
 
-            sb.AppendLine($"Update renames every {references.Label}, {references.Label}_... and {references.Label.ToUpperInvariant()}_... in those files, including your own labels that start the same way.");
+            sb.AppendLine($"Update renames every {oldLabel}, {oldLabel}_... and {oldLabel.ToUpperInvariant()}_... in those files, including your own labels that start the same way.");
         }
 
         return sb.ToString().TrimEnd();
     }
 
-    private string DescribeForDelete(FileReferences references)
+    private string DescribeForDelete(FileReferences references, IReadOnlyList<LabelChange> labelChanges)
     {
         var sb = new StringBuilder();
         foreach (var user in references.CharsetUsers)
@@ -289,6 +288,15 @@ public partial class MainWindow
         {
             sb.AppendLine($"Code uses its labels ({references.Label}...), so the build will fail until those lines go:");
             foreach (var use in references.LabelUses)
+            {
+                sb.AppendLine($"  {Relative(use.Path)}: {Times(use.Count)}");
+            }
+        }
+
+        foreach (var change in labelChanges.Where(c => c.Uses.Count > 0))
+        {
+            sb.AppendLine($"Without it, the labels of {Relative(change.AssetPath)} go back from {change.OldLabel} to {change.NewLabel}. Code to change:");
+            foreach (var use in change.Uses)
             {
                 sb.AppendLine($"  {Relative(use.Path)}: {Times(use.Count)}");
             }

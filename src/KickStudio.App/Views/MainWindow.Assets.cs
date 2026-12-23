@@ -248,7 +248,7 @@ public partial class MainWindow
 
         RefreshFileList();
         OpenFile(path);
-        var label = AssetNames.Identifier(Path.GetFileName(path)[..^CharSet.Extension.Length]);
+        var label = LabelInCode(path);
         SetStatus($"Created {Path.GetFileName(path)}. Use {label} and {label.ToUpperInvariant()}_D018 in code; ROM font buttons start you from the C64 font.");
     }
 
@@ -304,7 +304,7 @@ public partial class MainWindow
 
         RefreshFileList();
         OpenFile(path);
-        var label = AssetNames.Identifier(Path.GetFileName(path)[..^TileMap.Extension.Length]);
+        var label = LabelInCode(path);
         SetStatus($"Created {Path.GetFileName(path)}. Use {label}_tiles, {label}_map and {label.ToUpperInvariant()}_MAP_W in code.");
     }
 
@@ -358,7 +358,7 @@ public partial class MainWindow
 
         RefreshFileList();
         OpenFile(path);
-        var label = AssetNames.Identifier(Path.GetFileName(path)[..^PetsciiScreen.Extension.Length]);
+        var label = LabelInCode(path);
         SetStatus($"Created {Path.GetFileName(path)}. After a build, {label}_show() puts it on screen; {label}_screen and {label}_colors are the data.");
     }
 
@@ -412,9 +412,13 @@ public partial class MainWindow
 
         RefreshFileList();
         OpenFile(path);
-        var label = AssetNames.Identifier(Path.GetFileName(path)[..^C64Bitmap.Extension.Length]);
+        var label = LabelInCode(path);
         SetStatus($"Created {Path.GetFileName(path)}. Import picture converts a PNG; after a build, {label}_show() displays it.");
     }
+
+    /// <summary>The label a new asset has in code, which is longer when another asset has the same name.</summary>
+    private string LabelInCode(string path) =>
+        (_project is null ? AssetLabels.DefaultFor(path) : AssetLabels.Resolve(_project).For(path)) ?? string.Empty;
 
     internal void CreateSpriteSheet(string path)
     {
@@ -427,7 +431,7 @@ public partial class MainWindow
 
         RefreshFileList();
         OpenFile(path);
-        var label = AssetNames.Identifier(Path.GetFileName(path)[..^SpriteSheet.Extension.Length]);
+        var label = LabelInCode(path);
         SetStatus($"Created {Path.GetFileName(path)}. After a build, use {label}, {label.ToUpperInvariant()}_POINTER and friends in code (#import \"assets.asm\").");
     }
 
