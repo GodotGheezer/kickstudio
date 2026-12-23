@@ -129,7 +129,7 @@ public partial class MainWindow
         if (_project is not null)
         {
             _loadingFileList = true;
-            FileList.SelectedItem = Path.GetRelativePath(_project.RootDirectory, path);
+            SelectInFileList(path);
             _loadingFileList = false;
         }
     }

@@ -57,6 +57,8 @@ public partial class MainWindow : Window
             OutputBox.Text += $"Internal error (details in {CrashLog.LogPath}): {message}{Environment.NewLine}";
         };
         Editor.TextArea.TextEntered += OnTextEntered;
+        FileList.AddHandler(PointerPressedEvent, IgnoreFolderHeading, RoutingStrategies.Tunnel);
+        FileList.AddHandler(ContextRequestedEvent, IgnoreFolderHeading, RoutingStrategies.Tunnel);
         _tabStops = new TabStopSupport(Editor, () => _completion is not null) { TabSize = _settings.TabSize };
         Editor.IsEnabled = false;
 
@@ -274,13 +276,11 @@ public partial class MainWindow : Window
         var files = Directory.EnumerateFiles(_project.RootDirectory, "*", SearchOption.AllDirectories)
             .Where(f => SourceExtensions.Contains(Path.GetExtension(f), StringComparer.OrdinalIgnoreCase) || IsAssetFile(f))
             .Where(f => !f.StartsWith(buildDir, StringComparison.OrdinalIgnoreCase))
-            .Select(f => Path.GetRelativePath(_project.RootDirectory, f))
-            .OrderBy(f => f, StringComparer.OrdinalIgnoreCase)
-            .ToList();
-        FileList.ItemsSource = files;
+            .Select(f => Path.GetRelativePath(_project.RootDirectory, f));
+        FileList.ItemsSource = ProjectFileList.Rows(files);
         if ((_currentAsset?.FilePath ?? _current?.Path) is { } open)
         {
-            FileList.SelectedItem = Path.GetRelativePath(_project.RootDirectory, open);
+            SelectInFileList(open);
         }
 
         _loadingFileList = false;
@@ -288,9 +288,9 @@ public partial class MainWindow : Window
 
     private void OnFileSelected(object? sender, SelectionChangedEventArgs e)
     {
-        if (!_loadingFileList && _project is not null && FileList.SelectedItem is string relative)
+        if (!_loadingFileList && _project is not null && SelectedProjectFile is { } path)
         {
-            OpenFile(_project.Resolve(relative));
+            OpenFile(path);
         }
     }
 
@@ -361,7 +361,7 @@ public partial class MainWindow : Window
         if (_project is not null)
         {
             _loadingFileList = true;
-            FileList.SelectedItem = Path.GetRelativePath(_project.RootDirectory, path);
+            SelectInFileList(path);
             _loadingFileList = false;
         }
     }

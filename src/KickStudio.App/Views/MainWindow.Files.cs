@@ -1,7 +1,10 @@
 using System.ComponentModel;
 using System.Text;
+using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 using KickStudio.Core.Projects;
 
 namespace KickStudio.App.Views;
@@ -11,7 +14,19 @@ public partial class MainWindow
 {
     /// <summary>The file selected in the project list, as a full path.</summary>
     private string? SelectedProjectFile =>
-        _project is not null && FileList.SelectedItem is string relative ? _project.Resolve(relative) : null;
+        _project is not null && FileList.SelectedItem is ProjectFileRow { RelativePath: { } relative } ? _project.Resolve(relative) : null;
+
+    private void SelectInFileList(string path) =>
+        FileList.SelectedItem = ProjectFileRow.ForFile(Path.GetRelativePath(_project!.RootDirectory, path));
+
+    /// <summary>Folder headings can't be selected, and don't open the menu, which acts on the selected file.</summary>
+    private static void IgnoreFolderHeading(object? sender, RoutedEventArgs e)
+    {
+        if ((e.Source as Visual)?.FindAncestorOfType<ListBoxItem>(includeSelf: true)?.DataContext is ProjectFileRow { IsFolder: true })
+        {
+            e.Handled = true;
+        }
+    }
 
     private void OnFileListMenuOpening(object? sender, CancelEventArgs e)
     {

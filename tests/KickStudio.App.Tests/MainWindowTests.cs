@@ -48,7 +48,7 @@ public class MainWindowTests
             Assert.True(window.Editor.IsEnabled);
             Assert.Contains("BasicUpstart2", window.Editor.Document.Text);
             Assert.Equal("demo", window.ProjectTitle.Text);
-            Assert.Contains(Path.Combine("src", "main.asm"), (IEnumerable<string>)window.FileList.ItemsSource!);
+            Assert.Contains(ProjectFileRow.ForFile(Path.Combine("src", "main.asm")), (IEnumerable<ProjectFileRow>)window.FileList.ItemsSource!);
         }
         finally
         {
@@ -142,7 +142,7 @@ public class MainWindowTests
 
             var editor = Assert.IsType<KickStudio.App.Assets.SpriteEditorView>(window.CurrentAssetEditor);
             Assert.False(window.Editor.IsVisible);
-            Assert.Contains(Path.Combine("assets", "hero.sprites.json"), (IEnumerable<string>)window.FileList.ItemsSource!);
+            Assert.Contains(ProjectFileRow.ForFile(Path.Combine("assets", "hero.sprites.json")), (IEnumerable<ProjectFileRow>)window.FileList.ItemsSource!);
 
             editor.PaintForTest(0, 0, 1);
             editor.PaintForTest(1, 0, 1);
@@ -1064,12 +1064,12 @@ public class MainWindowTests
 
             var editor = Assert.IsType<KickStudio.App.Assets.SpriteEditorView>(window.CurrentAssetEditor);
             Assert.Equal(player, editor.FilePath);
-            Assert.Equal(Path.Combine("assets", "player.sprites.json"), window.FileList.SelectedItem);
-            Assert.DoesNotContain(Path.Combine("assets", "hero.sprites.json"), (IEnumerable<string>)window.FileList.ItemsSource!);
+            Assert.Equal(ProjectFileRow.ForFile(Path.Combine("assets", "player.sprites.json")), window.FileList.SelectedItem);
+            Assert.DoesNotContain(ProjectFileRow.ForFile(Path.Combine("assets", "hero.sprites.json")), (IEnumerable<ProjectFileRow>)window.FileList.ItemsSource!);
             Assert.StartsWith("lda #PLAYER_POINTER", File.ReadAllText(project.EntryPath));
 
             // The entry was already open, so its editor shows the new text too.
-            window.FileList.SelectedItem = Path.Combine("src", "main.asm");
+            window.FileList.SelectedItem = ProjectFileRow.ForFile(Path.Combine("src", "main.asm"));
             Assert.StartsWith("lda #PLAYER_POINTER", window.Editor.Document.Text);
         }
         finally
@@ -1093,7 +1093,7 @@ public class MainWindowTests
             var game = Path.Combine(dir, "src", "game.asm");
             window.RenameFile(project.EntryPath, game, updateReferences: false);
 
-            Assert.Equal(Path.Combine("src", "game.asm"), window.FileList.SelectedItem);
+            Assert.Equal(ProjectFileRow.ForFile(Path.Combine("src", "game.asm")), window.FileList.SelectedItem);
             Assert.StartsWith("// edited", File.ReadAllText(game));
             Assert.StartsWith("// edited", window.Editor.Document.Text);
             Assert.Equal("src/game.asm", KickProject.Load(dir).Manifest.Entry);
@@ -1127,7 +1127,57 @@ public class MainWindowTests
             Assert.Null(window.CurrentAssetEditor);
             Assert.True(window.Editor.IsVisible);
             Assert.Contains("BasicUpstart2", window.Editor.Document.Text);
-            Assert.DoesNotContain(Path.Combine("assets", "hero.sprites.json"), (IEnumerable<string>)window.FileList.ItemsSource!);
+            Assert.DoesNotContain(ProjectFileRow.ForFile(Path.Combine("assets", "hero.sprites.json")), (IEnumerable<ProjectFileRow>)window.FileList.ItemsSource!);
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
+    }
+
+    [AvaloniaFact]
+    public void FolderHeadingsInTheFileListCannotBeSelected()
+    {
+        var dir = Directory.CreateTempSubdirectory("kickstudio-app-").FullName;
+        try
+        {
+            KickProject.Create(dir, "demo");
+            var window = new MainWindow();
+            window.Show();
+            window.TryOpenProject(dir);
+            window.CreateSpriteSheet(Path.Combine(dir, "assets", "hero.sprites.json"));
+            window.UpdateLayout();
+            var list = window.FileList;
+            var hero = ProjectFileRow.ForFile(Path.Combine("assets", "hero.sprites.json"));
+            var main = ProjectFileRow.ForFile(Path.Combine("src", "main.asm"));
+            Assert.Equal([new("assets", null), hero, new("src", null), main], (IEnumerable<ProjectFileRow>)list.ItemsSource!);
+
+            void Click(int index, MouseButton button)
+            {
+                var row = list.ContainerFromIndex(index)!;
+                var point = row.TranslatePoint(new Point(row.Bounds.Width / 2, row.Bounds.Height / 2), window)!.Value;
+                window.MouseDown(point, button);
+                window.MouseUp(point, button);
+            }
+
+            Click(2, MouseButton.Left);
+            Assert.Equal(hero, list.SelectedItem);
+            Click(2, MouseButton.Right);
+            Assert.False(window.FileListMenu.IsOpen);
+
+            // The arrow keys step over the heading between the two files.
+            Click(1, MouseButton.Left);
+            window.KeyPress(Key.Down, RawInputModifiers.None, PhysicalKey.ArrowDown, null);
+            Assert.Equal(main, list.SelectedItem);
+            window.KeyPress(Key.Up, RawInputModifiers.None, PhysicalKey.ArrowUp, null);
+            Assert.Equal(hero, list.SelectedItem);
+            window.KeyPress(Key.Home, RawInputModifiers.None, PhysicalKey.Home, null);
+            Assert.Equal(hero, list.SelectedItem);
+
+            Click(3, MouseButton.Left);
+            Assert.Equal(main, list.SelectedItem);
+            Click(3, MouseButton.Right);
+            Assert.True(window.FileListMenu.IsOpen);
         }
         finally
         {
