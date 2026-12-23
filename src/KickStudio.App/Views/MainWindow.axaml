@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ae="https://github.com/avaloniaui/avaloniaedit"
         xmlns:ed="using:KickStudio.App.Editor"
+        xmlns:p="using:KickStudio.Core.Projects"
         x:Class="KickStudio.App.Views.MainWindow"
         Title="KickStudio" Width="1280" Height="800" MinWidth="800" MinHeight="500"
         DragDrop.AllowDrop="True">
@@ -64,6 +65,24 @@
       <DockPanel Grid.Column="0">
         <TextBlock DockPanel.Dock="Top" x:Name="ProjectTitle" Text="No project" Margin="8,6" FontWeight="SemiBold" />
         <ListBox x:Name="FileList" SelectionChanged="OnFileSelected" KeyDown="OnFileListKeyDown">
+          <ListBox.Styles>
+            <Style Selector="ListBoxItem" x:DataType="p:ProjectFileRow">
+              <Setter Property="Padding" Value="8,5" />
+              <Setter Property="Focusable" Value="{Binding IsFile}" />
+            </Style>
+            <Style Selector="TextBlock.folder">
+              <Setter Property="FontWeight" Value="SemiBold" />
+              <Setter Property="Opacity" Value="0.7" />
+            </Style>
+            <Style Selector="TextBlock.inFolder">
+              <Setter Property="Margin" Value="14,0,0,0" />
+            </Style>
+          </ListBox.Styles>
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="p:ProjectFileRow">
+              <TextBlock Text="{Binding Text}" Classes.folder="{Binding IsFolder}" Classes.inFolder="{Binding IsInFolder}" />
+            </DataTemplate>
+          </ListBox.ItemTemplate>
           <ListBox.ContextMenu>
             <ContextMenu x:Name="FileListMenu" Opening="OnFileListMenuOpening">
               <MenuItem x:Name="RenameFileMenu" Header="_Rename..." Click="OnRenameFile" InputGesture="F2" />

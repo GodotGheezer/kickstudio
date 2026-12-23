@@ -12,7 +12,7 @@ A project is a folder with a `kickstudio.json` manifest. New projects look like 
 | `build/` | Output: the program, disk or cartridge image, and `build/gen` |
 | `build/gen/` | Generated assembly and binaries for every asset. Never edit these: every build rewrites them |
 
-The file list on the left shows the project's files. Click a `.asm` file to edit it as code, or an asset file to open its editor. **File > New File** (Ctrl+N) adds a source file.
+The file list on the left shows the project's files from A to Z under a heading for each folder. Files directly in the project folder come first. Click a `.asm` file to edit it as code, or an asset file to open its editor. **File > New File** (Ctrl+N) adds a source file.
 
 ### Renaming and deleting files
 
