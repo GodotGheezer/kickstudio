@@ -150,6 +150,7 @@ boss_name_end:
 - `music_start` copies the song's instruments into the player, so it takes longer than with one song: about 7,000 cycles for a small song and 26,000 (more than a frame) for a very big one. Interrupts stay on while it copies.
 - The player's code is about 250 bytes bigger, and it has room for the instruments of the largest song. `sound_play` takes the same time.
 - Rebuild the disk when you change a song or the effects: the files must come from the same build as the player.
+- Renaming a song changes its labels and files. **Rename and Update** changes them in your code, but not the name you load it by from disk.
 - To put the player at a fixed address, set `*` and import `sound.asm` there, before `assets.asm`.
 
 ## PAL and NTSC

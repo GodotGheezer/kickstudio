@@ -42,6 +42,16 @@ public sealed class SongData
     /// <summary>The constant for each tune's number, such as SUBTUNE_BOSS_MAIN. Set by <see cref="NameTunes"/>.</summary>
     public IReadOnlyList<string> TuneLabels { get; private set; } = [];
 
+    /// <summary>Every name the song has in code: its data, its constants and its tunes. The same song always gives them in the same order.</summary>
+    public IReadOnlyList<string> Symbols
+    {
+        get
+        {
+            var constant = "SONG_" + Id.ToUpperInvariant();
+            return [$"song_{Id}", $"{constant}_TUNES", $"{constant}_SIZE", .. Address is null ? Array.Empty<string>() : [$"{constant}_ADDRESS"], .. TuneLabels];
+        }
+    }
+
     /// <summary>Names the tunes of all songs, so that no two get the same label.</summary>
     public static void NameTunes(IReadOnlyList<SongData> songs)
     {

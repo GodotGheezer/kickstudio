@@ -22,7 +22,8 @@ Right-click a file in the list for **Rename** (F2) and **Delete** (Delete).
 
 - Tile maps and PETSCII screens that use a renamed charset point at the new name.
 - `#import`, `#importif`, `#include` and `.import` lines that name the file get the new name.
-- The labels the file's name gives change in your code: `hero`, `hero_walk_frames` and `HERO_POINTER` become `player`, `player_walk_frames` and `PLAYER_POINTER`. Any of your own labels that start with `hero_` change too. Sound effects and songs get their labels from names inside the file, so they keep them. If the rename makes or ends a clash with [an asset of the same name](assets.md#assets-with-the-same-name), the other asset's labels are updated too.
+- The labels the file's name gives change in your code: `hero`, `hero_walk_frames` and `HERO_POINTER` become `player`, `player_walk_frames` and `PLAYER_POINTER`. Any of your own labels that start with `hero_` change too. If the rename makes or ends a clash with [an asset of the same name](assets.md#assets-with-the-same-name), the other asset's labels are updated too.
+- Sound effects, and the tunes of a project's only song, get their labels from names inside the file, so they keep them. With [several songs](sound-player.md#several-songs), labels have the song's name in them, so they change in your code: `SUBTUNE_BOSS_MAIN`, `SONG_BOSS_ADDRESS` and `song_boss` become `SUBTUNE_DRAGON_MAIN`, `SONG_DRAGON_ADDRESS` and `song_dragon`. Lines that import the song's `boss.song.asm`, and `build/gen/boss.prg` in the disk's **Extra files**, get the new name too. The file name your code gives to `LOAD` is up to you: change `"BOSS"` to `"DRAGON"` yourself.
 - Renaming the entry file always updates `kickstudio.json`.
 
 **Just Rename** only renames the file.

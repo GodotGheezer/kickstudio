@@ -255,10 +255,27 @@ public partial class MainWindow
             sb.AppendLine($"{Relative(import.Path)} imports it ({Times(import.Count)}).");
         }
 
+        foreach (var file in references.DiskFiles)
+        {
+            sb.AppendLine($"The disk image includes {file}: the list in Project Options will have the new name. The song's name on the disk changes too, so change the name your code loads it by.");
+        }
+
         foreach (var change in labelChanges.Where(c => c.Uses.Count > 0))
         {
             var (oldLabel, newLabel) = (change.OldLabel, change.NewLabel);
             sb.AppendLine();
+            if (change.Names is { } names)
+            {
+                var (oldName, newName) = names.Last();
+                sb.AppendLine($"The names of {Relative(change.AssetPath)} in code change, such as {oldName} to {newName}. Code that uses them:");
+                foreach (var use in change.Uses)
+                {
+                    sb.AppendLine($"  {Relative(use.Path)}: {Times(use.Count)}");
+                }
+
+                continue;
+            }
+
             sb.AppendLine($"The labels of {Relative(change.AssetPath)} change from {oldLabel} to {newLabel} ({oldLabel.ToUpperInvariant()}_... to {newLabel.ToUpperInvariant()}_...). Code that uses them:");
             foreach (var use in change.Uses)
             {
@@ -282,6 +299,11 @@ public partial class MainWindow
         foreach (var import in references.Imports)
         {
             sb.AppendLine($"{Relative(import.Path)} imports it ({Times(import.Count)}); the build will fail until that line goes.");
+        }
+
+        foreach (var file in references.DiskFiles)
+        {
+            sb.AppendLine($"The disk image includes {file}. Take it off the list in Project Options.");
         }
 
         if (references.LabelUses.Count > 0)

@@ -1,5 +1,6 @@
 using KickStudio.Core.Assets;
 using KickStudio.Core.Projects;
+using KickStudio.Core.Sound;
 
 namespace KickStudio.Core.Tests;
 
@@ -174,5 +175,82 @@ public sealed class ProjectFilesTests : IDisposable
 
         ProjectFiles.Rename(project, Assets("a.sprites.json"), Assets("A.sprites.json"), true);
         Assert.Contains("A.sprites.json", Directory.GetFiles(Path.Combine(_dir, "assets")).Select(Path.GetFileName));
+    }
+
+    [Fact]
+    public void RenamingOneOfSeveralSongsUpdatesItsNamesInCode()
+    {
+        var project = KickProject.Create(_dir, "demo");
+        var boss = Song.CreateDefault();
+        boss.Address = "$8000";
+        boss.Save(Assets("boss.song.json"));
+        Song.CreateDefault().Save(Assets("boss_fight.song.json"));
+        project.Manifest.Target.DiskFiles = ["build/gen/boss.prg", "build/gen/boss_fight.prg"];
+        project.Save();
+        File.WriteAllText(project.EntryPath, """
+            lda #SUBTUNE_BOSS_MAIN
+            lda #<SONG_BOSS_ADDRESS
+            ldx #>song_boss
+            lda #SUBTUNE_BOSS_FIGHT_MAIN
+            ldx #>song_boss_fight
+            song_boss_timer: .byte 0
+            my_song_boss: .byte 0
+            #import "boss.song.asm"
+            #import "build/gen/boss_fight.song.asm"
+            """);
+
+        var path = Assets("boss.song.json");
+        var refs = ProjectFiles.FindReferences(project, path);
+        Assert.Equal(["build/gen/boss.prg"], refs.DiskFiles);
+        Assert.Equal(1, Assert.Single(refs.Imports).Count);
+        var change = Assert.Single(ProjectFiles.LabelChanges(project, path, Assets("dragon.song.json")));
+        Assert.Equal(3, Assert.Single(change.Uses).Count);
+
+        var changed = ProjectFiles.Rename(project, path, Assets("dragon.song.json"), updateReferences: true);
+        Assert.Equal([project.ManifestPath, project.EntryPath], changed);
+        Assert.Equal("""
+            lda #SUBTUNE_DRAGON_MAIN
+            lda #<SONG_DRAGON_ADDRESS
+            ldx #>song_dragon
+            lda #SUBTUNE_BOSS_FIGHT_MAIN
+            ldx #>song_boss_fight
+            song_boss_timer: .byte 0
+            my_song_boss: .byte 0
+            #import "dragon.song.asm"
+            #import "build/gen/boss_fight.song.asm"
+            """, File.ReadAllText(project.EntryPath));
+        Assert.Equal(["build/gen/dragon.prg", "build/gen/boss_fight.prg"], KickProject.Load(_dir).Manifest.Target.DiskFiles);
+
+        // Every name now in the code is one the build makes.
+        AssetPipeline.Run(project);
+        var generated = File.ReadAllText(Path.Combine(project.GeneratedDirectory, "sound.asm"));
+        Assert.Contains(".label SUBTUNE_DRAGON_MAIN ", generated);
+        Assert.Contains(".label SONG_DRAGON_ADDRESS ", generated);
+        Assert.True(File.Exists(Path.Combine(project.GeneratedDirectory, "dragon.song.asm")));
+    }
+
+    [Fact]
+    public void RenamingASongCanEndAClashWithAnother()
+    {
+        var project = KickProject.Create(_dir, "demo");
+        Directory.CreateDirectory(Assets("a"));
+        Song.CreateDefault().Save(Assets(Path.Combine("a", "boss.song.json")));
+        Song.CreateDefault().Save(Assets("boss.song.json"));
+        File.WriteAllText(project.EntryPath, "lda #SUBTUNE_BOSS_MAIN\nlda #SUBTUNE_BOSS_2_MAIN\n");
+
+        // The song in the folder comes first, so it was boss and the other one boss_2.
+        ProjectFiles.Rename(project, Assets(Path.Combine("a", "boss.song.json")), Assets(Path.Combine("a", "dragon.song.json")), updateReferences: true);
+        Assert.Equal("lda #SUBTUNE_DRAGON_MAIN\nlda #SUBTUNE_BOSS_MAIN\n", File.ReadAllText(project.EntryPath));
+    }
+
+    [Fact]
+    public void RenamingTheOnlySongLeavesCodeAlone()
+    {
+        var project = KickProject.Create(_dir, "demo");
+        Song.CreateDefault().Save(Assets("music.song.json"));
+        File.WriteAllText(project.EntryPath, "lda #SUBTUNE_MAIN\nmusic: .byte 0\n");
+        Assert.Empty(ProjectFiles.LabelChanges(project, Assets("music.song.json"), Assets("theme.song.json")));
+        Assert.Empty(ProjectFiles.Rename(project, Assets("music.song.json"), Assets("theme.song.json"), updateReferences: true));
+        Assert.Equal("lda #SUBTUNE_MAIN\nmusic: .byte 0\n", File.ReadAllText(project.EntryPath));
     }
 }
