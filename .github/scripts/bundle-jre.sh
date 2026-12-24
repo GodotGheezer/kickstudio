@@ -29,7 +29,9 @@ trap 'rm -rf "$work"' EXIT
 curl -fsSL --retry 3 -o "$work/$file" \
   "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-${version}%2B${build}/$file"
 
-actual=$(shasum -a 256 < "$work/$file" | cut -d ' ' -f 1)
+# Git Bash on Windows has only sha256sum on its path; older macOS versions have only shasum.
+if command -v sha256sum > /dev/null; then hash=(sha256sum); else hash=(shasum -a 256); fi
+actual=$("${hash[@]}" < "$work/$file" | cut -d ' ' -f 1)
 if [ "$actual" != "$sha256" ]; then
   echo "::error::$file has SHA-256 $actual, not the expected $sha256. Not using it."
   exit 1
