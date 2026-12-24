@@ -3,9 +3,11 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
 using KickStudio.App.Views;
+using KickStudio.Core.Build;
 using KickStudio.Core.Projects;
 
 [assembly: AvaloniaTestApplication(typeof(KickStudio.App.Tests.TestAppBuilder))]
@@ -235,6 +237,37 @@ public class MainWindowTests
             Assert.Equal(1, reopened.ObjectListCountForTest);
             Assert.Equal(1, saved.Sprites[savedObj.Layers[0].Sprites[3]].GetPixel(6, 4));
             Assert.Equal(3, saved.Sprites[savedObj.Layers[1].Sprites[0]].GetPixel(2, 1));
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [AvaloniaFact]
+    public void AProgramLeftOffTheDiskHasAButtonThatAddsIt()
+    {
+        var dir = Directory.CreateTempSubdirectory("kickstudio-app-").FullName;
+        try
+        {
+            var project = KickProject.Create(dir, "demo");
+            var window = new MainWindow();
+            window.Show();
+            window.TryOpenProject(dir);
+            window.ApplyDiagnostics(
+            [
+                new Diagnostic(DiagnosticSeverity.Warning, "another warning", project.EntryPath, 1, 1, 1, 1),
+                new Diagnostic(DiagnosticSeverity.Warning, "level1 is not on the disk", project.ManifestPath, 1, 1, 1, 1) { MissingDiskFile = "build/level1.prg" },
+            ]);
+            window.UpdateLayout();
+
+            var button = Assert.Single(window.ProblemList.GetVisualDescendants().OfType<Button>(), b => b.IsEffectivelyVisible && b.Content is "Add to Disk");
+            button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+
+            Assert.Equal(["build/level1.prg"], KickProject.Load(dir).Manifest.Target.DiskFiles);
+            Assert.Contains("another warning", window.ProblemsText(all: true));
+            Assert.DoesNotContain("level1", window.ProblemsText(all: true));
+            Assert.Contains("Build again", window.StatusText.Text);
         }
         finally
         {

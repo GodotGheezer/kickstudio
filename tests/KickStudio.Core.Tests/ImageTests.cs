@@ -195,6 +195,28 @@ public sealed class ImageTests : IDisposable
     }
 
     [Fact]
+    public void ProgramsMissingFromTheDiskFilesListAreWarnings()
+    {
+        var project = KickProject.Create(_dir, "demo");
+        Directory.CreateDirectory(Path.Combine(project.OutputDirectory, "levels"));
+        foreach (var name in new[] { "demo.prg", "level1.prg", "levels/two.prg", "old.prg" })
+        {
+            File.WriteAllBytes(Path.Combine(project.OutputDirectory, name), Prg(0x4000, 10));
+        }
+
+        const string output = "Output pass\r\nWriting prg file: level1.prg\r\nWriting prg file: levels/two.prg\r\nWriting prg file: demo.prg\r\nWriting prg file: gone.prg\r\n";
+        Assert.Empty(DiskFileCheck.Check(project, output, null));
+
+        project.Manifest.Target.Format = OutputFormat.D64;
+        var warnings = DiskFileCheck.Check(project, output, null);
+        Assert.Equal(["build/level1.prg", "build/levels/two.prg"], warnings.Select(w => w.MissingDiskFile));
+        Assert.All(warnings, w => Assert.Equal(DiagnosticSeverity.Warning, w.Severity));
+
+        project.Manifest.Target.DiskFiles = [" build/level1.prg", warnings[1].MissingDiskFile!];
+        Assert.Empty(DiskFileCheck.Check(project, output, null));
+    }
+
+    [Fact]
     public void TargetSettingsBecomeViceArguments()
     {
         var target = new TargetSettings { Machine = "ntsc-c64c", Sid = "6581", ReuSizeKb = 512 };
