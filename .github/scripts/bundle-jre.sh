@@ -40,7 +40,8 @@ echo "$file matches its SHA-256 $sha256"
 
 mkdir "$work/jre"
 if [ "$ext" = zip ]; then
-  unzip -q "$work/$file" -d "$work/jre"
+  # Only Windows gets a zip. Git Bash there has no unzip, but Windows' own tar reads zip files.
+  (cd "$work/jre" && /c/Windows/System32/tar.exe -xf "../$file")
 else
   tar -xzf "$work/$file" -C "$work/jre"
 fi
