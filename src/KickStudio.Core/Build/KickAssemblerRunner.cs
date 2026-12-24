@@ -47,7 +47,7 @@ public sealed class KickAssemblerRunner
             File.Delete(asmInfoPath);
         }
 
-        var assetProblems = Assets.AssetPipeline.Run(project);
+        var assetProblems = Assets.AssetPipeline.Run(project, replacements);
         var arguments = KickAssemblerCommand.BuildArguments(project, mode, replacements);
         var stopwatch = Stopwatch.StartNew();
         int exitCode;

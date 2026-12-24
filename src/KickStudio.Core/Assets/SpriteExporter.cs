@@ -168,7 +168,7 @@ public static class AssetNames
 
     /// <summary>
     /// Memory that fixed-address assets (bitmaps) take, as inclusive ranges. <see cref="AssetPipeline"/> sets it during an
-    /// export so that auto-placed sprites and charsets skip over it.
+    /// export, to the bitmaps in the same segment as the asset it is exporting, so that auto-placed data skips over them.
     /// </summary>
     [ThreadStatic]
     private static List<(int Start, int End)>? reserved;
