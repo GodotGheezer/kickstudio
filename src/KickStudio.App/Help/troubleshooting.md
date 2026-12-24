@@ -22,6 +22,7 @@ Many "why does it look wrong?" moments are the C64's own rules. Here are the com
 - **An asset can't be exported**: the error is in the Problems list with the file name. A broken JSON file is usually a hand edit.
 - **`SUBTUNE_` labels not found after adding a second song**: with several songs, tune numbers have the song's name in them (`SUBTUNE_MUSIC_MAIN`), and code picks a song with `music_select`. See [Several songs](sound-player.md#several-songs).
 - **No music in a project with several songs**: import each song's `.song.asm` or load its `.prg`, and call `music_select` before `music_start`.
+- **"game.d64 was not updated"** (or `.crt`): the build could not write the disk or cartridge image, so the file on disk is still the old one, even if the `.prg` files beside it are new. The message gives the reason. If the file is in use, KickStudio tries for 2 seconds; then close the program that has it open, such as a VICE you started yourself, and build again.
 - **Labels not found**: check that `main.asm` has `#import "assets.asm"`, and look at `build/gen/*.asm` for the exact names.
 - **Zero page labels give long instructions**: define zero-page labels before you use them.
 - **Wrong letters from `.text`**: add `.encoding "screencode_upper"` (or `screencode_mixed`) before it.

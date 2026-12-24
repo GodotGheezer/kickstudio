@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using KickStudio.Core.Build;
 using KickStudio.Core.Projects;
 
@@ -6,8 +7,36 @@ namespace KickStudio.Core.Images;
 /// <summary>Turns the assembled .prg into the project's output format (D64 or CRT) after a full build.</summary>
 public static class OutputPackager
 {
-    /// <summary>Writes the disk or cartridge image. Returns problems as diagnostics (empty when it worked or nothing was needed).</summary>
-    public static IReadOnlyList<Diagnostic> Package(KickProject project)
+    /// <summary>How long to keep trying when a file is in use, such as by a virus scanner or a VICE that is still closing.</summary>
+    private static readonly TimeSpan DefaultRetryTime = TimeSpan.FromSeconds(2);
+
+    /// <summary>
+    /// Writes the disk or cartridge image. Returns problems as diagnostics (empty when it worked or nothing was needed).
+    /// Waits up to <paramref name="retryTime"/> (2 seconds by default) for a file that is in use, so don't call it on the UI thread.
+    /// </summary>
+    public static IReadOnlyList<Diagnostic> Package(KickProject project, TimeSpan? retryTime = null)
+    {
+        var limit = retryTime ?? DefaultRetryTime;
+        var waited = Stopwatch.StartNew();
+        while (true)
+        {
+            try
+            {
+                return PackageOnce(project);
+            }
+            catch (IOException ex) when (IsInUse(ex))
+            {
+                if (waited.Elapsed >= limit)
+                {
+                    return [Problem(project, $"{ex.Message} Close the program that has it open, such as VICE, then build again.")];
+                }
+
+                Thread.Sleep(100);
+            }
+        }
+    }
+
+    private static IReadOnlyList<Diagnostic> PackageOnce(KickProject project)
     {
         var target = project.Manifest.Target;
         if (target.Format == OutputFormat.Prg)
@@ -47,7 +76,7 @@ public static class OutputPackager
 
             return [];
         }
-        catch (Exception ex) when (ex is IOException or InvalidDataException or InvalidOperationException or UnauthorizedAccessException)
+        catch (Exception ex) when ((ex is IOException && !IsInUse(ex)) || ex is InvalidDataException or InvalidOperationException or UnauthorizedAccessException)
         {
             return [Problem(project, ex.Message)];
         }
@@ -69,6 +98,11 @@ public static class OutputPackager
         return fresh ? File.ReadAllBytes(bin) : null;
     }
 
-    private static Diagnostic Problem(KickProject project, string message) =>
-        new(DiagnosticSeverity.Error, message, project.ManifestPath, 1, 1, 1, 1);
+    private static bool IsInUse(Exception ex) => OperatingSystem.IsWindows()
+        ? (ex.HResult & 0xffff) is 32 or 33 or 1224 // Sharing violation, lock violation, mapped into memory by another program.
+        : ex.HResult is 11 or 35; // EWOULDBLOCK on Linux and macOS: .NET's own file locks.
+
+    /// <summary>Says first that the image on disk is not from this build, because the old one stays in place.</summary>
+    private static Diagnostic Problem(KickProject project, string reason) =>
+        new(DiagnosticSeverity.Error, $"{Path.GetFileName(project.RunImagePath)} was not updated. {reason}", project.ManifestPath, 1, 1, 1, 1);
 }

@@ -548,14 +548,9 @@ public partial class MainWindow : Window
             return;
         }
 
-        await StopDebuggingAsync();
+        await CloseViceAsync();
         try
         {
-            if (_vice is { HasExited: false })
-            {
-                _vice.Kill(entireProcessTree: true);
-            }
-
             _vice = ViceLauncher.Start(vice, _project.RunImagePath, _project.ViceSymbolsPath, _settings.ViceMonitorPort,
                 _project.Manifest.ViceRunArguments());
             SetStatus($"Running {Path.GetFileName(_project.RunImagePath)} in VICE.");
@@ -563,6 +558,16 @@ public partial class MainWindow : Window
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
         {
             SetStatus($"Could not start VICE: {ex.Message}");
+        }
+    }
+
+    /// <summary>Ends debugging and closes the VICE that KickStudio started, if it is still open.</summary>
+    private async Task CloseViceAsync()
+    {
+        await StopDebuggingAsync();
+        if (_vice is { } vice)
+        {
+            await ViceLauncher.CloseAsync(vice);
         }
     }
 
@@ -604,13 +609,16 @@ public partial class MainWindow : Window
 
         try
         {
+            // An open VICE can hold the disk or cartridge image, which would leave the old one in place.
+            await CloseViceAsync();
+            SetStatus("Building...");
             var result = await runner.BuildAsync(_project, BuildMode.Full,
                 onOutputLine: line => Dispatcher.UIThread.Post(() => OutputBox.Text += line + Environment.NewLine));
             ApplyDiagnostics(result.Diagnostics);
             ShowMemoryMap(result.MemoryBlocks);
             SetStatus(result.Success
                 ? $"Build succeeded in {result.Duration.TotalSeconds:0.0} s ({result.WarningCount} warnings)."
-                : $"Build failed: {result.ErrorCount} errors, {result.WarningCount} warnings.");
+                : $"Build failed: {result.ErrorCount} errors, {result.WarningCount} warnings.{StaleImageNote(_project)}");
             BottomTabs.SelectedIndex = result.Success ? 1 : 0;
             return result;
         }
@@ -624,6 +632,11 @@ public partial class MainWindow : Window
             _assemblerLock.Release();
         }
     }
+
+    /// <summary>After a failed build: says that the disk or cartridge image is still the old one, because new .prg files may sit beside it.</summary>
+    internal static string StaleImageNote(KickProject project) => project.Manifest.Target.Format == OutputFormat.Prg
+        ? string.Empty
+        : $" {Path.GetFileName(project.RunImagePath)} was not updated.";
 
     /// <summary>
     /// One scratch copy per open file, overwritten on every check and never deleted while the IDE runs.
