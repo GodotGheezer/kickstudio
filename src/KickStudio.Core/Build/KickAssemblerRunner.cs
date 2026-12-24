@@ -94,7 +94,10 @@ public sealed class KickAssemblerRunner
 
         var success = exitCode == 0 && !diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error);
         var memory = mode == BuildMode.Full ? MemoryMap.Parse(text) : [];
-        return new BuildResult(success, exitCode, text, diagnostics, info, stopwatch.Elapsed) { MemoryBlocks = memory };
+        var check = memory.Count > 0
+            ? MemoryMap.Check(memory, Assets.AssetSegments.Read(project, [], replacements).ShareOutput)
+            : MemoryCheck.Empty;
+        return new BuildResult(success, exitCode, text, diagnostics, info, stopwatch.Elapsed) { MemoryBlocks = memory, MemoryCheck = check };
     }
 
     /// <summary>Assembles one stand-alone source file to a .prg (such as a .sid player), with a fresh JVM.</summary>

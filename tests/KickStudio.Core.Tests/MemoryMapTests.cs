@@ -29,7 +29,7 @@ public class MemoryMapTests
         Assert.Equal(new MemoryBlock("Default", 0x0801, 0x080c, "Basic", false), blocks[0]);
         Assert.True(blocks[1].IsEmpty);
         Assert.Equal(12, blocks[2].Size);
-        Assert.Empty(MemoryMap.Check(blocks));
+        Assert.Empty(MemoryMap.Check(blocks).Warnings);
     }
 
     [Fact]
@@ -61,11 +61,47 @@ public class MemoryMapTests
             new MemoryBlock("Default", 0xd000, 0xd010, "VIC copy", false),
         };
 
-        var warnings = MemoryMap.Check(blocks);
+        var warnings = MemoryMap.Check(blocks).Warnings;
 
         Assert.Contains(warnings, w => w.Block.Name == "Sprites" && w.Message.Contains("Charset"));
         Assert.Contains(warnings, w => w.Block.Name == "VIC copy" && w.Message.Contains("I/O"));
         Assert.DoesNotContain(warnings, w => w.Block.Name == "Scratch");
+    }
+
+    [Fact]
+    public void OverlaysAtTheSameAddressAreCountedNotWarnedAbout()
+    {
+        MemoryBlock[] blocks =
+        [
+            new("Level1", 0x4000, 0x4fff, "Rooms 1", false),
+            new("Level2", 0x4000, 0x4fff, "Rooms 2", false),
+        ];
+
+        var check = MemoryMap.Check(blocks);
+
+        Assert.Empty(check.Warnings);
+        Assert.Empty(check.Overlapping);
+        Assert.Equal("1 overlap between segments (normal for overlays)", check.OverlapSummary);
+        Assert.Equal("3 overlaps between segments (normal for overlays)",
+            MemoryMap.Check([.. blocks, new("Level3", 0x4000, 0x4fff, "Rooms 3", false)]).OverlapSummary);
+    }
+
+    [Fact]
+    public void SegmentsInOneOutputAreWarnedAbout()
+    {
+        MemoryBlock[] blocks =
+        [
+            new("Code", 0x4000, 0x4fff, "Main", false),
+            new("Pictures", 0x4800, 0x57ff, "Title", false),
+            new("Level1", 0x4000, 0x4fff, "Rooms", false),
+        ];
+
+        var check = MemoryMap.Check(blocks, (a, b) => a != "Level1" && b != "Level1");
+
+        var warning = Assert.Single(check.Warnings);
+        Assert.Equal((blocks[0], "overlaps Pictures: Title ($4800-$57ff)"), (warning.Block, warning.Message));
+        Assert.Equal([blocks[0], blocks[1]], check.Overlapping.OrderBy(b => b.Start));
+        Assert.Equal(2, check.OverlapsBetweenSegments);
     }
 }
 
