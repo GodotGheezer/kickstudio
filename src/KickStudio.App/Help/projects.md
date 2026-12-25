@@ -48,9 +48,23 @@ Errors appear as red squiggles in the code and in the **Problems** tab. Double-c
 
 A project has build profiles, Debug and Release to start with. Pick the active one in **Build > Profile**. Each profile has:
 
+- **Build makes**: the profile's own output type, PRG, D64 or CRT, and for a CRT its cartridge type. **Same as the Output page** uses the project's
 - **Defines**: symbols for `#if`, separated by spaces, such as `DEBUG CHEATS`
 - **Extra Kick Assembler arguments**, such as `-bytedumpfile dump.txt`
 - **Extra VICE arguments**, such as `-warp`. These come after the Machine settings, so they win
+
+So one switch can change everything. For example, Debug makes a PRG with `DEBUG` defined, Disk makes a D64, and Cartridge makes a CRT with `CARTRIDGE` defined, so your code can start at `$8000` in that profile only:
+
+```
+#if CARTRIDGE
+        * = $8000 "Cartridge"   // followed by the CBM80 header
+#else
+        BasicUpstart2(start)
+        * = $0810 "Main"
+#endif
+```
+
+After a switch, the status bar names the file the next build makes. Build again to make it.
 
 Add, remove and edit profiles on the **Profiles** page of Project Options.
 
@@ -67,7 +81,7 @@ Add, remove and edit profiles on the **Profiles** page of Project Options.
 
 ### Output
 
-**Build makes** one of:
+**Build makes** sets the output type for every profile that doesn't have [its own](#profiles). The disk and cartridge settings show when the project or any profile uses them. It is one of:
 
 - **PRG program**: a plain program file
 - **D64 disk image**: the program is the first file, so `LOAD"*",8,1` and VICE's autostart load it. Set the disk name and two-character disk ID, and list extra files (one per line, such as `build/level1.prg`) to put on the disk too
@@ -77,6 +91,8 @@ Add, remove and edit profiles on the **Profiles** page of Project Options.
   - **Ocean** (8K banks, up to 512K), **Magic Desk** (8K banks, up to 1M) and **EasyFlash** (16K banks, up to 1M): big banked cartridges come from a raw binary. Write it from your program with `.file [name="...", type="bin", segments="..."]` into `build/`, as the page explains
 
 Run and Debug start the image (PRG, D64 or CRT) in VICE.
+
+Build, Run and Debug first close the VICE that KickStudio started, and end debugging, so it can't hold on to the old image. A VICE you started yourself stays open.
 
 ### Machine
 

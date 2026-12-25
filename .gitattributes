@@ -1,0 +1,2 @@
+# Windows runners check out with CRLF, which bash cannot run.
+.github/scripts/*.sh text eol=lf

@@ -28,8 +28,8 @@ public sealed class KickProject
     /// <summary>A raw cartridge ROM image the program may write itself with .file (for big banked cartridges).</summary>
     public string CartridgeBinaryPath => Path.Combine(OutputDirectory, Manifest.OutputName + ".bin");
 
-    /// <summary>The file VICE starts: the .prg, .d64 or .crt, depending on the output format.</summary>
-    public string RunImagePath => Manifest.Target.Format switch
+    /// <summary>The file VICE starts: the .prg, .d64 or .crt, depending on the active profile's output type.</summary>
+    public string RunImagePath => Manifest.GetOutputFormat() switch
     {
         OutputFormat.D64 => DiskImagePath,
         OutputFormat.Crt => CartridgePath,

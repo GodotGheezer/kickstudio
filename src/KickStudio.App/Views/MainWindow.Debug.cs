@@ -143,11 +143,7 @@ public partial class MainWindow
             return;
         }
 
-        if (_vice is { HasExited: false })
-        {
-            _vice.Kill(entireProcessTree: true);
-        }
-
+        await CloseViceAsync();
         var port = FreePort();
         try
         {

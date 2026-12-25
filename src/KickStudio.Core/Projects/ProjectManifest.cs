@@ -14,6 +14,21 @@ public sealed class BuildProfile
 
     /// <summary>Extra Kick Assembler command line arguments for this profile.</summary>
     public List<string> KickArguments { get; set; } = [];
+
+    /// <summary>What this profile's builds make. Null uses the project's <see cref="TargetSettings.Format"/>.</summary>
+    public OutputFormat? Format { get; set; }
+
+    /// <summary>Cartridge type when this profile makes a CRT. Null uses the project's <see cref="TargetSettings.Cartridge"/>.</summary>
+    public CartridgeType? Cartridge { get; set; }
+
+    public BuildProfile Clone() => new()
+    {
+        Defines = [.. Defines],
+        ViceArguments = [.. ViceArguments],
+        KickArguments = [.. KickArguments],
+        Format = Format,
+        Cartridge = Cartridge,
+    };
 }
 
 /// <summary>The kickstudio.json file at the root of a project folder.</summary>
@@ -37,7 +52,10 @@ public sealed class ProjectManifest
     /// <summary>Extra library folders, relative to the project folder.</summary>
     public List<string> LibraryDirectories { get; set; } = [];
 
-    /// <summary>What the build makes (PRG, D64 or CRT) and the machine VICE emulates.</summary>
+    /// <summary>
+    /// What the build makes (PRG, D64 or CRT) and the machine VICE emulates. A profile can override the format and the
+    /// cartridge type, so builds must read those from <see cref="GetOutputFormat"/> and <see cref="GetCartridgeType"/>.
+    /// </summary>
     public TargetSettings Target { get; set; } = new();
 
     public string ActiveProfile { get; set; } = "Debug";
@@ -53,6 +71,12 @@ public sealed class ProjectManifest
 
     public BuildProfile GetActiveProfile() =>
         Profiles.TryGetValue(ActiveProfile, out var profile) ? profile : new BuildProfile();
+
+    /// <summary>What a build makes now: the active profile's own output type, or else the project's.</summary>
+    public OutputFormat GetOutputFormat() => GetActiveProfile().Format ?? Target.Format;
+
+    /// <summary>The cartridge type of a CRT build now: the active profile's own, or else the project's.</summary>
+    public CartridgeType GetCartridgeType() => GetActiveProfile().Cartridge ?? Target.Cartridge;
 
     internal static readonly JsonSerializerOptions JsonOptions = new()
     {
