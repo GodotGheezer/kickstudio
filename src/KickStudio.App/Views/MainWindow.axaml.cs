@@ -10,8 +10,10 @@ using AvaloniaEdit.Document;
 using AvaloniaEdit.Rendering;
 using AvaloniaEdit.TextMate;
 using KickStudio.App.Editor;
+using KickStudio.Core.Basic;
 using KickStudio.Core.Build;
 using KickStudio.Core.Language;
+using KickStudio.Core.Languages;
 using KickStudio.Core.Projects;
 using KickStudio.Core.Settings;
 using KickStudio.Core.Tools;
@@ -21,8 +23,6 @@ namespace KickStudio.App.Views;
 
 public partial class MainWindow : Window
 {
-    private static readonly string[] SourceExtensions = [".asm", ".s", ".inc", ".a"];
-
     private readonly AppSettings _settings = AppSettings.Load();
     private readonly Dictionary<string, OpenDocument> _documents = new(StringComparer.OrdinalIgnoreCase);
     private readonly DiagnosticRenderer _diagnosticRenderer = new();
@@ -42,6 +42,8 @@ public partial class MainWindow : Window
     internal CompletionWindow? Completion => _completion;
     private readonly AssetSymbolCache _assetSymbols = new();
     private bool _loadingFileList;
+    private readonly TextMate.Installation _textMate;
+    private string _grammarScope = KickAssGrammar.ScopeName;
 
     public MainWindow()
     {
@@ -50,6 +52,7 @@ public partial class MainWindow : Window
         var registry = new KickAssRegistryOptions(ThemeName.DarkPlus);
         var textMate = Editor.InstallTextMate(registry);
         textMate.SetGrammar(KickAssGrammar.ScopeName);
+        _textMate = textMate;
         Editor.TextArea.TextView.BackgroundRenderers.Add(_diagnosticRenderer);
         InitializeDebugger();
         CrashLog.ErrorCaught += message =>
@@ -120,7 +123,13 @@ public partial class MainWindow : Window
 
     // ----- Project and files -----
 
-    private async void OnNewProject(object? sender, RoutedEventArgs e)
+    private async void OnNewProject(object? sender, RoutedEventArgs e) => await NewProjectAsync(ProjectLanguage.KickAssembler);
+
+    private async void OnNewBasicProject(object? sender, RoutedEventArgs e) => await NewProjectAsync(ProjectLanguage.BasicV2);
+
+    private async void OnNewKsbProject(object? sender, RoutedEventArgs e) => await NewProjectAsync(ProjectLanguage.KickStudioBasic);
+
+    private async Task NewProjectAsync(ProjectLanguage language)
     {
         var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
         {
@@ -135,7 +144,7 @@ public partial class MainWindow : Window
 
         try
         {
-            KickProject.Create(path, Path.GetFileName(path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)));
+            KickProject.Create(path, Path.GetFileName(path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)), language);
             TryOpenProject(path);
         }
         catch (IOException ex)
@@ -262,7 +271,9 @@ public partial class MainWindow : Window
         RefreshProfileMenu();
         RefreshFileList();
         OpenFile(_project.EntryPath);
-        SetStatus($"Opened {_project.RootDirectory}. F5 builds and debugs in VICE, Ctrl+F5 just runs it.");
+        SetStatus(_project.Language.CanDebug
+            ? $"Opened {_project.RootDirectory}. F5 builds and debugs in VICE, Ctrl+F5 just runs it."
+            : $"Opened {_project.RootDirectory}. F5 builds it and runs it in VICE.");
     }
 
     private void RefreshFileList()
@@ -275,7 +286,7 @@ public partial class MainWindow : Window
         _loadingFileList = true;
         var buildDir = _project.OutputDirectory + Path.DirectorySeparatorChar;
         var files = Directory.EnumerateFiles(_project.RootDirectory, "*", SearchOption.AllDirectories)
-            .Where(f => SourceExtensions.Contains(Path.GetExtension(f), StringComparer.OrdinalIgnoreCase) || IsAssetFile(f))
+            .Where(f => ProjectFiles.IsCode(f) || IsAssetFile(f))
             .Where(f => !f.StartsWith(buildDir, StringComparison.OrdinalIgnoreCase))
             .Select(f => Path.GetRelativePath(_project.RootDirectory, f));
         FileList.ItemsSource = ProjectFileList.Rows(files);
@@ -308,8 +319,8 @@ public partial class MainWindow : Window
         {
             Title = "New source file",
             SuggestedStartLocation = start,
-            SuggestedFileName = "new.asm",
-            DefaultExtension = "asm",
+            SuggestedFileName = "new" + Path.GetExtension(_project.EntryPath),
+            DefaultExtension = Path.GetExtension(_project.EntryPath).TrimStart('.'),
         });
         if (file?.TryGetLocalPath() is { } path)
         {
@@ -355,6 +366,13 @@ public partial class MainWindow : Window
 
         _current = doc;
         Editor.Document = doc.Document;
+        var scope = ProjectLanguage.ForFile(path).GrammarScope;
+        if (scope != _grammarScope)
+        {
+            _grammarScope = scope;
+            _textMate.SetGrammar(scope);
+        }
+
         Editor.IsEnabled = true;
         UpdateEditorTitle();
         ShowDiagnosticsForCurrent();
@@ -428,6 +446,7 @@ public partial class MainWindow : Window
 
     private void RefreshProfileMenu()
     {
+        ExportKickMenu.IsVisible = _project?.Language == ProjectLanguage.KickStudioBasic;
         if (_project is null)
         {
             ProfileMenu.ItemsSource = null;
@@ -524,6 +543,8 @@ public partial class MainWindow : Window
         KickStudio.App.Sound.SoundEditorView => "sound-effects.md",
         KickStudio.App.Sound.SongEditorView => "tracker.md",
         _ when IsDebugging => "debugging.md",
+        _ when _project is not null && AssetHost.IsVisible == false && _current is { } open && ProjectLanguage.ForFile(open.Path) == ProjectLanguage.BasicV2 => "basic-v2.md",
+        _ when _project is not null && AssetHost.IsVisible == false && _current is { } open && ProjectLanguage.ForFile(open.Path) == ProjectLanguage.KickStudioBasic => "kickstudio-basic.md",
         _ when _project is not null && AssetHost.IsVisible == false && Editor.Document.TextLength > 0 => "code-editor.md",
         _ => "index.md",
     };
@@ -578,9 +599,67 @@ public partial class MainWindow : Window
         return new KickAssemblerRunner(java, jar, options, _server);
     }
 
+    /// <summary>What builds the project's language: Kick Assembler, or KickStudio itself for BASIC V2.</summary>
+    private async Task<IProjectBuilder?> GetBuilderAsync(KickProject project, bool reportMissing) =>
+        !project.Language.UsesKickAssembler ? new BasicBuilder()
+        : await GetRunnerAsync(reportMissing) is { } assembler ? project.Language.CreateBuilder(assembler)
+        : null;
+
+    private async void OnExportKick(object? sender, RoutedEventArgs e)
+    {
+        if (_project is null)
+        {
+            return;
+        }
+
+        SaveAll();
+        var entry = _project.EntryPath;
+        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = "Export as Kick Assembler",
+            SuggestedStartLocation = await StorageProvider.TryGetFolderFromPathAsync(Path.GetDirectoryName(entry)!),
+            SuggestedFileName = Path.GetFileNameWithoutExtension(entry) + ".asm",
+            DefaultExtension = "asm",
+        });
+        if (file?.TryGetLocalPath() is { } path)
+        {
+            ExportKick(path);
+        }
+    }
+
+    /// <summary>Saves the converted program as Kick Assembler source to go on with.</summary>
+    internal void ExportKick(string path)
+    {
+        if (_project is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var result = KsbConverter.Convert(File.ReadAllText(_project.EntryPath), _project.EntryPath, KsbAssets.Read(_project), forExport: true);
+            if (result.Output is not { } output)
+            {
+                ApplyDiagnostics(result.Diagnostics);
+                SetStatus("Not exported. The program has mistakes to put right first.");
+                return;
+            }
+
+            File.WriteAllText(path, output.Text);
+            RefreshFileList();
+            SetStatus($"Exported {Path.GetFileName(path)}. To build it instead of the BASIC, make it the entry source file in Build > Project Options.");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            SetStatus($"Could not export: {ex.Message}");
+        }
+    }
+
     private async void OnBuild(object? sender, RoutedEventArgs e) => await BuildAsync();
 
-    private async void OnRun(object? sender, RoutedEventArgs e)
+    private async void OnRun(object? sender, RoutedEventArgs e) => await RunAsync();
+
+    private async Task RunAsync()
     {
         if (await BuildAsync() is not { Success: true } || _project is null)
         {
@@ -636,7 +715,7 @@ public partial class MainWindow : Window
             return null;
         }
 
-        if (await GetRunnerAsync(reportMissing: true) is not { } runner)
+        if (await GetBuilderAsync(_project, reportMissing: true) is not { } runner)
         {
             return null;
         }
@@ -712,7 +791,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (await GetRunnerAsync(reportMissing: false) is not { } runner)
+        if (await GetBuilderAsync(_project, reportMissing: false) is not { } runner)
         {
             _assemblerLock.Release();
             return;
@@ -859,7 +938,8 @@ public partial class MainWindow : Window
 
     private void OnTextEntered(object? sender, TextInputEventArgs e)
     {
-        if (_completion is not null || string.IsNullOrEmpty(e.Text))
+        var language = _current is null ? ProjectLanguage.KickAssembler : ProjectLanguage.ForFile(_current.Path);
+        if (_completion is not null || string.IsNullOrEmpty(e.Text) || language == ProjectLanguage.BasicV2)
         {
             return;
         }
@@ -879,6 +959,12 @@ public partial class MainWindow : Window
         }
 
         var line = text.GetLineByOffset(start);
+        var isBasic = language == ProjectLanguage.KickStudioBasic && !KsbCompletion.IsInAsmBlock(text, caret);
+        if (isBasic && KsbCompletion.IsInTextOrComment(text.GetText(line.Offset, start - line.Offset)))
+        {
+            return;
+        }
+
         if (start < caret && text.GetCharAt(start) == '#' && text.GetText(line.Offset, start - line.Offset).Trim().Length > 0)
         {
             // "lda #SFX_SHOOT": an immediate value, not a preprocessor directive.
@@ -897,7 +983,8 @@ public partial class MainWindow : Window
             return;
         }
 
-        var items = (_project is null
+        var items = (isBasic ? KsbCompletion.For(prefix, _project is null ? [] : RefreshAssetSymbols().BasicNames)
+            : _project is null
             ? KickAssCompletionData.For(prefix)
             : importing
                 ? KickAssCompletionData.ForIncludes(prefix, RefreshAssetSymbols().Includes)

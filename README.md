@@ -12,6 +12,8 @@ Phases 1 to 4 (the code loop, the debugger, the graphics editors, and sound and 
 | --- | --- | --- |
 | Projects and building | A project folder with a `kickstudio.json` manifest and Debug/Release profiles. Fast builds in a warm Kick Assembler JVM, to a PRG, a D64 disk image or a CRT cartridge (each profile can have its own), with the C64 model, SID chip and REU chosen per project | [Projects](src/KickStudio.App/Help/projects.md) |
 | Code editor | Kick Assembler 5.x highlighting and completion, including the names your assets generate, and error checking while you type | [Code editor](src/KickStudio.App/Help/code-editor.md) |
+| BASIC V2 | `.bas` programs, tokenized for the C64's own BASIC, with error checking while you type | [BASIC V2](src/KickStudio.App/Help/basic-v2.md) |
+| KickStudio BASIC | `.ksb` programs: BASIC with fast number types, labels, blocks and assembly code inside, converted to Kick Assembler source and debugged by BASIC line | [KickStudio BASIC](src/KickStudio.App/Help/kickstudio-basic.md) |
 | Debugger | Run in VICE (F5) with breakpoints, `.break` and `.watch`, stepping, registers, a memory viewer and a memory map | [Debugging](src/KickStudio.App/Help/debugging.md) |
 | Sprites | Hires and multicolour sprites, animations, big and layered objects, PNG import, and a multiplexer for 24 sprites | [Sprites](src/KickStudio.App/Help/sprites.md) |
 | Charsets | Hires, multicolour and ECM charsets, with ROM font, `.bin` and PNG import | [Charsets](src/KickStudio.App/Help/charsets.md) |
@@ -22,13 +24,13 @@ Phases 1 to 4 (the code loop, the debugger, the graphics editors, and sound and 
 | Sound player | A 6502 player (about 1.6 KB) for your game's music and effects, on PAL and NTSC | [Sound player](src/KickStudio.App/Help/sound-player.md) |
 | Generated code | Every asset becomes Kick Assembler data with labels and macros on each build, and `hardware.asm` names the C64's registers | [Assets](src/KickStudio.App/Help/assets.md), [Labels](src/KickStudio.App/Help/labels.md) |
 
-Three samples in `examples` show it all working together: Nebula Guard (`sample-game`, a one-screen shooter), Cave Runner (`scroll-sample`, a sideways scroller on a D64) and Swarm (`sprite-swarm`, the multiplexer). All three run on PAL and NTSC.
+Four samples in `examples` show it all working together: Nebula Guard (`sample-game`, a one-screen shooter), Cave Runner (`scroll-sample`, a sideways scroller on a D64), Swarm (`sprite-swarm`, the multiplexer) and Alien Dodge (`alien-dodge`, a small game in KickStudio BASIC). All of them run on PAL and NTSC.
 
 See [docs/design.md](docs/design.md) for the full design and roadmap.
 
 ## Getting started
 
-Download the latest build from the repository's **Releases** page: a zip for Windows (x64), zips for macOS (Apple Silicon or Intel) and a tar.gz for Linux (x64). Each package includes Java, the three samples and a `README.txt` for the first start. The builds aren't code-signed yet, so Windows SmartScreen and macOS Gatekeeper warn the first time; the read-me says how to get past that.
+Download the latest build from the repository's **Releases** page: a zip for Windows (x64), zips for macOS (Apple Silicon or Intel) and a tar.gz for Linux (x64). Each package includes Java, the samples and a `README.txt` for the first start. The builds aren't code-signed yet, so Windows SmartScreen and macOS Gatekeeper warn the first time; the read-me says how to get past that.
 
 You also need:
 

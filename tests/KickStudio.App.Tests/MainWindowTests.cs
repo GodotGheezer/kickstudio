@@ -59,6 +59,85 @@ public class MainWindowTests
     }
 
     [AvaloniaFact]
+    public void BasicProjectsOpenWithTheirOwnHighlightingAndHelp()
+    {
+        var dir = Directory.CreateTempSubdirectory("kickstudio-app-").FullName;
+        try
+        {
+            KickProject.Create(dir, "demo", KickStudio.Core.Languages.ProjectLanguage.BasicV2);
+            var window = new MainWindow();
+            window.Show();
+            window.TryOpenProject(dir);
+
+            Assert.Contains("PRINT", window.Editor.Document.Text);
+            Assert.Contains(ProjectFileRow.ForFile(Path.Combine("src", "main.bas")), (IEnumerable<ProjectFileRow>)window.FileList.ItemsSource!);
+            Assert.Equal("basic-v2.md", window.ContextHelpPage());
+            window.Editor.TextArea.PerformTextInput("st");
+            Assert.Null(window.Completion);
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [AvaloniaFact]
+    public void KickStudioBasicProjectsOpenAndExport()
+    {
+        var dir = Directory.CreateTempSubdirectory("kickstudio-app-").FullName;
+        try
+        {
+            var project = KickProject.Create(dir, "demo", KickStudio.Core.Languages.ProjectLanguage.KickStudioBasic);
+            var window = new MainWindow();
+            window.Show();
+            window.TryOpenProject(dir);
+
+            Assert.EndsWith("main.ksb", project.EntryPath);
+            Assert.Contains("DIM C AS BYTE", window.Editor.Document.Text);
+            Assert.Equal("kickstudio-basic.md", window.ContextHelpPage());
+            Assert.True(window.ExportKickMenu.IsVisible);
+
+            var exported = Path.Combine(dir, "src", "game.asm");
+            window.ExportKick(exported);
+            var text = File.ReadAllText(exported);
+            Assert.Contains("// FOR C = 0 TO 15", text);
+            Assert.DoesNotContain("Every build", text);
+            Assert.Contains(ProjectFileRow.ForFile(Path.Combine("src", "game.asm")), (IEnumerable<ProjectFileRow>)window.FileList.ItemsSource!);
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("play: IF X > $10 THEN PRINT \"HI{clr}\" ' go", "play", "entity.name.label.ksb")]
+    [InlineData("play: IF X > $10 THEN PRINT \"HI{clr}\" ' go", "THEN", "keyword.control.ksb")]
+    [InlineData("play: IF X > $10 THEN PRINT \"HI{clr}\" ' go", "{clr}", "constant.character.escape.ksb")]
+    [InlineData("play: IF X > $10 THEN PRINT \"HI{clr}\" ' go", "' go", "comment.line.ksb")]
+    [InlineData("DIM FORTUNE AS WORD", "WORD", "storage.type.ksb")]
+    [InlineData("DIM FORTUNE AS WORD", "FORTUNE", "variable.other.ksb")]
+    [InlineData("ASM\n  lda #1", "lda", "keyword.mnemonic.kickass")]
+    [InlineData("ASM\n  lda #1\nEND ASM\nPRINT", "PRINT", "keyword.control.ksb")]
+    public void KickStudioBasicIsHighlighted(string text, string word, string scope)
+    {
+        var registry = new TextMateSharp.Registry.Registry(new KickStudio.App.Editor.KickAssRegistryOptions(TextMateSharp.Grammars.ThemeName.DarkPlus));
+        var grammar = registry.LoadGrammar(KickStudio.Core.Basic.KsbGrammar.ScopeName);
+        TextMateSharp.Grammars.IStateStack? state = null;
+        var lines = text.Split('\n');
+        foreach (var line in lines)
+        {
+            var result = grammar.TokenizeLine(line, state, TimeSpan.MaxValue);
+            state = result.RuleStack;
+            if (line == lines.Last(l => l.Contains(word, StringComparison.Ordinal)))
+            {
+                var at = line.IndexOf(word, StringComparison.Ordinal);
+                Assert.Contains(scope, result.Tokens.First(t => t.StartIndex <= at && at < t.EndIndex).Scopes);
+            }
+        }
+    }
+
+    [AvaloniaFact]
     public void MemoryMapListsOverlapsBetweenSegmentsInOneLine()
     {
         var window = new MainWindow();
@@ -547,6 +626,52 @@ public class MainWindowTests
             window.Completion?.Close();
             items = TypeAndComplete(window, "\n#import \"m");
             Assert.Contains(items, d => d.Text == "multiplexer.asm");
+            window.Close();
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [AvaloniaFact]
+    public void KickStudioBasicCompletesWordsAndAssetNames()
+    {
+        var dir = Directory.CreateTempSubdirectory("kickstudio-app-").FullName;
+        try
+        {
+            KickProject.Create(dir, "demo", KickStudio.Core.Languages.ProjectLanguage.KickStudioBasic);
+            Directory.CreateDirectory(Path.Combine(dir, "assets"));
+            var sheet = KickStudio.Core.Assets.SpriteSheet.CreateDefault();
+            sheet.Sprites[0].Name = "ship";
+            sheet.Save(Path.Combine(dir, "assets", "hero.sprites.json"));
+            var window = new MainWindow();
+            window.Show();
+            window.TryOpenProject(dir);
+
+            Assert.Contains(TypeAndComplete(window, "\nSP"), d => d.Text == "SPRITE" && ((string)d.Description).Contains("SPRITE OFF"));
+            window.Completion?.Close();
+            Assert.Contains(TypeAndComplete(window, "\nSPRITE 0, SHI"), d => d.Text == "HERO.SHIP");
+            window.Completion?.Close();
+            Assert.Equal("hero.ship", Assert.Single(TypeAndComplete(window, "\nhero.")).Text);
+            window.Completion?.Close();
+
+            // Nothing inside a text or a comment, and assembly code between ASM and END ASM.
+            foreach (var c in "\nPRINT \"SPRITE\" ' SPRITE")
+            {
+                window.Editor.TextArea.PerformTextInput(c.ToString());
+                if (c is not ('P' or 'R' or 'I' or 'N' or 'T') || window.Editor.Document.GetText(window.Editor.Document.GetLineByOffset(window.Editor.CaretOffset)).Contains('"'))
+                {
+                    Assert.Null(window.Completion);
+                }
+                else
+                {
+                    window.Completion?.Close();
+                }
+            }
+
+            Assert.Contains(TypeAndComplete(window, "\nASM\n  ld"), d => d.Text == "lda");
+            window.Completion?.Close();
             window.Close();
         }
         finally

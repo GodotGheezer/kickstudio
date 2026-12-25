@@ -6,7 +6,7 @@ using KickStudio.Core.Projects;
 namespace KickStudio.Core.Build;
 
 /// <summary>Runs Kick Assembler as a child process and maps its asminfo errors to diagnostics.</summary>
-public sealed class KickAssemblerRunner
+public sealed class KickAssemblerRunner : IProjectBuilder
 {
     private readonly string _javaPath;
     private readonly string _kickAssJarPath;

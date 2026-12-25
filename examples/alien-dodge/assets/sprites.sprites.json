@@ -1,0 +1,119 @@
+{
+  "formatVersion": 1,
+  "backgroundColor": 0,
+  "multiColor1": 15,
+  "multiColor2": 2,
+  "sprites": [
+    {
+      "name": "ship_outline",
+      "multicolor": false,
+      "color": 1,
+      "data": "AAAAADwAAEIAAMMAAQCAAQCAAwDABAAgDAAwEAAIMAAMQAACQAACQMMCQ0LCTEIyMMMMATyAAMMAAAAAAAAA"
+    },
+    {
+      "name": "ship_body",
+      "multicolor": true,
+      "color": 14,
+      "data": "AAAAAAAAABQAABQAAGkAAL4AAL4AAapAAapABpaQBpaQGqqkGqqkGiikGCgkEDwEADwAAMMAAAAAAAAAAAAA"
+    },
+    {
+      "name": "alien0",
+      "multicolor": true,
+      "color": 5,
+      "data": "AAAAAAAAAAAAAAAAAAAABAAQAQBAAqqACuugKuuoqqqqiqqiiAAiAoKAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    },
+    {
+      "name": "alien1",
+      "multicolor": true,
+      "color": 5,
+      "data": "AAAAAAAAAAAAAAAAAAAAAQBAAQBAAqqACrrgKrroqqqqCqqgIgCIgAACAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    },
+    {
+      "name": "alien2",
+      "multicolor": true,
+      "color": 5,
+      "data": "AAAAAAAAAAAAAAAAAAAABAAQAQBAAqqAC66gK66oqqqqiqqiiAAiAoKAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    },
+    {
+      "name": "boom0",
+      "multicolor": true,
+      "color": 7,
+      "data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAADQAAEMAAFUAAGgAAFMAADUAABwAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    },
+    {
+      "name": "boom1",
+      "multicolor": true,
+      "color": 7,
+      "data": "AAAAAAAAADQAAFcAA8AAASMAAYJABIpwDCoABoKwDKiwBoqABigAAKpQBSpwAAlAA/3AABQAADAAAAAAAAAA"
+    },
+    {
+      "name": "boom2",
+      "multicolor": true,
+      "color": 7,
+      "data": "BxPAPCg0FACwEAAswAAhwAAAQAALAAAAwAAAwAAIAAAIIAAIIAAJwAAIIAADEAAAAAAlCAAAFgCwACIEDBXQ"
+    },
+    {
+      "name": "boom3",
+      "multicolor": true,
+      "color": 7,
+      "data": "AAAAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAACwAAA"
+    },
+    {
+      "name": "shot",
+      "multicolor": false,
+      "color": 7,
+      "data": "AAAAAAAAABgAABgAABgAABgAABgAABgAABgAABgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    },
+    {
+      "name": "bomb",
+      "multicolor": false,
+      "color": 10,
+      "data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAABwAAD4AABwAAAgAABQAAAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    }
+  ],
+  "animations": [
+    {
+      "name": "alien_fly",
+      "frames": [
+        2,
+        3,
+        2,
+        4
+      ],
+      "fps": 8
+    },
+    {
+      "name": "boom",
+      "frames": [
+        5,
+        6,
+        7,
+        8
+      ],
+      "fps": 12
+    }
+  ],
+  "objects": [
+    {
+      "name": "ship",
+      "columns": 1,
+      "rows": 1,
+      "layers": [
+        {
+          "sprites": [
+            0
+          ],
+          "offsetX": 0,
+          "offsetY": 0
+        },
+        {
+          "sprites": [
+            1
+          ],
+          "offsetX": 0,
+          "offsetY": 0
+        }
+      ]
+    }
+  ]
+}

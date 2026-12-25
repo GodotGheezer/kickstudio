@@ -1,3 +1,5 @@
+using KickStudio.Core.Languages;
+
 namespace KickStudio.Core.Projects;
 
 /// <summary>A project folder and its manifest.</summary>
@@ -16,6 +18,9 @@ public sealed class KickProject
     public string ManifestPath => Path.Combine(RootDirectory, ProjectManifest.FileName);
 
     public string EntryPath => Resolve(Manifest.Entry);
+
+    /// <summary>The language of the entry file, which decides how the project is built.</summary>
+    public ProjectLanguage Language => ProjectLanguage.ForFile(Manifest.Entry);
 
     public string OutputDirectory => Resolve(Manifest.OutputDirectory);
 
@@ -54,6 +59,18 @@ public sealed class KickProject
 
     /// <summary>Folder the IDE writes generated asset includes into (added to the library path).</summary>
     public string GeneratedDirectory => Path.Combine(OutputDirectory, "gen");
+
+    /// <summary>
+    /// The same project with a generated Kick Assembler file as its entry. What the file imports is also looked for in the
+    /// folder of the program it was made from. Not for saving.
+    /// </summary>
+    internal KickProject WithGeneratedEntry(string path)
+    {
+        var manifest = ProjectManifest.FromJson(Manifest.ToJson());
+        manifest.Entry = path;
+        manifest.LibraryDirectories.Insert(0, Path.GetDirectoryName(EntryPath)!);
+        return new KickProject(RootDirectory, manifest);
+    }
 
     public string Resolve(string relativePath) =>
         Path.GetFullPath(Path.Combine(RootDirectory, relativePath));
@@ -97,8 +114,9 @@ public sealed class KickProject
     public void Save() => File.WriteAllText(ManifestPath, Manifest.ToJson());
 
     /// <summary>Creates a new project folder with a manifest and a small starter program.</summary>
-    public static KickProject Create(string rootDirectory, string name)
+    public static KickProject Create(string rootDirectory, string name, ProjectLanguage? language = null)
     {
+        language ??= ProjectLanguage.KickAssembler;
         var root = Path.GetFullPath(rootDirectory);
         Directory.CreateDirectory(root);
         if (File.Exists(Path.Combine(root, ProjectManifest.FileName)))
@@ -106,13 +124,13 @@ public sealed class KickProject
             throw new IOException($"{root} already contains a KickStudio project.");
         }
 
-        var manifest = new ProjectManifest { Name = name, OutputName = SafeFileName(name) };
+        var manifest = new ProjectManifest { Name = name, OutputName = SafeFileName(name), Entry = "src/main" + language.Extensions[0] };
         var project = new KickProject(root, manifest);
         Directory.CreateDirectory(Path.GetDirectoryName(project.EntryPath)!);
         Directory.CreateDirectory(Path.Combine(root, "assets"));
         if (!File.Exists(project.EntryPath))
         {
-            File.WriteAllText(project.EntryPath, StarterProgram);
+            File.WriteAllText(project.EntryPath, language.StarterProgram);
         }
 
         File.WriteAllText(Path.Combine(root, ".gitignore"), "build/\n");

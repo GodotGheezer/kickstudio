@@ -75,7 +75,7 @@ Add, remove and edit profiles on the **Profiles** page of Project Options. The p
 ### General
 
 - **Project name**
-- **Entry source file**: the file Kick Assembler starts from, relative to the project folder (`src/main.asm` by default)
+- **Entry source file**: the file Kick Assembler starts from, relative to the project folder (`src/main.asm` by default). A `.bas` file makes it a [BASIC V2](basic-v2.md) project, and a `.ksb` file a [KickStudio BASIC](kickstudio-basic.md) one
 - **Output folder** and **Output name** (without extension)
 - **Library folders**: one per line, searched by `#import`. A warning under the list names any entry that is a file or doesn't exist. You can still save it
 

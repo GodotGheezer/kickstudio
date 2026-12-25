@@ -18,6 +18,8 @@ Click in the gutter left of the line numbers to set or clear a breakpoint. Kick 
 
 A breakpoint on a line that calls a macro, such as `title_show()`, stops where that call's code starts. When it stops, the editor shows the macro's own lines, because that is where the code comes from.
 
+In a [KickStudio BASIC](kickstudio-basic.md) program, breakpoints go on BASIC lines, and Step Into and Step Over run to the next BASIC line. Step Over runs a `GOSUB` as one step.
+
 When the program stops, the current line is highlighted, and the **Registers** and **Memory Viewer** tabs update.
 
 ## Registers

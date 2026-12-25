@@ -11,6 +11,8 @@
     <Menu DockPanel.Dock="Top">
       <MenuItem Header="_File">
         <MenuItem Header="_New Project..." Click="OnNewProject" InputGesture="Ctrl+Shift+N" />
+        <MenuItem Header="New _BASIC V2 Project..." Click="OnNewBasicProject" />
+        <MenuItem Header="New _KickStudio BASIC Project..." Click="OnNewKsbProject" />
         <MenuItem Header="_Open Project..." Click="OnOpenProject" InputGesture="Ctrl+Shift+O" />
         <MenuItem x:Name="RecentMenu" Header="_Recent Projects" />
         <MenuItem Header="New _File..." Click="OnNewFile" InputGesture="Ctrl+N" />
@@ -32,6 +34,7 @@
         <Separator />
         <MenuItem x:Name="ProfileMenu" Header="Profile" />
         <MenuItem x:Name="ProjectOptionsMenu" Header="Project _Options..." Click="OnProjectOptions" />
+        <MenuItem x:Name="ExportKickMenu" Header="Export as _Kick Assembler..." Click="OnExportKick" IsVisible="False" />
       </MenuItem>
       <MenuItem Header="_Debug">
         <MenuItem x:Name="StartDebugMenu" Header="_Start Debugging" Click="OnStartDebugging" InputGesture="F5" />

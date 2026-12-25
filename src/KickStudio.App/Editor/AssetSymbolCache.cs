@@ -1,5 +1,7 @@
 using KickStudio.Core.Assets;
+using KickStudio.Core.Basic;
 using KickStudio.Core.Language;
+using KickStudio.Core.Languages;
 using KickStudio.Core.Projects;
 
 namespace KickStudio.App.Editor;
@@ -17,8 +19,12 @@ public sealed class AssetSymbolCache
     /// <summary>The generated include files (assets.asm, multiplexer.asm and so on) code can #import.</summary>
     public IReadOnlyList<string> Includes { get; private set; } = [];
 
+    /// <summary>What the assets are called in KickStudio BASIC, with a description.</summary>
+    public IReadOnlyList<(string Name, string Description)> BasicNames { get; private set; } = [];
+
     public void Clear()
     {
+        BasicNames = [];
         _stamp = null;
         Symbols = [];
         Includes = [];
@@ -47,6 +53,7 @@ public sealed class AssetSymbolCache
             var includes = AssetPipeline.GenerateIncludes(project);
             Symbols = AssetSymbols.FromIncludes(includes);
             Includes = includes.Keys.Order(StringComparer.OrdinalIgnoreCase).ToList();
+            BasicNames = project.Language == ProjectLanguage.KickStudioBasic ? KsbAssets.Read(project).Names().ToList() : [];
             _stamp = stamp;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException or ArgumentException)
