@@ -6,7 +6,7 @@ Pick the zip for your Mac: macos-arm64 for Apple Silicon (M1 and later), macos-x
 1. Unzip it and move KickStudio.app to Applications (or anywhere).
 2. Open KickStudio.app.
 
-This beta is not notarized by Apple, so macOS will refuse to open it the first time. Then open
+KickStudio is not notarized by Apple, so macOS will refuse to open it the first time. Then open
 System Settings > Privacy & Security, scroll down to the message about KickStudio and click
 "Open Anyway". Or, in Terminal: xattr -dr com.apple.quarantine /Applications/KickStudio.app
 
@@ -26,4 +26,5 @@ Reporting a problem: Help > About KickStudio > Copy Version, and include it with
 what you expected and what happened. If KickStudio crashed, attach crash.log from the folder
 shown in the About window.
 
-KickStudio is free software under the GNU GPL, version 3 or later (LICENSE.txt).
+KickStudio is free software under the GNU GPL, version 3 or later (LICENSE.txt). The licences of the
+software it includes are in the licenses folder.

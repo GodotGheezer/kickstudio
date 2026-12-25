@@ -23,4 +23,5 @@ Reporting a problem: Help > About KickStudio > Copy Version, and include it with
 what you expected and what happened. If KickStudio crashed, attach crash.log from the folder
 shown in the About window.
 
-KickStudio is free software under the GNU GPL, version 3 or later (LICENSE.txt).
+KickStudio is free software under the GNU GPL, version 3 or later (LICENSE.txt). The licences of the
+software it includes are in the licenses folder.

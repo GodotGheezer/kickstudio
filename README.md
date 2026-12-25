@@ -6,7 +6,7 @@ KickStudio keeps a game's code and all of its assets in one project folder. One 
 
 ## Status
 
-Phases 1 to 4 (the code loop, the debugger, the graphics editors, and sound and music) are done, and KickStudio is in public beta (0.9.0-beta.2). Each feature has a page in the built-in help (F1), which also reads on GitHub:
+Phases 1 to 4 (the code loop, the debugger, the graphics editors, and sound and music) are done. The current version is 1.0.0. Each feature has a page in the built-in help (F1), which also reads on GitHub:
 
 | Feature | What you get | Help |
 | --- | --- | --- |
@@ -58,7 +58,7 @@ Each CI run on GitHub Actions also uploads a self-contained Windows build as the
 
 ## Releases
 
-To publish a release, open **Actions > Release > Run workflow** on `main`. It releases the version in `Directory.Build.props`, or the one you type in, and tags the commit as `v<version>`. Pushing a tag such as `v0.9.0-beta.1` does the same. Either way, `docs/releases/<version>.md` must exist; it becomes the release notes. The workflow runs the tests, builds Windows (x64), macOS (Apple Silicon and Intel, as an app bundle) and Linux (x64) packages with a Java runtime and the samples (the runtime's version and checksums are fixed in `.github/scripts/bundle-jre.sh`), and publishes them as a GitHub release with `SHA256SUMS.txt`. A version with a hyphen makes a pre-release. If GitHub has no macOS runners free, untick **Build macOS packages** to release Windows and Linux only. Builds are not code-signed or notarized yet; the macOS app has an ad-hoc signature so it runs on Apple Silicon. **Help > About KickStudio** shows the version and commit.
+To publish a release, open **Actions > Release > Run workflow** on `main`. It releases the version in `Directory.Build.props`, or the one you type in, and tags the commit as `v<version>`. Pushing a tag such as `v1.0.0` does the same. Either way, `docs/releases/<version>.md` must exist; it becomes the release notes. The workflow runs the tests, builds Windows (x64), macOS (Apple Silicon and Intel, as an app bundle) and Linux (x64) packages with a Java runtime and the samples (the runtime's version and checksums are fixed in `.github/scripts/bundle-jre.sh`), and publishes them as a GitHub release with `SHA256SUMS.txt`. A version with a hyphen (`1.1.0-beta.1`) makes a pre-release. If GitHub has no macOS runners free, untick **Build macOS packages** to release Windows and Linux only. Builds are not code-signed or notarized yet; the macOS app has an ad-hoc signature so it runs on Apple Silicon. **Help > About KickStudio** shows the version and commit.
 
 ## Contributing
 
@@ -67,3 +67,5 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for how to build, test and send changes.
 ## Licence
 
 GPL-3.0-or-later. See [LICENSE](LICENSE).
+
+The release packages include other open-source software, such as Avalonia, SDL and Java. Its licences are in [docs/releases/licenses](docs/releases/licenses/README.txt), which each package carries as its `licenses` folder. When you add or update a package reference, update that folder too.
