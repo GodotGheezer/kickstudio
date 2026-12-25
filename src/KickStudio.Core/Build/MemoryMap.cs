@@ -21,6 +21,22 @@ public sealed record MemoryArea(string Name, int Start, int End, string Note);
 
 public sealed record MemoryWarning(MemoryBlock Block, string Message);
 
+/// <param name="Warnings">Overlaps in shared memory, and blocks in special areas.</param>
+/// <param name="Overlapping">The blocks that the overlap warnings are about.</param>
+/// <param name="OverlapsBetweenSegments">Overlaps between segments that don't share an output, which overlays have by design.</param>
+public sealed record MemoryCheck(IReadOnlyList<MemoryWarning> Warnings, IReadOnlySet<MemoryBlock> Overlapping, int OverlapsBetweenSegments)
+{
+    public static readonly MemoryCheck Empty = new([], new HashSet<MemoryBlock>(), 0);
+
+    /// <summary>One line about the overlaps between segments, or null when there are none.</summary>
+    public string? OverlapSummary => OverlapsBetweenSegments switch
+    {
+        0 => null,
+        1 => "1 overlap between segments (normal for overlays)",
+        _ => string.Create(CultureInfo.InvariantCulture, $"{OverlapsBetweenSegments} overlaps between segments (normal for overlays)"),
+    };
+}
+
 /// <summary>Parses the memory map Kick Assembler prints with -showmem and checks it against the C64 memory layout.</summary>
 public static partial class MemoryMap
 {
@@ -77,18 +93,39 @@ public static partial class MemoryMap
         return blocks;
     }
 
-    public static IReadOnlyList<MemoryWarning> Check(IReadOnlyList<MemoryBlock> blocks)
+    /// <summary>
+    /// Checks the blocks against each other and the C64 memory layout. Segments that go to different outputs are loaded at
+    /// different times, so an overlap is only a warning within a segment or between segments that share an output.
+    /// </summary>
+    /// <param name="blocks">The blocks of one build.</param>
+    /// <param name="shareOutput">Whether two different segments go into one output. Without it, none do.</param>
+    public static MemoryCheck Check(IReadOnlyList<MemoryBlock> blocks, Func<string, string, bool>? shareOutput = null)
     {
         var warnings = new List<MemoryWarning>();
+        var overlapping = new HashSet<MemoryBlock>();
+        var betweenSegments = 0;
         for (var i = 0; i < blocks.Count; i++)
         {
             var block = blocks[i];
             for (var j = i + 1; j < blocks.Count; j++)
             {
                 var other = blocks[j];
-                if (!block.IsVirtual && !other.IsVirtual && block.Overlaps(other))
+                if (block.IsVirtual || other.IsVirtual || !block.Overlaps(other))
                 {
-                    warnings.Add(new MemoryWarning(block, $"overlaps {other.Name} ({other.Range})"));
+                    continue;
+                }
+
+                var sameSegment = block.Segment == other.Segment;
+                if (sameSegment || shareOutput?.Invoke(block.Segment, other.Segment) == true)
+                {
+                    var name = sameSegment ? other.Name : $"{other.Segment}: {other.Name}";
+                    warnings.Add(new MemoryWarning(block, $"overlaps {name} ({other.Range})"));
+                    overlapping.Add(block);
+                    overlapping.Add(other);
+                }
+                else
+                {
+                    betweenSegments++;
                 }
             }
 
@@ -101,6 +138,6 @@ public static partial class MemoryMap
             }
         }
 
-        return warnings;
+        return new MemoryCheck(warnings, overlapping, betweenSegments);
     }
 }

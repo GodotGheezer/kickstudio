@@ -607,7 +607,7 @@ public partial class MainWindow : Window
             var result = await runner.BuildAsync(_project, BuildMode.Full,
                 onOutputLine: line => Dispatcher.UIThread.Post(() => OutputBox.Text += line + Environment.NewLine));
             ApplyDiagnostics(result.Diagnostics);
-            ShowMemoryMap(result.MemoryBlocks);
+            ShowMemoryMap(result.MemoryBlocks, result.MemoryCheck);
             SetStatus(result.Success
                 ? $"Build succeeded in {result.Duration.TotalSeconds:0.0} s ({result.WarningCount} warnings)."
                 : $"Build failed: {result.ErrorCount} errors, {result.WarningCount} warnings.");
@@ -676,13 +676,13 @@ public partial class MainWindow : Window
         }
     }
 
-    private void ShowMemoryMap(IReadOnlyList<MemoryBlock> blocks)
+    internal void ShowMemoryMap(IReadOnlyList<MemoryBlock> blocks, MemoryCheck check)
     {
-        MemoryBarView.Blocks = blocks;
-        var warnings = MemoryMap.Check(blocks);
+        MemoryBarView.Show(blocks, check.Overlapping);
         MemoryList.ItemsSource = blocks.Where(b => !b.IsEmpty)
             .Select(b => $"{b.Range}  {b.Size,6} bytes  {b.Segment}: {b.Name}{(b.IsVirtual ? " (virtual)" : string.Empty)}")
-            .Concat(warnings.Select(w => $"Warning: {w.Block.Name} {w.Message}"))
+            .Concat(check.Warnings.Select(w => $"Warning: {w.Block.Name} {w.Message}"))
+            .Concat(check.OverlapSummary is { } summary ? [summary] : [])
             .ToList();
     }
 

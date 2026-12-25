@@ -6,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
 using KickStudio.App.Views;
+using KickStudio.Core.Build;
 using KickStudio.Core.Projects;
 
 [assembly: AvaloniaTestApplication(typeof(KickStudio.App.Tests.TestAppBuilder))]
@@ -54,6 +55,20 @@ public class MainWindowTests
         {
             Directory.Delete(dir, recursive: true);
         }
+    }
+
+    [AvaloniaFact]
+    public void MemoryMapListsOverlapsBetweenSegmentsInOneLine()
+    {
+        var window = new MainWindow();
+        window.Show();
+        MemoryBlock[] blocks = [new("Level1", 0x4000, 0x40ff, "Rooms 1", false), new("Level2", 0x4000, 0x40ff, "Rooms 2", false)];
+
+        window.ShowMemoryMap(blocks, MemoryMap.Check(blocks));
+
+        var lines = ((IEnumerable<string>)window.MemoryList.ItemsSource!).ToList();
+        Assert.Equal(3, lines.Count);
+        Assert.Equal("1 overlap between segments (normal for overlays)", lines[^1]);
     }
 
     [AvaloniaFact]

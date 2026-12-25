@@ -80,6 +80,33 @@ public sealed class KickAssemblerIntegrationTests : IDisposable
     }
 
     [Fact]
+    public async Task OnlyOverlapsWithinOneOutputAreWarnedAbout()
+    {
+        var (project, java, jar) = Setup();
+        File.WriteAllText(project.EntryPath, """
+            .segmentdef Code [start=$1000]
+            .segmentdef Patch [start=$1008]
+            .segmentdef Level1 [start=$4000, outPrg="level1.prg"]
+            .segmentdef Level2 [start=$4000, outPrg="level2.prg"]
+            .file [name="game.prg", segments="Code,Patch", allowOverlap]
+            .segment Code "Main"
+            .fill 16, 1
+            .segment Patch "Fix"
+            .fill 4, 2
+            .segment Level1 "Rooms 1"
+            .fill 16, 3
+            .segment Level2 "Rooms 2"
+            .fill 16, 4
+            """);
+
+        var result = await new KickAssemblerRunner(java, jar).BuildAsync(project, cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.True(result.Success, result.Output);
+        Assert.Equal("overlaps Patch: Fix ($1008-$100b)", Assert.Single(result.MemoryCheck.Warnings).Message);
+        Assert.Equal(1, result.MemoryCheck.OverlapsBetweenSegments);
+    }
+
+    [Fact]
     public async Task ErrorsMapToTheRightLineAndColumn()
     {
         var (project, java, jar) = Setup();
