@@ -39,7 +39,8 @@ public static class OutputPackager
     private static IReadOnlyList<Diagnostic> PackageOnce(KickProject project)
     {
         var target = project.Manifest.Target;
-        if (target.Format == OutputFormat.Prg)
+        var format = project.Manifest.GetOutputFormat();
+        if (format == OutputFormat.Prg)
         {
             return [];
         }
@@ -48,7 +49,7 @@ public static class OutputPackager
         {
             var prg = File.ReadAllBytes(project.ProgramPath);
             var name = string.IsNullOrWhiteSpace(project.Manifest.Name) ? project.Manifest.OutputName : project.Manifest.Name;
-            if (target.Format == OutputFormat.D64)
+            if (format == OutputFormat.D64)
             {
                 var disk = new D64Image(string.IsNullOrWhiteSpace(target.DiskName) ? name : target.DiskName, target.DiskId);
                 disk.AddFile(project.Manifest.OutputName, prg);
@@ -68,9 +69,10 @@ public static class OutputPackager
             else
             {
                 var cartName = string.IsNullOrWhiteSpace(target.CartridgeName) ? name : target.CartridgeName;
+                var type = project.Manifest.GetCartridgeType();
                 var crt = RawImage(project) is { } raw
-                    ? CartridgeImage.FromBinary(target.Cartridge, raw, cartName)
-                    : CartridgeImage.FromProgram(target.Cartridge, prg, cartName);
+                    ? CartridgeImage.FromBinary(type, raw, cartName)
+                    : CartridgeImage.FromProgram(type, prg, cartName);
                 File.WriteAllBytes(project.CartridgePath, crt);
             }
 

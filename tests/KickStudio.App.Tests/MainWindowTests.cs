@@ -297,6 +297,53 @@ public class MainWindowTests
     }
 
     [AvaloniaFact]
+    public void EachProfileKeepsItsOwnOutputType()
+    {
+        var dir = Directory.CreateTempSubdirectory("kickstudio-app-").FullName;
+        try
+        {
+            var project = KickProject.Create(dir, "demo");
+            var options = new ProjectOptionsWindow(project);
+            options.Show();
+            Assert.Null(options.ProfileFormatForTest);
+            Assert.False(options.ProfileCartPanelVisible);
+
+            // The disk and cartridge settings show on the Output page when only a profile needs them.
+            options.SelectProfileForTest("Release");
+            options.SetProfileOutput(KickStudio.Core.Projects.OutputFormat.D64);
+            Assert.True(options.DiskPanelVisible);
+            Assert.False(options.CartPanelVisible);
+            options.AddProfileForTest("Cartridge");
+            Assert.Equal(KickStudio.Core.Projects.OutputFormat.D64, options.ProfileFormatForTest);
+            options.SetProfileOutput(KickStudio.Core.Projects.OutputFormat.Crt, KickStudio.Core.Projects.CartridgeType.Ocean);
+            Assert.True(options.ProfileCartPanelVisible);
+            Assert.True(options.CartPanelVisible);
+
+            options.SelectProfileForTest("Debug");
+            Assert.Null(options.ProfileFormatForTest);
+            Assert.False(options.ProfileCartPanelVisible);
+            options.SetDisk("my disk", "x", string.Empty);
+            Assert.False(options.Apply());
+            options.SetDisk("my disk", "01", string.Empty);
+            Assert.True(options.Apply());
+            options.Close();
+
+            var loaded = KickProject.Load(dir);
+            Assert.Null(loaded.Manifest.Profiles["Debug"].Format);
+            Assert.EndsWith("demo.prg", loaded.RunImagePath);
+            loaded.Manifest.ActiveProfile = "Release";
+            Assert.EndsWith("demo.d64", loaded.RunImagePath);
+            loaded.Manifest.ActiveProfile = "Cartridge";
+            Assert.EndsWith("demo.crt", loaded.RunImagePath);
+            Assert.Equal(KickStudio.Core.Projects.CartridgeType.Ocean, loaded.Manifest.GetCartridgeType());
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [AvaloniaFact]
     public void ProjectOptionsWarnAboutLibraryEntriesThatAreNotFolders()
     {
         var dir = Directory.CreateTempSubdirectory("kickstudio-app-").FullName;
