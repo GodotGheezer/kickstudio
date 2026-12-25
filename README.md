@@ -30,7 +30,7 @@ See [docs/design.md](docs/design.md) for the full design and roadmap.
 
 ## Getting started
 
-Download the latest build from the repository's **Releases** page: a zip for Windows (x64), zips for macOS (Apple Silicon or Intel) and a tar.gz for Linux (x64). Each package includes Java, the three samples and a `README.txt` for the first start. The builds aren't code-signed yet, so Windows SmartScreen and macOS Gatekeeper warn the first time; the read-me says how to get past that.
+Download the latest build from the repository's **Releases** page: a zip for Windows (x64), zips for macOS (Apple Silicon or Intel) and a tar.gz for Linux (x64). Each package includes Java, the samples and a `README.txt` for the first start. The builds aren't code-signed yet, so Windows SmartScreen and macOS Gatekeeper warn the first time; the read-me says how to get past that.
 
 You also need:
 
