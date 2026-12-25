@@ -205,9 +205,12 @@ jobs:
       - name: Samples, licence and read-me
         run: |
           mkdir publish/KickStudio/examples
+          # No slash after the folder: macOS's cp would copy what is in it, and mix the samples together.
           for example in examples/*/; do
-            cp -R "$example" publish/KickStudio/examples/
-            rm -rf "publish/KickStudio/examples/$(basename "$example")/build"
+            name=$(basename "$example")
+            cp -R "examples/$name" publish/KickStudio/examples/
+            rm -rf "publish/KickStudio/examples/$name/build"
+            [ -f "publish/KickStudio/examples/$name/kickstudio.json" ] || { echo "::error::Sample $name is not in the package"; exit 1; }
           done
           cp LICENSE publish/KickStudio/LICENSE.txt
           cp LICENSE-EXCEPTION.txt publish/KickStudio/LICENSE-EXCEPTION.txt
