@@ -42,7 +42,10 @@ public static partial class DiskFileCheck
             .ToList();
     }
 
-    /// <summary>The .prg of each song, when the project has several, except songs whose include the program imports.</summary>
+    /// <summary>
+    /// The .prg of each song, when the project has several, except songs the program takes in itself: through the song's
+    /// include, which imports its .prg, or by naming the .prg in .import, LoadBinary, a segment's prgFiles or a .disk.
+    /// </summary>
     private static IEnumerable<string> SongPrograms(KickProject project, AsmInfoFile? info)
     {
         var songs = AssetPipeline.FindAssets(project, Song.Extension).ToList();
@@ -51,11 +54,39 @@ public static partial class DiskFileCheck
             return [];
         }
 
-        var imported = (info?.Files.Values ?? Enumerable.Empty<string>())
-            .Select(f => Path.GetFileName(f))
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        return songs.Select(song => AssetPipeline.GeneratedStem(project, song, Song.Extension))
-            .Where(stem => !imported.Contains(stem + ".song.asm"))
-            .Select(stem => Path.Combine(project.GeneratedDirectory, stem + ".prg"));
+        var used = ProgramsNamedInSource(project, info);
+        return songs.Select(song => AssetPipeline.GeneratedStem(project, song, Song.Extension) + ".prg")
+            .Where(name => !used.Contains(name))
+            .Select(name => Path.Combine(project.GeneratedDirectory, name));
+    }
+
+    /// <summary>A comment, or a string. Comments come first so that a commented-out import doesn't count.</summary>
+    [GeneratedRegex(@"//[^\r\n]*|/\*.*?\*/|""(?<text>[^""\r\n]*)""", RegexOptions.Singleline)]
+    private static partial Regex CommentOrString();
+
+    /// <summary>File names of the .prg files in strings in the source files this build read.</summary>
+    private static HashSet<string> ProgramsNamedInSource(KickProject project, AsmInfoFile? info)
+    {
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var file in info?.Files.Values.Where(f => !f.StartsWith("KickAss.jar:", StringComparison.OrdinalIgnoreCase)) ?? [])
+        {
+            string source;
+            try
+            {
+                source = File.ReadAllText(project.Resolve(file));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                continue;
+            }
+
+            // A string can list several files: prgFiles="title.prg, boss.prg".
+            names.UnionWith(CommentOrString().Matches(source)
+                .SelectMany(m => m.Groups["text"].Value.Split(','))
+                .Select(f => f[(f.LastIndexOfAny(['/', '\\']) + 1)..].Trim())
+                .Where(f => f.EndsWith(".prg", StringComparison.OrdinalIgnoreCase)));
+        }
+
+        return names;
     }
 }

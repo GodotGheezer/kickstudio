@@ -84,7 +84,7 @@ Add, remove and edit profiles on the **Profiles** page of Project Options. The p
 **Each profile makes** has a row for each [profile](#profiles). The disk and cartridge settings below it are shared by all profiles, and show when any profile uses them. A profile makes one of:
 
 - **PRG program**: a plain program file
-- **D64 disk image**: the program is the first file, so `LOAD"*",8,1` and VICE's autostart load it. Set the disk name and two-character disk ID, and list extra files (one per line, such as `build/level1.prg`) to put on the disk too. When a build writes a `.prg` that isn't in the list, **Problems** shows a warning with an **Add to Disk** button. Build again after you add it. A song that your program imports is in memory already, so it gets no warning
+- **D64 disk image**: the program is the first file, so `LOAD"*",8,1` and VICE's autostart load it. Set the disk name and two-character disk ID, and list extra files (one per line, such as `build/level1.prg`) to put on the disk too. When a build writes a `.prg` that isn't in the list, **Problems** shows a warning with an **Add to Disk** button. Build again after you add it. A song gets no warning when your code imports its `.song.asm` or names its `.prg`, such as in `.import`, `LoadBinary`, `prgFiles` or `.disk`
 - **CRT cartridge**:
   - **Normal 8K** ($8000) and **Normal 16K** ($8000-$bfff): start your code with `* = $8000` and the CBM80 header
   - **Ultimax** ($e000)

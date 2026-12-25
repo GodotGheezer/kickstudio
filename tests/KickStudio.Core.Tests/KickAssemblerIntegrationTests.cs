@@ -135,6 +135,38 @@ public sealed class KickAssemblerIntegrationTests : IDisposable
     }
 
     [Fact]
+    public async Task SongsTheProgramPacksItselfAreNotMissingFromTheDisk()
+    {
+        var (project, java, jar) = Setup();
+        project.Manifest.Target.Format = OutputFormat.D64;
+        foreach (var name in new[] { "included", "imported", "loaded", "segment", "ondisk", "comment", "unused" })
+        {
+            Song.CreateDefault().Save(Path.Combine(_dir, "assets", name + ".song.json"));
+        }
+
+        File.AppendAllText(project.EntryPath, """
+
+            .segmentdef Songs [start=$4000, outPrg="songs.prg"]
+            .segment Songs
+            #import "included.song.asm"
+            .import c64 "imported.prg"
+            .var loaded = LoadBinary("build/gen/loaded.prg", BF_C64FILE)
+            .fill loaded.getSize(), loaded.get(i)
+            .segmentdef Part [prgFiles="build/gen/segment.prg", outPrg="part.prg"]
+            .disk [filename="own.d64", name="OWN", id="2A"] { [name="ONDISK", type="prg", prgFiles="build/gen/ondisk.prg"] }
+            // .import c64 "comment.prg"
+            /* .import c64
+               "comment.prg" */
+            """);
+        project.Manifest.Target.DiskFiles = ["build/songs.prg", "build/part.prg"];
+
+        var result = await new KickAssemblerRunner(java, jar).BuildAsync(project, cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.True(result.Success, string.Join('\n', result.Diagnostics) + result.Output);
+        Assert.Equal(["build/gen/comment.prg", "build/gen/unused.prg"], result.Diagnostics.Select(d => d.MissingDiskFile).Order());
+    }
+
+    [Fact]
     public async Task ErrorsMapToTheRightLineAndColumn()
     {
         var (project, java, jar) = Setup();
