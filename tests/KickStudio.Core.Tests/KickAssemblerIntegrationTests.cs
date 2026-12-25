@@ -1,6 +1,7 @@
 using KickStudio.Core.Assets;
 using KickStudio.Core.Build;
 using KickStudio.Core.Projects;
+using KickStudio.Core.Sound;
 using KickStudio.Core.Tools;
 
 namespace KickStudio.Core.Tests;
@@ -104,6 +105,33 @@ public sealed class KickAssemblerIntegrationTests : IDisposable
         Assert.True(result.Success, result.Output);
         Assert.Equal("overlaps Patch: Fix ($1008-$100b)", Assert.Single(result.MemoryCheck.Warnings).Message);
         Assert.Equal(1, result.MemoryCheck.OverlapsBetweenSegments);
+    }
+
+    [Fact]
+    public async Task ProgramsLeftOffTheDiskAreWarningsUntilTheyAreListed()
+    {
+        var (project, java, jar) = Setup();
+        project.Manifest.Target.Format = OutputFormat.D64;
+        Song.CreateDefault().Save(Path.Combine(_dir, "assets", "title.song.json"));
+        Song.CreateDefault().Save(Path.Combine(_dir, "assets", "boss.song.json"));
+        File.AppendAllText(project.EntryPath, """
+
+            #import "title.song.asm"
+            .segmentdef Level1 [start=$4000, outPrg="level1.prg"]
+            .segment Level1
+            .byte 1
+            """);
+        var runner = new KickAssemblerRunner(java, jar);
+
+        // The title song is in memory with the program, so only the boss song needs the disk.
+        var result = await runner.BuildAsync(project, cancellationToken: TestContext.Current.CancellationToken);
+        Assert.True(result.Success, result.Output);
+        Assert.Equal(["build/level1.prg", "build/gen/boss.prg"], result.Diagnostics.Select(d => d.MissingDiskFile));
+
+        project.Manifest.Target.DiskFiles.AddRange(result.Diagnostics.Select(d => d.MissingDiskFile!));
+        result = await runner.BuildAsync(project, cancellationToken: TestContext.Current.CancellationToken);
+        Assert.True(result.Success, result.Output);
+        Assert.Empty(result.Diagnostics);
     }
 
     [Fact]

@@ -19,6 +19,9 @@ public sealed record Diagnostic(
     int EndLine,
     int EndColumn)
 {
+    /// <summary>For a program the build wrote but left off the disk image, its path as the project's disk files list would have it.</summary>
+    public string? MissingDiskFile { get; init; }
+
     /// <summary>True when the file lives inside the Kick Assembler jar rather than on disk.</summary>
     public bool IsInsideAssembler => FilePath?.StartsWith("KickAss.jar:", StringComparison.OrdinalIgnoreCase) == true;
 
