@@ -4,7 +4,7 @@ KickStudio for Windows
 1. Unzip this folder anywhere, for example to Documents\KickStudio.
 2. Run KickStudio.exe.
 
-This beta is not code-signed. Windows SmartScreen may say "Windows protected your PC": click
+KickStudio is not code-signed. Windows SmartScreen may say "Windows protected your PC": click
 "More info", then "Run anyway". To check that the zip is the one we published, open PowerShell
 in the folder with the zip and run:
 
@@ -24,4 +24,5 @@ Reporting a problem: Help > About KickStudio > Copy Version, and include it with
 what you expected and what happened. If KickStudio crashed, attach crash.log from the folder
 shown in the About window.
 
-KickStudio is free software under the GNU GPL, version 3 or later (LICENSE.txt).
+KickStudio is free software under the GNU GPL, version 3 or later (LICENSE.txt). The licences of the
+software it includes are in the licenses folder.
