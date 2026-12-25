@@ -109,7 +109,7 @@ java -jar KickAss.jar main.asm -odir build -o build/game.prg
 - `-asminfo` writes errors, syntax ranges and file lists with exact line and column spans, which become editor squiggles and Problems-panel entries. With `-noeval` the same call gives a fast parse-only pass used for live diagnostics while typing (debounced, about 300 ms).
 - `-debugdump` gives address-to-source mapping (`.dbg`), used by the debugger to show the current line and set breakpoints by line.
 - `-vicesymbols` writes a `.vs` label file VICE loads so its own monitor shows names too.
-- `-showmem` output drives a **memory map panel**: each segment and memblock drawn on a 64 KB bar, with overlaps and collisions with I/O and ROM flagged.
+- `-showmem` output drives a **memory map panel**: each segment and memblock drawn on a 64 KB bar, with overlaps inside one output and collisions with I/O and ROM flagged. Overlaps between segments with separate outputs are only counted, because overlays share addresses by design.
 - `.print` output streams to a Build Output panel; `.error`/`.assert` failures appear as errors at their line.
 
 Speed: the JVM start costs about 0.5–1 s per build. To get under the two-second loop target, the IDE keeps one warm JVM running a tiny wrapper that calls Kick Assembler's main class repeatedly (falling back to a fresh process if that misbehaves).

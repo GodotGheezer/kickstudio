@@ -41,7 +41,7 @@ Lower case names are data (`hero_walk_frames`). Upper case names are constants (
 
 Each editor has an **Address** box.
 
-- **Empty**: the data is placed where `assets.asm` is imported, aligned as the VIC-II needs (64 bytes for sprites, 2 KB for charsets). KickStudio skips the char ROM shadow at $1000-$1FFF and $9000-$9FFF for sprites and charsets (the VIC-II sees the character ROM there, so they would never show), and any memory a bitmap uses for every kind of asset, including the screen RAM its show macro fills.
+- **Empty**: the data is placed where `assets.asm` is imported, aligned as the VIC-II needs (64 bytes for sprites, 2 KB for charsets). KickStudio skips the char ROM shadow at $1000-$1FFF and $9000-$9FFF for sprites and charsets (the VIC-II sees the character ROM there, so they would never show), and any memory a bitmap uses for every kind of asset, including the screen RAM its show macro fills. It only skips bitmaps in the same Kick Assembler segment, or in a segment that goes into the same output (such as `.file [name="game.prg", segments="Code,Pictures"]`).
 - **An address** such as `$2000` (or `#8192` in decimal): the data goes exactly there.
 
 Bitmaps always sit at a fixed address ($6000 unless you choose $2000, $a000 or $e000). FLI pictures use $4000-$8bff.

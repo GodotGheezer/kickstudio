@@ -19,10 +19,12 @@ public static class AssetPipeline
         SpriteSheet.Extension, CharSet.Extension, TileMap.Extension, PetsciiScreen.Extension, C64Bitmap.Extension, Song.Extension, SoundBank.Extension,
     ];
 
-    public static IReadOnlyList<Diagnostic> Run(KickProject project)
+    /// <param name="project">The project to export.</param>
+    /// <param name="replacements">Unsaved editor buffers: original path to temporary file path.</param>
+    public static IReadOnlyList<Diagnostic> Run(KickProject project, IReadOnlyDictionary<string, string>? replacements = null)
     {
         Directory.CreateDirectory(project.GeneratedDirectory);
-        return Run(project, (name, content) => WriteIfChanged(Path.Combine(project.GeneratedDirectory, name), content));
+        return Run(project, replacements, (name, content) => WriteIfChanged(Path.Combine(project.GeneratedDirectory, name), content));
     }
 
     /// <summary>
@@ -32,7 +34,7 @@ public static class AssetPipeline
     public static IReadOnlyDictionary<string, string> GenerateIncludes(KickProject project)
     {
         var files = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        Run(project, (name, content) =>
+        Run(project, null, (name, content) =>
         {
             if (name.EndsWith(".asm", StringComparison.OrdinalIgnoreCase))
             {
@@ -42,15 +44,16 @@ public static class AssetPipeline
         return files;
     }
 
-    private static IReadOnlyList<Diagnostic> Run(KickProject project, Action<string, byte[]> write)
+    private static IReadOnlyList<Diagnostic> Run(KickProject project, IReadOnlyDictionary<string, string>? replacements, Action<string, byte[]> write)
     {
-        // Bitmaps sit at fixed addresses, so sprites and charsets placed automatically must skip them.
-        var reserved = new List<(int Start, int End)>();
+        // Bitmaps sit at fixed addresses, so everything placed automatically in the same segment must skip them.
+        var reserved = new List<(string Include, int Start, int End)>();
         foreach (var path in FindAssets(project, C64Bitmap.Extension))
         {
             try
             {
-                reserved.AddRange(BitmapExporter.ReservedRanges(C64Bitmap.Load(path)));
+                var include = IncludeName(project, path, C64Bitmap.Extension);
+                reserved.AddRange(BitmapExporter.ReservedRanges(C64Bitmap.Load(path)).Select(r => (include, r.Start, r.End)));
             }
             catch (Exception ex) when (ex is IOException or System.Text.Json.JsonException or InvalidDataException or UnauthorizedAccessException)
             {
@@ -58,10 +61,12 @@ public static class AssetPipeline
             }
         }
 
-        AssetNames.SetReserved(reserved);
+        var segments = reserved.Count > 0 ? AssetSegments.Read(project, AssetsIncludes(project), replacements) : null;
         try
         {
-            return Export(project, write);
+            return Export(project, write, include => AssetNames.SetReserved(reserved
+                .Where(r => segments!.MayShareMemory(include, r.Include))
+                .Select(r => (r.Start, r.End))));
         }
         finally
         {
@@ -69,7 +74,22 @@ public static class AssetPipeline
         }
     }
 
-    private static IReadOnlyList<Diagnostic> Export(KickProject project, Action<string, byte[]> write)
+    /// <summary>The include a build writes for a graphics asset or for one of several songs.</summary>
+    private static string IncludeName(KickProject project, string path, string extension) =>
+        GeneratedStem(project, path, extension) + Path.ChangeExtension(extension, ".asm");
+
+    /// <summary>What assets.asm imports. With several songs, their own includes are left out.</summary>
+    private static List<string> AssetsIncludes(KickProject project) =>
+    [
+        .. Extensions.Where(e => e is not (Song.Extension or SoundBank.Extension))
+            .SelectMany(e => FindAssets(project, e).Select(path => IncludeName(project, path, e))),
+        SoundExporter.FileName,
+    ];
+
+    /// <param name="project">The project to export.</param>
+    /// <param name="write">Takes each generated file.</param>
+    /// <param name="reserveFor">Called with an include's name before it is made, to set the memory it must skip.</param>
+    private static IReadOnlyList<Diagnostic> Export(KickProject project, Action<string, byte[]> write, Action<string> reserveFor)
     {
         var labels = AssetLabels.Resolve(project);
         var diagnostics = new List<Diagnostic>(labels.Diagnostics);
@@ -88,6 +108,7 @@ public static class AssetPipeline
                 var stem = GeneratedStem(project, path, SpriteSheet.Extension);
                 var binName = stem + ".sprites.bin";
                 var asmName = stem + ".sprites.asm";
+                reserveFor(asmName);
                 write(binName, SpriteExporter.ToBinary(sheet));
                 write(asmName,
                     Encoding.UTF8.GetBytes(SpriteExporter.ToAssembly(sheet, baseName, binName, relative, labels.For(path))));
@@ -116,6 +137,7 @@ public static class AssetPipeline
                 var binName = stem + ".charset.bin";
                 var colorsName = stem + ".charset.colors.bin";
                 var asmName = stem + ".charset.asm";
+                reserveFor(asmName);
                 write(binName, set.Data);
                 write(colorsName, set.Colors);
                 write(asmName,
@@ -140,6 +162,7 @@ public static class AssetPipeline
                 var stem = GeneratedStem(project, path, TileMap.Extension);
                 var files = new TileMapExporter.Files(stem + ".map.tiles.bin", stem + ".map.colors.bin", stem + ".map.flags.bin", stem + ".map.bin");
                 var asmName = stem + ".map.asm";
+                reserveFor(asmName);
                 write(files.Tiles, map.TileCharBytes());
                 write(files.Colors, map.TileColorBytes(set));
                 write(files.Flags, map.TileFlagBytes());
@@ -169,6 +192,7 @@ public static class AssetPipeline
                 var charsName = stem + ".screen.bin";
                 var colorsName = stem + ".screen.colors.bin";
                 var asmName = stem + ".screen.asm";
+                reserveFor(asmName);
                 write(charsName, screen.Chars);
                 write(colorsName, screen.Colors);
                 write(asmName,
@@ -208,7 +232,7 @@ public static class AssetPipeline
             }
         }
 
-        ExportSound(project, imports, diagnostics, write);
+        ExportSound(project, imports, diagnostics, write, reserveFor);
 
         var include = new StringBuilder();
         include.AppendLine("// Generated by KickStudio: imports every asset in the project. Rewritten on every build.");
@@ -226,7 +250,7 @@ public static class AssetPipeline
     /// One song and every sound bank become one sound.asm with the player. With several songs, sound.asm has the player and
     /// the banks, and each song becomes a .song.asm include and a .prg that code imports or loads from disk as it needs them.
     /// </summary>
-    private static void ExportSound(KickProject project, List<string> imports, List<Diagnostic> diagnostics, Action<string, byte[]> write)
+    private static void ExportSound(KickProject project, List<string> imports, List<Diagnostic> diagnostics, Action<string, byte[]> write, Action<string> reserveFor)
     {
         var songPaths = FindAssets(project, Song.Extension).ToList();
         var banks = FindAssets(project, SoundBank.Extension).ToList();
@@ -257,6 +281,7 @@ public static class AssetPipeline
 
             current = all[0];
             string asm;
+            reserveFor(SoundExporter.FileName);
             if (songs.Count > 1)
             {
                 var ids = SongIds(songPaths);
@@ -273,6 +298,7 @@ public static class AssetPipeline
                 for (var i = 0; i < songs.Count; i++)
                 {
                     var stem = GeneratedStem(project, songPaths[i], Song.Extension);
+                    reserveFor(stem + ".song.asm");
                     write(stem + ".prg", data[i].ToPrg());
                     write(stem + ".song.asm", Encoding.UTF8.GetBytes(data[i].ToAssembly(stem + ".prg", Relative(songPaths[i]))));
                     if (songs[i].Timing != songs[0].Timing)

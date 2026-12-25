@@ -47,7 +47,7 @@ public sealed class KickAssemblerRunner
             File.Delete(asmInfoPath);
         }
 
-        var assetProblems = Assets.AssetPipeline.Run(project);
+        var assetProblems = Assets.AssetPipeline.Run(project, replacements);
         var arguments = KickAssemblerCommand.BuildArguments(project, mode, replacements);
         var stopwatch = Stopwatch.StartNew();
         int exitCode;
@@ -94,7 +94,10 @@ public sealed class KickAssemblerRunner
 
         var success = exitCode == 0 && !diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error);
         var memory = mode == BuildMode.Full ? MemoryMap.Parse(text) : [];
-        return new BuildResult(success, exitCode, text, diagnostics, info, stopwatch.Elapsed) { MemoryBlocks = memory };
+        var check = memory.Count > 0
+            ? MemoryMap.Check(memory, Assets.AssetSegments.Read(project, [], replacements).ShareOutput)
+            : MemoryCheck.Empty;
+        return new BuildResult(success, exitCode, text, diagnostics, info, stopwatch.Elapsed) { MemoryBlocks = memory, MemoryCheck = check };
     }
 
     /// <summary>Assembles one stand-alone source file to a .prg (such as a .sid player), with a fresh JVM.</summary>

@@ -23,15 +23,15 @@ public sealed class MemoryBar : Control
     private static readonly IPen OverlapPen = new Pen(new SolidColorBrush(Color.FromRgb(0xF1, 0x4C, 0x4C)), 2);
 
     private IReadOnlyList<MemoryBlock> _blocks = [];
+    private IReadOnlySet<MemoryBlock> _overlapping = MemoryCheck.Empty.Overlapping;
 
-    public IReadOnlyList<MemoryBlock> Blocks
+    /// <param name="blocks">The blocks to draw.</param>
+    /// <param name="overlapping">Those to outline, from <see cref="MemoryMap.Check"/>.</param>
+    public void Show(IReadOnlyList<MemoryBlock> blocks, IReadOnlySet<MemoryBlock> overlapping)
     {
-        get => _blocks;
-        set
-        {
-            _blocks = value;
-            InvalidateVisual();
-        }
+        _blocks = blocks;
+        _overlapping = overlapping;
+        InvalidateVisual();
     }
 
     public override void Render(DrawingContext context)
@@ -52,7 +52,7 @@ public sealed class MemoryBar : Control
             var b = real[i];
             var rect = new Rect(X(b.Start), barTop + (b.IsVirtual ? barHeight / 2 : 0), Math.Max(2, X(b.End + 1) - X(b.Start)), b.IsVirtual ? barHeight / 2 : barHeight);
             context.FillRectangle(BlockBrushes[i % BlockBrushes.Length], rect);
-            if (real.Any(o => !ReferenceEquals(o, b) && !o.IsVirtual && !b.IsVirtual && o.Overlaps(b)))
+            if (_overlapping.Contains(b))
             {
                 context.DrawRectangle(null, OverlapPen, rect);
             }
