@@ -26,6 +26,7 @@ public partial class MainWindow : Window
     private readonly AppSettings _settings = AppSettings.Load();
     private readonly Dictionary<string, OpenDocument> _documents = new(StringComparer.OrdinalIgnoreCase);
     private readonly DiagnosticRenderer _diagnosticRenderer = new();
+    private bool _loadingProfiles;
     private readonly DispatcherTimer _checkTimer = new() { Interval = TimeSpan.FromMilliseconds(800) };
     private readonly SemaphoreSlim _assemblerLock = new(1, 1);
     private IReadOnlyList<Diagnostic> _diagnostics = [];
@@ -430,6 +431,7 @@ public partial class MainWindow : Window
         if (_project is null)
         {
             ProfileMenu.ItemsSource = null;
+            ProfileBox.IsVisible = false;
             return;
         }
 
@@ -441,15 +443,57 @@ public partial class MainWindow : Window
                 ToggleType = MenuItemToggleType.Radio,
                 IsChecked = name == _project.Manifest.ActiveProfile,
             };
-            item.Click += (_, _) =>
-            {
-                _project.Manifest.ActiveProfile = name;
-                _project.Save();
-                RefreshProfileMenu();
-                SetStatus($"Profile: {name}. Builds make {Path.GetFileName(_project.RunImagePath)}.");
-            };
+            item.Click += (_, _) => SwitchProfile(name);
             return item;
         }).ToList();
+
+        var manifest = _project.Manifest;
+        var names = manifest.Profiles.Keys.ToList();
+        _loadingProfiles = true;
+        ProfileBox.ItemsSource = names.Select(name => $"{name} ({manifest.GetOutputFormat(name).ToString().ToUpperInvariant()})").ToList();
+        ProfileBox.SelectedIndex = names.IndexOf(manifest.ActiveProfile);
+        ProfileBox.IsVisible = names.Count > 0;
+        _loadingProfiles = false;
+    }
+
+    private void OnProfilePicked(object? sender, SelectionChangedEventArgs e)
+    {
+        if (!_loadingProfiles && _project is not null && ProfileBox.SelectedIndex >= 0)
+        {
+            SwitchProfile(_project.Manifest.Profiles.Keys.ElementAt(ProfileBox.SelectedIndex));
+        }
+    }
+
+    /// <summary>Makes a profile the one builds use, and checks the code again with its defines.</summary>
+    internal void SwitchProfile(string name)
+    {
+        if (_project is null)
+        {
+            return;
+        }
+
+        _project.Manifest.ActiveProfile = name;
+        try
+        {
+            _project.Save();
+            SetStatus($"Profile: {name}. Builds make {Path.GetFileName(_project.RunImagePath)}.");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            SetStatus($"Profile: {name}, but it could not be saved in the project: {ex.Message}");
+        }
+
+        RefreshProfileMenu();
+        _checkTimer.Stop();
+        _checkTimer.Start();
+    }
+
+    /// <summary>A build uses one profile from start to end, so it can't be switched while one runs.</summary>
+    private void AllowProfileChanges(bool allow)
+    {
+        ProfileBox.IsEnabled = allow;
+        ProfileMenu.IsEnabled = allow;
+        ProjectOptionsMenu.IsEnabled = allow;
     }
 
     private async void OnProjectOptions(object? sender, RoutedEventArgs e)
@@ -463,7 +507,7 @@ public partial class MainWindow : Window
         if (await new ProjectOptionsWindow(_project).ShowDialog<bool?>(this) == true)
         {
             RefreshProfileMenu();
-            SetStatus($"Saved project options. Builds make {Path.GetFileName(_project.RunImagePath)}.");
+            SetStatus($"Saved project options. Builds use the {_project.Manifest.ActiveProfile} profile and make {Path.GetFileName(_project.RunImagePath)}.");
         }
     }
 
@@ -607,6 +651,7 @@ public partial class MainWindow : Window
             return null;
         }
 
+        AllowProfileChanges(false);
         try
         {
             // An open VICE can hold the disk or cartridge image, which would leave the old one in place.
@@ -614,10 +659,17 @@ public partial class MainWindow : Window
             SetStatus("Building...");
             var result = await runner.BuildAsync(_project, BuildMode.Full,
                 onOutputLine: line => Dispatcher.UIThread.Post(() => OutputBox.Text += line + Environment.NewLine));
+            if (result.Success)
+            {
+                // Kick Assembler's own output only ever names the .prg.
+                var made = $"{_project.Manifest.ActiveProfile} profile made {_project.RunImagePath}";
+                Dispatcher.UIThread.Post(() => OutputBox.Text += made + Environment.NewLine);
+            }
+
             ApplyDiagnostics(result.Diagnostics);
             ShowMemoryMap(result.MemoryBlocks, result.MemoryCheck);
             SetStatus(result.Success
-                ? $"Build succeeded in {result.Duration.TotalSeconds:0.0} s ({result.WarningCount} warnings)."
+                ? $"Built {Path.GetFileName(_project.RunImagePath)} with the {_project.Manifest.ActiveProfile} profile in {result.Duration.TotalSeconds:0.0} s ({result.WarningCount} warnings)."
                 : $"Build failed: {result.ErrorCount} errors, {result.WarningCount} warnings.{StaleImageNote(_project)}");
             BottomTabs.SelectedIndex = result.Success && !result.Diagnostics.Any(d => d.MissingDiskFile is not null) ? 1 : 0;
             return result;
@@ -630,6 +682,7 @@ public partial class MainWindow : Window
         finally
         {
             _assemblerLock.Release();
+            AllowProfileChanges(true);
         }
     }
 

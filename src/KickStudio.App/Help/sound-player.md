@@ -110,7 +110,7 @@ For a song that stays in memory, import its include where the data should go:
 For a song on disk:
 
 1. Set the song's **Address** in the tracker, such as `$8000`. Songs that replace each other can have the same address.
-2. In **Build > Project Options**, choose the D64 output format and add `build/gen/boss.prg` to **Extra files**, or build and press **Add to Disk** next to the warning in **Problems**. It is called `BOSS` on the disk.
+2. In **Build > Project Options**, choose D64 for a profile on the **Output** page and add `build/gen/boss.prg` to **Extra files**, or build and press **Add to Disk** next to the warning in **Problems**. It is called `BOSS` on the disk.
 3. Stop the music, load the file, and start it:
 
 ```

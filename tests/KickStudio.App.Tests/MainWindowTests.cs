@@ -300,7 +300,7 @@ public class MainWindowTests
             options.Show();
             Assert.False(options.DiskPanelVisible);
 
-            options.SetFormat(KickStudio.Core.Projects.OutputFormat.D64);
+            options.SetOutput("Debug", KickStudio.Core.Projects.OutputFormat.D64);
             Assert.True(options.DiskPanelVisible);
             options.SetDisk("my disk", "x", "build/music.prg");
             Assert.False(options.Apply());
@@ -330,12 +330,10 @@ public class MainWindowTests
             Assert.Equal(" demo.d64 was not updated.", MainWindow.StaleImageNote(project));
             project.Manifest.GetActiveProfile().Format = KickStudio.Core.Projects.OutputFormat.Prg;
             Assert.Empty(MainWindow.StaleImageNote(project));
-            project.Manifest.GetActiveProfile().Format = null;
 
             var crt = new ProjectOptionsWindow(project);
-            crt.SetFormat(KickStudio.Core.Projects.OutputFormat.Crt);
+            crt.SetOutput("Debug", KickStudio.Core.Projects.OutputFormat.Crt, KickStudio.Core.Projects.CartridgeType.Ultimax);
             Assert.True(crt.CartPanelVisible);
-            crt.SetCartridge(KickStudio.Core.Projects.CartridgeType.Ultimax);
             crt.SetOutputName("bad/name");
             Assert.False(crt.Apply());
             crt.SetOutputName("cart");
@@ -357,37 +355,45 @@ public class MainWindowTests
             var project = KickProject.Create(dir, "demo");
             var options = new ProjectOptionsWindow(project);
             options.Show();
-            Assert.Null(options.ProfileFormatForTest);
-            Assert.False(options.ProfileCartPanelVisible);
+            Assert.Equal(["Debug", "Release"], options.OutputRowsForTest);
+            Assert.False(options.DiskPanelVisible);
 
-            // The disk and cartridge settings show on the Output page when only a profile needs them.
-            options.SelectProfileForTest("Release");
-            options.SetProfileOutput(KickStudio.Core.Projects.OutputFormat.D64);
+            // Changing one profile's row leaves the others alone.
+            options.SetOutput("Release", KickStudio.Core.Projects.OutputFormat.D64);
+            Assert.Equal(KickStudio.Core.Projects.OutputFormat.Prg, options.ProfileFormatForTest("Debug"));
             Assert.True(options.DiskPanelVisible);
             Assert.False(options.CartPanelVisible);
+            options.SelectProfileForTest("Release");
             options.AddProfileForTest("Cartridge");
-            Assert.Equal(KickStudio.Core.Projects.OutputFormat.D64, options.ProfileFormatForTest);
-            options.SetProfileOutput(KickStudio.Core.Projects.OutputFormat.Crt, KickStudio.Core.Projects.CartridgeType.Ocean);
-            Assert.True(options.ProfileCartPanelVisible);
+            Assert.Equal(["Debug", "Release", "Cartridge"], options.OutputRowsForTest);
+            Assert.Equal(KickStudio.Core.Projects.OutputFormat.D64, options.ProfileFormatForTest("Cartridge"));
+            options.SetOutput("Cartridge", KickStudio.Core.Projects.OutputFormat.Crt, KickStudio.Core.Projects.CartridgeType.Ocean);
             Assert.True(options.CartPanelVisible);
 
-            options.SelectProfileForTest("Debug");
-            Assert.Null(options.ProfileFormatForTest);
-            Assert.False(options.ProfileCartPanelVisible);
             options.SetDisk("my disk", "x", string.Empty);
             Assert.False(options.Apply());
             options.SetDisk("my disk", "01", string.Empty);
             Assert.True(options.Apply());
             options.Close();
 
+            // The picker above the file list switches the whole build, and the switch is saved.
+            var window = new MainWindow();
+            window.Show();
+            window.TryOpenProject(dir);
+            var picker = window.FindControl<ComboBox>("ProfileBox")!;
+            Assert.True(picker.IsVisible);
+            Assert.Equal(["Debug (PRG)", "Release (D64)", "Cartridge (CRT)"], picker.Items.Cast<string>());
+            Assert.Equal(0, picker.SelectedIndex);
+            Assert.EndsWith("demo.prg", KickProject.Load(dir).RunImagePath);
+            picker.SelectedIndex = 1;
+            Assert.EndsWith("demo.d64", KickProject.Load(dir).RunImagePath);
+            Assert.Contains("demo.d64", window.FindControl<TextBlock>("StatusText")!.Text);
+            picker.SelectedIndex = 2;
             var loaded = KickProject.Load(dir);
-            Assert.Null(loaded.Manifest.Profiles["Debug"].Format);
-            Assert.EndsWith("demo.prg", loaded.RunImagePath);
-            loaded.Manifest.ActiveProfile = "Release";
-            Assert.EndsWith("demo.d64", loaded.RunImagePath);
-            loaded.Manifest.ActiveProfile = "Cartridge";
             Assert.EndsWith("demo.crt", loaded.RunImagePath);
             Assert.Equal(KickStudio.Core.Projects.CartridgeType.Ocean, loaded.Manifest.GetCartridgeType());
+            Assert.Equal(2, picker.SelectedIndex);
+            window.Close();
         }
         finally
         {

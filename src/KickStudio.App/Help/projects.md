@@ -42,13 +42,13 @@ Right-click a file in the list for **Rename** (F2) and **Delete** (Delete).
 
 Every build first exports all assets to `build/gen` (only files whose content changed are rewritten), then runs Kick Assembler. Kick Assembler stays loaded in a warm Java process between builds, so a small build takes tens of milliseconds.
 
-Errors appear as red squiggles in the code and in the **Problems** tab. Double-click a problem to jump to it. Select problems and press Ctrl+C (or right-click > Copy) to copy them. The **Output** tab shows Kick Assembler's full output.
+Errors appear as red squiggles in the code and in the **Problems** tab. Double-click a problem to jump to it. Select problems and press Ctrl+C (or right-click > Copy) to copy them. The **Output** tab shows Kick Assembler's full output, and ends with the file the build made and its profile.
 
 ## Profiles
 
-A project has build profiles, Debug and Release to start with. Pick the active one in **Build > Profile**. Each profile has:
+A project has build profiles, Debug and Release to start with. Pick the one builds use in the box above the file list, which also shows what it makes, or in **Build > Profile**. Each profile has:
 
-- **Build makes**: the profile's own output type, PRG, D64 or CRT, and for a CRT its cartridge type. **Same as the Output page** uses the project's
+- **Its own output type**: PRG, D64 or CRT, and for a CRT its cartridge type. Set them on the [Output](#output) page
 - **Defines**: symbols for `#if`, separated by spaces, such as `DEBUG CHEATS`
 - **Extra Kick Assembler arguments**, such as `-bytedumpfile dump.txt`
 - **Extra VICE arguments**, such as `-warp`. These come after the Machine settings, so they win
@@ -64,9 +64,9 @@ So one switch can change everything. For example, Debug makes a PRG with `DEBUG`
 #endif
 ```
 
-After a switch, the status bar names the file the next build makes. Build again to make it.
+A switch doesn't build anything: press F7 or F5 afterwards. The status bar then says which file was built with which profile.
 
-Add, remove and edit profiles on the **Profiles** page of Project Options.
+Add, remove and edit profiles on the **Profiles** page of Project Options. The profile you edit there is not the one builds use unless **Use this profile for builds** is ticked.
 
 ## Project Options
 
@@ -81,7 +81,7 @@ Add, remove and edit profiles on the **Profiles** page of Project Options.
 
 ### Output
 
-**Build makes** sets the output type for every profile that doesn't have [its own](#profiles). The disk and cartridge settings show when the project or any profile uses them. It is one of:
+**Each profile makes** has a row for each [profile](#profiles). The disk and cartridge settings below it are shared by all profiles, and show when any profile uses them. A profile makes one of:
 
 - **PRG program**: a plain program file
 - **D64 disk image**: the program is the first file, so `LOAD"*",8,1` and VICE's autostart load it. Set the disk name and two-character disk ID, and list extra files (one per line, such as `build/level1.prg`) to put on the disk too. When a build writes a `.prg` that isn't in the list, **Problems** shows a warning with an **Add to Disk** button. Build again after you add it. A song that your program imports is in memory already, so it gets no warning
