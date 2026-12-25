@@ -446,7 +446,7 @@ public partial class MainWindow : Window
                 _project.Manifest.ActiveProfile = name;
                 _project.Save();
                 RefreshProfileMenu();
-                SetStatus($"Profile: {name}");
+                SetStatus($"Profile: {name}. Builds make {Path.GetFileName(_project.RunImagePath)}.");
             };
             return item;
         }).ToList();

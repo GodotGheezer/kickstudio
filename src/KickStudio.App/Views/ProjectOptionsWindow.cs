@@ -12,6 +12,7 @@ namespace KickStudio.App.Views;
 public sealed class ProjectOptionsWindow : Window
 {
     private static readonly string[] FormatNames = ["PRG program", "D64 disk image (autostarts from drive 8)", "CRT cartridge"];
+    private const string SameAsProject = "Same as the Output page";
     private static readonly CartridgeType[] Cartridges = Enum.GetValues<CartridgeType>();
 
     private readonly KickProject _project;
@@ -44,6 +45,10 @@ public sealed class ProjectOptionsWindow : Window
 
     private readonly ComboBox _profile = new() { HorizontalAlignment = HorizontalAlignment.Stretch };
     private readonly CheckBox _active = new() { Content = "Use this profile for builds" };
+    private readonly ComboBox _profileFormat = new() { ItemsSource = FormatNames.Prepend(SameAsProject).ToArray(), HorizontalAlignment = HorizontalAlignment.Stretch };
+    private readonly ComboBox _profileCartridge = new() { ItemsSource = Cartridges.Select(CartridgeLabel).Prepend(SameAsProject).ToArray(), HorizontalAlignment = HorizontalAlignment.Stretch };
+    private readonly StackPanel _profileCartPanel = new() { Spacing = 6 };
+    private readonly TextBlock _profileCartHelp = Help(string.Empty);
     private readonly TextBox _defines = new() { PlaceholderText = "e.g. DEBUG CHEATS" };
     private readonly TextBox _kickArgs = new() { PlaceholderText = "e.g. -bytedumpfile dump.txt" };
     private readonly TextBox _viceArgs = new() { PlaceholderText = "e.g. -warp" };
@@ -53,12 +58,7 @@ public sealed class ProjectOptionsWindow : Window
     {
         _project = project;
         var m = project.Manifest;
-        _profiles = m.Profiles.ToDictionary(p => p.Key, p => new BuildProfile
-        {
-            Defines = [.. p.Value.Defines],
-            KickArguments = [.. p.Value.KickArguments],
-            ViceArguments = [.. p.Value.ViceArguments],
-        });
+        _profiles = m.Profiles.ToDictionary(p => p.Key, p => p.Value.Clone());
         if (_profiles.Count == 0)
         {
             _profiles["Debug"] = new BuildProfile();
@@ -133,6 +133,8 @@ public sealed class ProjectOptionsWindow : Window
         };
         _format.SelectionChanged += (_, _) => UpdateOutput();
         _cartridge.SelectionChanged += (_, _) => UpdateOutput();
+        _profileFormat.SelectionChanged += (_, _) => OnProfileOutputChanged();
+        _profileCartridge.SelectionChanged += (_, _) => OnProfileOutputChanged();
         _machine.SelectionChanged += (_, _) => UpdateViceLine();
         _sid.SelectionChanged += (_, _) => UpdateViceLine();
         _reu.SelectionChanged += (_, _) => UpdateViceLine();
@@ -170,6 +172,19 @@ public sealed class ProjectOptionsWindow : Window
     internal void SetFormat(OutputFormat format) => _format.SelectedIndex = (int)format;
 
     internal void SetCartridge(CartridgeType type) => _cartridge.SelectedIndex = Array.IndexOf(Cartridges, type);
+
+    /// <summary>Picks the shown profile's output type and cartridge type (null: same as the Output page).</summary>
+    internal void SetProfileOutput(OutputFormat? format, CartridgeType? cartridge = null)
+    {
+        _profileFormat.SelectedIndex = format is { } f ? 1 + (int)f : 0;
+        _profileCartridge.SelectedIndex = cartridge is { } c ? 1 + Array.IndexOf(Cartridges, c) : 0;
+    }
+
+    internal void SelectProfileForTest(string name) => _profile.SelectedItem = name;
+
+    internal OutputFormat? ProfileFormatForTest => ReadProfileFormat();
+
+    internal bool ProfileCartPanelVisible => _profileCartPanel.IsVisible;
 
     internal void SetMachine(string id, int sidIndex, int reuKb)
     {
@@ -229,7 +244,7 @@ public sealed class ProjectOptionsWindow : Window
     {
         var panel = new StackPanel { Spacing = 6 };
         panel.Children.Add(Field("Build makes", _format));
-        panel.Children.Add(Help("Every build writes the .prg. With D64 or CRT it is also packed into a disk or cartridge image in the output folder, and Run and Debug start that image in VICE."));
+        panel.Children.Add(Help("Every build writes the .prg. With D64 or CRT it is also packed into a disk or cartridge image in the output folder, and Run and Debug start that image in VICE. A profile can make something else: choose it on the Profiles page."));
 
         _diskPanel.Children.Add(Field("Disk name", _diskName));
         _diskPanel.Children.Add(Field("Disk ID", _diskId));
@@ -262,6 +277,11 @@ public sealed class ProjectOptionsWindow : Window
         var panel = new StackPanel { Spacing = 6 };
         panel.Children.Add(Field("Profile", _profile));
         panel.Children.Add(_active);
+        panel.Children.Add(Field("Build makes", _profileFormat));
+        _profileCartPanel.Children.Add(Field("Cartridge type", _profileCartridge));
+        _profileCartPanel.Children.Add(_profileCartHelp);
+        panel.Children.Add(_profileCartPanel);
+        panel.Children.Add(Help("Disk and cartridge names, the disk ID and extra files are on the Output page."));
         panel.Children.Add(Field("Defines (#if symbols, separated by spaces)", _defines));
         panel.Children.Add(Field("Extra Kick Assembler arguments", _kickArgs));
         panel.Children.Add(Field("Extra VICE arguments (after the Machine settings, so they win)", _viceArgs));
@@ -291,11 +311,38 @@ public sealed class ProjectOptionsWindow : Window
     private void UpdateOutput()
     {
         var format = (OutputFormat)Math.Max(0, _format.SelectedIndex);
-        _diskPanel.IsVisible = format == OutputFormat.D64;
-        _cartPanel.IsVisible = format == OutputFormat.Crt;
+
+        // A profile that makes a disk or cartridge uses the settings here too.
+        _diskPanel.IsVisible = Makes(format, OutputFormat.D64);
+        _cartPanel.IsVisible = Makes(format, OutputFormat.Crt);
         var cart = Cartridges[Math.Max(0, _cartridge.SelectedIndex)];
+        _cartHelp.Text = CartridgeHelp(cart);
+
+        _profileCartPanel.IsVisible = (ReadProfileFormat() ?? format) == OutputFormat.Crt;
+        _profileCartHelp.Text = CartridgeHelp(ReadProfileCartridge() ?? cart);
+    }
+
+    /// <summary>True when the project, or any of its profiles, makes this output type.</summary>
+    private bool Makes(OutputFormat projectFormat, OutputFormat wanted) =>
+        projectFormat == wanted || _profiles.Values.Any(p => p.Format == wanted);
+
+    private OutputFormat? ReadProfileFormat() => _profileFormat.SelectedIndex > 0 ? (OutputFormat)(_profileFormat.SelectedIndex - 1) : null;
+
+    private CartridgeType? ReadProfileCartridge() => _profileCartridge.SelectedIndex > 0 ? Cartridges[_profileCartridge.SelectedIndex - 1] : null;
+
+    private void OnProfileOutputChanged()
+    {
+        if (!_loadingProfile)
+        {
+            StoreProfile();
+            UpdateOutput();
+        }
+    }
+
+    private string CartridgeHelp(CartridgeType cart)
+    {
         var bin = $"{(_outputName.Text ?? "game").Trim()}.bin";
-        _cartHelp.Text = cart switch
+        return cart switch
         {
             CartridgeType.Normal8K => "Start your code with * = $8000 (no BasicUpstart) and the CBM80 header: .word cold, warm then .byte $c3, $c2, $cd, $38, $30. Up to 8K.",
             CartridgeType.Normal16K => "Start your code with * = $8000 and the CBM80 header. Up to 16K ($8000-$bfff).",
@@ -340,9 +387,11 @@ public sealed class ProjectOptionsWindow : Window
         _defines.Text = string.Join(' ', p.Defines);
         _kickArgs.Text = CommandLine.Join(p.KickArguments);
         _viceArgs.Text = CommandLine.Join(p.ViceArguments);
+        SetProfileOutput(p.Format, p.Cartridge);
         _active.IsChecked = _profileName == ActiveProfile;
         _active.IsEnabled = _profileName != ActiveProfile;
         _loadingProfile = false;
+        UpdateOutput();
         UpdateViceLine();
     }
 
@@ -353,6 +402,8 @@ public sealed class ProjectOptionsWindow : Window
             p.Defines = CommandLine.Split((_defines.Text ?? string.Empty).Replace(',', ' '));
             p.KickArguments = CommandLine.Split(_kickArgs.Text);
             p.ViceArguments = CommandLine.Split(_viceArgs.Text);
+            p.Format = ReadProfileFormat();
+            p.Cartridge = ReadProfileCartridge();
         }
     }
 
@@ -378,8 +429,7 @@ public sealed class ProjectOptionsWindow : Window
         }
 
         StoreProfile();
-        var from = _profiles[_profileName];
-        _profiles[name] = new BuildProfile { Defines = [.. from.Defines], KickArguments = [.. from.KickArguments], ViceArguments = [.. from.ViceArguments] };
+        _profiles[name] = _profiles[_profileName].Clone();
         _profileName = name;
         _newProfile.Text = string.Empty;
         Error.Text = string.Empty;
@@ -429,7 +479,7 @@ public sealed class ProjectOptionsWindow : Window
         {
             problem = "Enter an output folder.";
         }
-        else if (target.Format == OutputFormat.D64 && target.DiskId.Length != 2)
+        else if (Makes(target.Format, OutputFormat.D64) && target.DiskId.Length != 2)
         {
             problem = "The disk ID needs two characters.";
         }

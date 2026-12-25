@@ -195,6 +195,45 @@ public sealed class ImageTests : IDisposable
     }
 
     [Fact]
+    public void SwitchingProfileSwitchesTheOutputType()
+    {
+        var project = KickProject.Create(_dir, "demo");
+        project.Manifest.Target.Cartridge = CartridgeType.Normal16K;
+        project.Manifest.Profiles["Disk"] = new BuildProfile { Format = OutputFormat.D64 };
+        project.Manifest.Profiles["Cartridge"] = new BuildProfile { Format = OutputFormat.Crt };
+        project.Manifest.Profiles["Ultimax"] = new BuildProfile { Format = OutputFormat.Crt, Cartridge = CartridgeType.Ultimax };
+        project.Save();
+        project = KickProject.Load(_dir);
+        Directory.CreateDirectory(project.OutputDirectory);
+        File.WriteAllBytes(project.ProgramPath, Prg(0x8000, 300));
+
+        Assert.Equal(project.ProgramPath, project.RunImagePath);
+        Assert.Empty(OutputPackager.Package(project));
+        Assert.False(File.Exists(project.DiskImagePath) || File.Exists(project.CartridgePath));
+
+        project.Manifest.ActiveProfile = "Disk";
+        Assert.Equal(project.DiskImagePath, project.RunImagePath);
+        Assert.Empty(OutputPackager.Package(project));
+        Assert.Equal(174848, new FileInfo(project.DiskImagePath).Length);
+        Assert.False(File.Exists(project.CartridgePath));
+
+        project.Manifest.ActiveProfile = "Cartridge";
+        Assert.Equal(project.CartridgePath, project.RunImagePath);
+        Assert.Empty(OutputPackager.Package(project));
+        Assert.Equal(0, File.ReadAllBytes(project.CartridgePath)[0x18]); // EXROM low: the project's 16K type.
+
+        project.Manifest.ActiveProfile = "Ultimax";
+        Assert.Empty(OutputPackager.Package(project));
+        Assert.Equal(1, File.ReadAllBytes(project.CartridgePath)[0x18]); // EXROM high: the profile's own type.
+
+        // A profile without its own type follows the project's, and says nothing about it in the file.
+        project.Manifest.ActiveProfile = "Release";
+        project.Manifest.Target.Format = OutputFormat.D64;
+        Assert.Equal(project.DiskImagePath, project.RunImagePath);
+        Assert.DoesNotContain("format\"", new ProjectManifest { Target = null! }.ToJson());
+    }
+
+    [Fact]
     public void TargetSettingsBecomeViceArguments()
     {
         var target = new TargetSettings { Machine = "ntsc-c64c", Sid = "6581", ReuSizeKb = 512 };
