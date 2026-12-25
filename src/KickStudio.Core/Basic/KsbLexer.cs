@@ -48,7 +48,9 @@ internal static class KsbLexer
             }
             else if (char.IsAsciiLetter(c) || c == '_')
             {
-                while (i < line.Length && (char.IsAsciiLetterOrDigit(line[i]) || line[i] == '_'))
+                // A dot joins the parts of an asset's name: SPRITES.SHIP.
+                while (i < line.Length && (char.IsAsciiLetterOrDigit(line[i]) || line[i] == '_'
+                    || (line[i] == '.' && i + 1 < line.Length && (char.IsAsciiLetterOrDigit(line[i + 1]) || line[i + 1] == '_'))))
                 {
                     i++;
                 }

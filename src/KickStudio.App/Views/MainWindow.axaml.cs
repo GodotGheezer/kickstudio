@@ -637,7 +637,7 @@ public partial class MainWindow : Window
 
         try
         {
-            var result = KsbConverter.Convert(File.ReadAllText(_project.EntryPath), _project.EntryPath, forExport: true);
+            var result = KsbConverter.Convert(File.ReadAllText(_project.EntryPath), _project.EntryPath, KsbAssets.Read(_project), forExport: true);
             if (result.Output is not { } output)
             {
                 ApplyDiagnostics(result.Diagnostics);
@@ -938,7 +938,8 @@ public partial class MainWindow : Window
 
     private void OnTextEntered(object? sender, TextInputEventArgs e)
     {
-        if (_completion is not null || string.IsNullOrEmpty(e.Text) || (_current is not null && ProjectLanguage.ForFile(_current.Path) != ProjectLanguage.KickAssembler))
+        var language = _current is null ? ProjectLanguage.KickAssembler : ProjectLanguage.ForFile(_current.Path);
+        if (_completion is not null || string.IsNullOrEmpty(e.Text) || language == ProjectLanguage.BasicV2)
         {
             return;
         }
@@ -958,6 +959,12 @@ public partial class MainWindow : Window
         }
 
         var line = text.GetLineByOffset(start);
+        var isBasic = language == ProjectLanguage.KickStudioBasic && !KsbCompletion.IsInAsmBlock(text, caret);
+        if (isBasic && KsbCompletion.IsInTextOrComment(text.GetText(line.Offset, start - line.Offset)))
+        {
+            return;
+        }
+
         if (start < caret && text.GetCharAt(start) == '#' && text.GetText(line.Offset, start - line.Offset).Trim().Length > 0)
         {
             // "lda #SFX_SHOOT": an immediate value, not a preprocessor directive.
@@ -976,7 +983,8 @@ public partial class MainWindow : Window
             return;
         }
 
-        var items = (_project is null
+        var items = (isBasic ? KsbCompletion.For(prefix, _project is null ? [] : RefreshAssetSymbols().BasicNames)
+            : _project is null
             ? KickAssCompletionData.For(prefix)
             : importing
                 ? KickAssCompletionData.ForIncludes(prefix, RefreshAssetSymbols().Includes)

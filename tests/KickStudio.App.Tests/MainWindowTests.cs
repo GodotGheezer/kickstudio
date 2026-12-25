@@ -634,6 +634,52 @@ public class MainWindowTests
         }
     }
 
+    [AvaloniaFact]
+    public void KickStudioBasicCompletesWordsAndAssetNames()
+    {
+        var dir = Directory.CreateTempSubdirectory("kickstudio-app-").FullName;
+        try
+        {
+            KickProject.Create(dir, "demo", KickStudio.Core.Languages.ProjectLanguage.KickStudioBasic);
+            Directory.CreateDirectory(Path.Combine(dir, "assets"));
+            var sheet = KickStudio.Core.Assets.SpriteSheet.CreateDefault();
+            sheet.Sprites[0].Name = "ship";
+            sheet.Save(Path.Combine(dir, "assets", "hero.sprites.json"));
+            var window = new MainWindow();
+            window.Show();
+            window.TryOpenProject(dir);
+
+            Assert.Contains(TypeAndComplete(window, "\nSP"), d => d.Text == "SPRITE" && ((string)d.Description).Contains("SPRITE OFF"));
+            window.Completion?.Close();
+            Assert.Contains(TypeAndComplete(window, "\nSPRITE 0, SHI"), d => d.Text == "HERO.SHIP");
+            window.Completion?.Close();
+            Assert.Equal("hero.ship", Assert.Single(TypeAndComplete(window, "\nhero.")).Text);
+            window.Completion?.Close();
+
+            // Nothing inside a text or a comment, and assembly code between ASM and END ASM.
+            foreach (var c in "\nPRINT \"SPRITE\" ' SPRITE")
+            {
+                window.Editor.TextArea.PerformTextInput(c.ToString());
+                if (c is not ('P' or 'R' or 'I' or 'N' or 'T') || window.Editor.Document.GetText(window.Editor.Document.GetLineByOffset(window.Editor.CaretOffset)).Contains('"'))
+                {
+                    Assert.Null(window.Completion);
+                }
+                else
+                {
+                    window.Completion?.Close();
+                }
+            }
+
+            Assert.Contains(TypeAndComplete(window, "\nASM\n  ld"), d => d.Text == "lda");
+            window.Completion?.Close();
+            window.Close();
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
     private static List<KickStudio.App.Editor.KickAssCompletionData> TypeAndComplete(MainWindow window, string typed)
     {
         window.Editor.Focus();

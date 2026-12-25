@@ -19,6 +19,8 @@ Press **F1** anywhere to open this help. In an editor, F1 opens the page for tha
 
 `examples/sprite-swarm` shows 24 sprites at once with the sprite multiplexer.
 
+`examples/alien-dodge` is a small game in [KickStudio BASIC](kickstudio-basic.md), with sprites, a map, music and effects in about 60 lines.
+
 ## Pages
 
 - [Projects and building](projects.md): the project folder, building, profiles and Project Options (PRG, D64, CRT, machine, REU)

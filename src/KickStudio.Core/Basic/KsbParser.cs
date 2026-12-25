@@ -11,13 +11,14 @@ internal sealed partial class KsbParser
     [
         "ASM", "CONST", "DATA", "DIM", "ELSE", "END", "ENDIF", "FOR", "GOSUB", "GOTO", "IF", "LET", "NEXT", "ON", "POKE", "PRINT",
         "READ", "REM", "RESTORE", "RETURN", "STEP", "STOP", "SYS", "THEN", "TO", "WAIT", "WEND", "WHILE", "AS",
+        "AT", "BACKGROUND", "BORDER", "DRAW", "MUSIC", "OFF", "SHOW", "SOUND", "SPRITE", "VSYNC",
     ];
 
     public static readonly IReadOnlyList<string> TypeWords = ["BYTE", "WORD", "INTEGER"];
 
     public static readonly IReadOnlyList<string> OperatorWords = ["AND", "OR", "NOT"];
 
-    public static readonly IReadOnlyList<string> Functions = ["ABS", "CHR$", "INT", "PEEK", "SGN", "SPC", "TAB"];
+    public static readonly IReadOnlyList<string> Functions = ["ABS", "CHR$", "FLAGS", "HIT", "HITBG", "INT", "JOY", "PEEK", "RANDOM", "SGN", "SPC", "TAB"];
 
     /// <summary>V2 words that wait for decimals, text variables or files.</summary>
     private static readonly HashSet<string> NotYet =
@@ -233,6 +234,28 @@ internal sealed partial class KsbParser
                 var address = ReadExpression();
                 Expect(",");
                 Add(new KsbPoke(span, address, ReadExpression()));
+                break;
+            case "SPRITE":
+                ReadSprite(span);
+                break;
+            case "SHOW":
+                Add(new KsbShow(span, ReadAssetName("the name of a screen or bitmap")));
+                break;
+            case "DRAW":
+                Add(new KsbDraw(span, ReadAssetName("the name of a map"), Accept(",") ? ReadExpression() : null));
+                break;
+            case "MUSIC":
+                Add(new KsbMusic(span, Accept("OFF") ? null : ReadAssetName("the name of a tune, or OFF")));
+                break;
+            case "SOUND":
+                Add(new KsbSound(span, ReadAssetName("the name of a sound effect")));
+                break;
+            case "VSYNC":
+                Add(new KsbVsync(span));
+                break;
+            case "BORDER":
+            case "BACKGROUND":
+                Add(new KsbColor(span, token.Text == "BORDER", ReadExpression()));
                 break;
             case "PRINT":
                 ReadPrint(span);
@@ -459,8 +482,65 @@ internal sealed partial class KsbParser
         Add(new KsbOn(span, value, ReadList(ReadTarget), subroutine));
     }
 
+    private void ReadSprite(KsbSpan span)
+    {
+        if (Accept("OFF"))
+        {
+            Add(new KsbSpriteOff(span, null));
+            return;
+        }
+
+        var number = ReadExpression();
+        if (Accept("OFF"))
+        {
+            Add(new KsbSpriteOff(span, number));
+            return;
+        }
+
+        Expect(",");
+        var picture = ReadAssetName("a sprite, such as SPRITES.SHIP");
+        KsbExpression? frame = null;
+        if (Accept("("))
+        {
+            frame = ReadExpression();
+            Expect(")");
+        }
+
+        Expect(",");
+        var x = ReadExpression();
+        Expect(",");
+        Add(new KsbSprite(span, number, picture, frame, x, ReadExpression()));
+    }
+
+    /// <summary>An asset's name. It can be a word that means something else elsewhere.</summary>
+    private KsbTarget ReadAssetName(string what)
+    {
+        var token = Current;
+        if (token.Kind != KsbTokenKind.Word)
+        {
+            throw new KsbSyntaxException($"I expected {what} here.", SpanOf(token));
+        }
+
+        _next++;
+        return new KsbTarget(SpanOf(token), token.Text);
+    }
+
     private void ReadPrint(KsbSpan span)
     {
+        (KsbExpression, KsbExpression)? at = null;
+        if (Accept("AT"))
+        {
+            var column = ReadExpression();
+            Expect(",");
+            at = (column, ReadExpression());
+            if (!AtStatementEnd && !Current.Is(";"))
+            {
+                throw new KsbSyntaxException("After PRINT AT column, row comes a semicolon.", SpanOf(Current));
+            }
+
+            Accept(";");
+        }
+
         var items = new List<KsbExpression?>();
         var newLine = true;
         while (!AtStatementEnd)
@@ -490,7 +570,7 @@ internal sealed partial class KsbParser
             }
         }
 
-        Add(new KsbPrint(span, items, newLine));
+        Add(new KsbPrint(span, items, newLine, at));
     }
 
     private KsbTarget ReadTarget()
@@ -543,6 +623,11 @@ internal sealed partial class KsbParser
         if (token.Text.EndsWith('$'))
         {
             throw new KsbSyntaxException($"Text variables such as {token.Text} don't work in .ksb files yet.", SpanOf(token));
+        }
+
+        if (token.Text.Contains('.', StringComparison.Ordinal))
+        {
+            throw new KsbSyntaxException($"{token.Text} looks like the name of an asset. Those only work in commands such as SPRITE. Other names can't have a dot.", SpanOf(token));
         }
 
         if (what == "A label" && token.Text.EndsWith('%'))
@@ -648,9 +733,11 @@ internal sealed partial class KsbParser
         {
             _next++;
             Expect("(");
-            var argument = ReadExpression();
+            var arguments = ReadList(ReadExpression);
             Expect(")");
-            return new KsbCall(SpanTo(token), token.Text, [argument]);
+            var count = token.Text is "FLAGS" or "JOY" ? 2 : 1;
+            return arguments.Count == count ? new KsbCall(SpanTo(token), token.Text, arguments)
+                : throw new KsbSyntaxException($"{token.Text} takes {(count == 1 ? "one value" : "two values")}, not {arguments.Count}.", SpanTo(token));
         }
 
         return token.Kind == KsbTokenKind.Word

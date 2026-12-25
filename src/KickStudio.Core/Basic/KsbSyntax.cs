@@ -55,7 +55,8 @@ internal sealed record KsbReturn(KsbSpan Span) : KsbStatement(Span);
 internal sealed record KsbEnd(KsbSpan Span) : KsbStatement(Span);
 
 /// <param name="Items">Expressions, with null for a comma that moves to the next column. Semicolons leave no trace.</param>
-internal sealed record KsbPrint(KsbSpan Span, IReadOnlyList<KsbExpression?> Items, bool NewLine) : KsbStatement(Span);
+/// <param name="At">The column and row to begin at, or null for where the cursor is.</param>
+internal sealed record KsbPrint(KsbSpan Span, IReadOnlyList<KsbExpression?> Items, bool NewLine, (KsbExpression Column, KsbExpression Row)? At = null) : KsbStatement(Span);
 
 internal sealed record KsbData(KsbSpan Span, IReadOnlyList<KsbExpression> Items) : KsbStatement(Span);
 
@@ -66,6 +67,26 @@ internal sealed record KsbRestore(KsbSpan Span, KsbTarget? Target) : KsbStatemen
 internal sealed record KsbSys(KsbSpan Span, KsbExpression Address) : KsbStatement(Span);
 
 internal sealed record KsbWait(KsbSpan Span, KsbExpression Address, KsbExpression Mask, KsbExpression? Flip) : KsbStatement(Span);
+
+/// <param name="Number">The hardware sprite, or null for all of them.</param>
+internal sealed record KsbSpriteOff(KsbSpan Span, KsbExpression? Number) : KsbStatement(Span);
+
+/// <param name="Frame">The picture of an animation, for a <paramref name="Picture"/> that is one.</param>
+internal sealed record KsbSprite(KsbSpan Span, KsbExpression Number, KsbTarget Picture, KsbExpression? Frame, KsbExpression X, KsbExpression Y) : KsbStatement(Span);
+
+internal sealed record KsbShow(KsbSpan Span, KsbTarget Picture) : KsbStatement(Span);
+
+internal sealed record KsbDraw(KsbSpan Span, KsbTarget Map, KsbExpression? Row) : KsbStatement(Span);
+
+/// <param name="Tune">The tune to start, or null to stop the music.</param>
+internal sealed record KsbMusic(KsbSpan Span, KsbTarget? Tune) : KsbStatement(Span);
+
+internal sealed record KsbSound(KsbSpan Span, KsbTarget Effect) : KsbStatement(Span);
+
+internal sealed record KsbVsync(KsbSpan Span) : KsbStatement(Span);
+
+/// <param name="Border">True for BORDER, false for BACKGROUND.</param>
+internal sealed record KsbColor(KsbSpan Span, bool Border, KsbExpression Color) : KsbStatement(Span);
 
 /// <summary>An ASM block. The lines are passed to Kick Assembler as they are.</summary>
 /// <param name="FirstLine">The line in the .ksb file of the first of <paramref name="Lines"/>.</param>

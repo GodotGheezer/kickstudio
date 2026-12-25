@@ -58,6 +58,22 @@ internal sealed record KsbPeekValue(KsbValue Address) : KsbValue(0, 255)
     public override bool ReadsMemory => true;
 }
 
+/// <summary>What a function of the game commands gives.</summary>
+/// <param name="Arguments">The values it works with.</param>
+/// <param name="Load">Puts the result in A, or in A and X when it can be more than 255.</param>
+internal sealed record KsbRoutineValue(IReadOnlyList<KsbValue> Arguments, Action<KsbGenerator> Load, int Minimum, int Maximum) : KsbValue(Minimum, Maximum)
+{
+    public override bool ReadsMemory => Arguments.Any(a => a.ReadsMemory);
+}
+
+/// <summary>True or false, from bits that <paramref name="Load"/> leaves in A with the zero flag set by them.</summary>
+/// <param name="Load">Puts the bits in A.</param>
+/// <param name="TrueWhenZero">Whether no bits mean true, as for a joystick.</param>
+internal sealed record KsbBitsValue(Action<KsbGenerator> Load, bool TrueWhenZero) : KsbValue(-1, 0)
+{
+    public override bool IsTruth => true;
+}
+
 internal enum KsbFunction
 {
     Negate,

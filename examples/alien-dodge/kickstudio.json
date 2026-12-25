@@ -1,0 +1,13 @@
+{
+  "formatVersion": 1,
+  "name": "Alien Dodge",
+  "entry": "src/main.ksb",
+  "outputDirectory": "build",
+  "outputName": "aliendodge",
+  "libraryDirectories": [],
+  "activeProfile": "Release",
+  "profiles": {
+    "Debug": { "defines": ["DEBUG"], "viceArguments": [], "kickArguments": [] },
+    "Release": { "defines": [], "viceArguments": [], "kickArguments": [] }
+  }
+}

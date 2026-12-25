@@ -4,7 +4,7 @@ A project whose entry file ends in `.ksb` is written in KickStudio BASIC. It loo
 
 Choose **File > New KickStudio BASIC Project** to start one. **F5** builds the program and debugs it in VICE. For programs that the C64's own BASIC runs, see [BASIC V2](basic-v2.md).
 
-This is the first version. Decimal numbers, text variables, `INPUT` and files don't work yet, and neither do cartridges.
+The sample `examples/alien-dodge` is a complete game with sprites, a map, music and sound effects in about 60 lines. This is the first version. Decimal numbers, text variables, `INPUT` and files don't work yet, and neither do cartridges.
 
 ```
 ' Count in the corner of the screen.
@@ -76,6 +76,60 @@ WEND
 | `ABS`, `SGN`, `INT` | Functions |
 | `END`, `STOP` | Ends the program and goes back to `READY` |
 
+## Games
+
+These commands use the pictures, maps, sprites, tunes and sounds you make in KickStudio's own editors. KickStudio puts the ones your program uses into memory by itself.
+
+```
+DIM X AS WORD, T AS BYTE
+X = 172
+SHOW TITLE
+MUSIC THEME
+WHILE NOT JOY(2, FIRE) : VSYNC : WEND
+DRAW LEVEL, 1
+
+play:
+  VSYNC
+  T = T + 1
+  SPRITE 0, SPRITES.SHIP, X, 210
+  SPRITE 1, SPRITES.ALIEN(T / 8), 100, T
+  IF JOY(2, LEFT) AND X > 24 THEN X = X - 2
+  IF JOY(2, RIGHT) AND X < 320 THEN X = X + 2
+  IF HIT(0) THEN SOUND BOOM
+  GOTO play
+```
+
+| Command | What it does |
+| --- | --- |
+| `SPRITE n, name, x, y` | Shows hardware sprite 0 to 7. An `x` of 24 to 343 and a `y` of 50 to 249 is on the screen |
+| `SPRITE n, name(frame), x, y` | Shows a frame of an animation. Frames start at 0 and begin again after the last |
+| `SPRITE n OFF`, `SPRITE OFF` | Hides one sprite, or all |
+| `HIT(n)` | True when sprite `n` touches another sprite |
+| `HITBG(n)` | True when sprite `n` touches the picture behind it |
+| `SHOW name` | Shows a PETSCII screen or a bitmap |
+| `DRAW name, row` | Clears the screen and draws a tile map, from the top row if you leave out `row` |
+| `FLAGS(column, row)` | The flags of the tile drawn at a place on the screen |
+| `MUSIC name`, `MUSIC OFF` | Starts a tune, or stops the music |
+| `SOUND name` | Plays a sound effect |
+| `JOY(port, direction)` | True while the joystick is held. The direction is `UP`, `DOWN`, `LEFT`, `RIGHT` or `FIRE` |
+| `VSYNC` | Waits for the next frame, 50 a second on PAL and 60 on NTSC. A game loop with it runs at a steady speed |
+| `RANDOM(n)` | A random whole number from 0 to `n` - 1 |
+| `BORDER c`, `BACKGROUND c` | Sets a colour, 0 to 15 |
+| `PRINT AT column, row; ...` | Prints at a place on the screen, counted from 0. End with `;` to stay on that line |
+
+### Names of assets
+
+An asset has its file name: `assets/title.bitmap.json` is `TITLE`. The sprites and animations of a sheet follow a dot, as in `SPRITES.SHIP`. With more than one song, write `SONG.TUNE` if two songs have a tune with the same name. The names show up while you type.
+
+### Limits
+
+- There are 8 sprites. Objects with several sprites don't work yet.
+- Sprites are hidden while a bitmap shows.
+- `HIT` and `HITBG` tell what happened between the last two `VSYNC`s.
+- `DRAW` can't scroll, and `SHOW` can't show FLI pictures.
+- After `DRAW`, `PRINT` uses the characters of the map's charset, so the letters have to be in it.
+- Sprites and charsets share 8 KB. That is room for 96 sprites and a full charset.
+
 ## Assembly code
 
 Everything between `ASM` and `END ASM`, each on a line of its own, goes to Kick Assembler as it is:
@@ -112,4 +166,4 @@ The build writes the converted program to `build/basic`, with each BASIC line as
 
 To go on in assembly, choose **Build > Export as Kick Assembler** and save a copy. Changes to the copy don't go back into the BASIC program.
 
-The program, its variables and arrays have to end below $a000, where BASIC's ROM begins. You get an error when they don't fit.
+The program, its assets, variables and arrays have to end below $d000. BASIC's ROM is switched off while the program runs, so code in an `ASM` block can't call it. You get an error when something doesn't fit.

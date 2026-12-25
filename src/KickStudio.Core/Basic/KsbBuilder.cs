@@ -53,7 +53,7 @@ public sealed class KsbBuilder(IProjectBuilder assembler) : IProjectBuilder
                 "A KickStudio BASIC program can't be a cartridge yet. Choose PRG or D64 in Build > Project Options.", project.ManifestPath, 1, 1, 1, 1));
         }
 
-        var converted = KsbConverter.Convert(await File.ReadAllTextAsync(replacements?.GetValueOrDefault(path) ?? path, cancellationToken).ConfigureAwait(false), path);
+        var converted = KsbConverter.Convert(await File.ReadAllTextAsync(replacements?.GetValueOrDefault(path) ?? path, cancellationToken).ConfigureAwait(false), path, KsbAssets.Read(project));
         if (converted.Output is not { } output)
         {
             return Failed([.. converted.Diagnostics]);
@@ -78,7 +78,7 @@ public sealed class KsbBuilder(IProjectBuilder assembler) : IProjectBuilder
     public static DebugInfo LoadDebugInfo(KickProject project)
     {
         var info = DebugInfo.Load(project.DebugDumpPath);
-        return KsbConverter.Convert(File.ReadAllText(project.EntryPath), project.EntryPath).Output is { } output
+        return KsbConverter.Convert(File.ReadAllText(project.EntryPath), project.EntryPath, KsbAssets.Read(project)).Output is { } output
             ? info.WithSourceLines(GeneratedPath(project), project.EntryPath, [.. output.Lines.Select(l => l.Line)])
             : info;
     }

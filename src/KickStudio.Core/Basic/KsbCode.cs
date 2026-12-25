@@ -30,7 +30,7 @@ internal sealed class KsbCode
     {
         foreach (var instruction in instructions)
         {
-            _lines.Add(new Line("        " + instruction, SourceLine, 3));
+            _lines.Add(new Line("        " + instruction, SourceLine, SizeOf(instruction)));
         }
     }
 
@@ -52,8 +52,57 @@ internal sealed class KsbCode
     {
         foreach (var line in text.ReplaceLineEndings("\n").TrimEnd('\n').Split('\n'))
         {
-            _lines.Add(new Line(line, 0, UnknownSize));
+            _lines.Add(new Line(line, 0, SizeOf(line)));
         }
+    }
+
+    /// <summary>Adds everything another piece has.</summary>
+    public void Append(KsbCode other) => _lines.AddRange(other._lines);
+
+    /// <summary>
+    /// About how many bytes this takes in memory. It is exact or a little high for generated code, but the size of macros
+    /// and imports in ASM blocks isn't known here.
+    /// </summary>
+    public int EstimatedSize => _lines.Sum(l => l.IsPassedThrough ? SizeOf(l.Text) : l.Size);
+
+    private static readonly HashSet<string> ZeroPageNames = new(StringComparer.Ordinal)
+    {
+        "tmp0", "tmp1", "tmp2", "tmp3", "tmp4", "tmp5", "rt_a", "rt_b", "rt_r", "rt_ptr", "rt_t", "rt_sign", "rt_data", "rt_stack", "CPU_PORT",
+    };
+
+    /// <summary>The size of some lines of assembly source, never too low for the kind of lines the converter and the asset exports make.</summary>
+    public static int SizeOf(string source)
+    {
+        var size = 0;
+        foreach (var raw in source.Split('\n'))
+        {
+            var comment = raw.IndexOf("//", StringComparison.Ordinal);
+            var text = (comment < 0 ? raw : raw[..comment]).Trim();
+            var colon = text.IndexOf(':', StringComparison.Ordinal);
+            if (colon >= 0 && !text[..colon].Contains(' ', StringComparison.Ordinal))
+            {
+                text = text[(colon + 1)..].Trim();
+            }
+
+            var space = text.IndexOf(' ', StringComparison.Ordinal);
+            var (word, operand) = space < 0 ? (text, string.Empty) : (text[..space], text[(space + 1)..].Trim());
+            size += word switch
+            {
+                "" => 0,
+                ".byte" => operand.Count(c => c == ',') + 1,
+                ".word" => 2 * (operand.Count(c => c == ',') + 1),
+                ".fill" => int.TryParse(operand.Split(',')[0], NumberStyles.None, CultureInfo.InvariantCulture, out var count) ? count : 0,
+                _ when !char.IsAsciiLetter(word[0]) => 0,
+                _ when operand.Length == 0 => 1,
+                "bcc" or "bcs" or "beq" or "bne" or "bmi" or "bpl" or "bvc" or "bvs" => 2,
+                "jmp" or "jsr" => 3,
+                _ when operand[0] is '#' or '(' => 2,
+                _ when ZeroPageNames.Contains(operand.Split(' ', ',')[0]) && !operand.EndsWith('y') => 2,
+                _ => 3,
+            };
+        }
+
+        return size;
     }
 
     public KsbOutput ToOutput()

@@ -110,7 +110,7 @@ internal sealed class KsbNames
         KsbName n => _constants.ContainsKey(n.Name) ? null : n,
         KsbUnary u => Unknown(u.Operand),
         KsbBinary b => Unknown(b.Left) ?? Unknown(b.Right),
-        KsbCall { Name: "PEEK" } c => c,
+        KsbCall { Name: "PEEK" or "JOY" or "HIT" or "HITBG" or "FLAGS" or "RANDOM" } c => c,
         KsbCall c when KsbParser.Functions.Contains(c.Name) => c.Arguments.Select(Unknown).FirstOrDefault(u => u is not null),
         KsbCall c => c,
         _ => null,
@@ -200,6 +200,11 @@ internal sealed class KsbNames
 
     private KsbValue BindCall(KsbCall call)
     {
+        if (call.Name is "JOY" or "HIT" or "HITBG" or "FLAGS" or "RANDOM")
+        {
+            return BindGameFunction(call);
+        }
+
         if (KsbParser.Functions.Contains(call.Name))
         {
             var argument = Bind(call.Arguments[0]);
@@ -255,6 +260,89 @@ internal sealed class KsbNames
 
         return new KsbItemValue(variable, index);
     }
+
+    private KsbValue BindGameFunction(KsbCall call)
+    {
+        switch (call.Name)
+        {
+            case "JOY":
+                var directions = new[] { "UP", "DOWN", "LEFT", "RIGHT", "FIRE" };
+                var bit = call.Arguments[1] is KsbName direction ? Array.IndexOf(directions, direction.Name) : -1;
+                if (bit < 0)
+                {
+                    Error("After the port comes UP, DOWN, LEFT, RIGHT or FIRE, such as JOY(2, LEFT).", call.Arguments[1].Span);
+                    return Unknowable;
+                }
+
+                if (Constant(call.Arguments[0], "The joystick port has to be a fixed number, 1 or 2.") is not { } port)
+                {
+                    return Unknowable;
+                }
+
+                if (port is not (1 or 2))
+                {
+                    Error("The joystick ports are 1 and 2.", call.Arguments[0].Span);
+                    return Unknowable;
+                }
+
+                return new KsbBitsValue(g => g.Add($"lda {(port == 2 ? "CIA1_PORT_A" : "CIA1_PORT_B")}", $"and #{1 << bit}"), TrueWhenZero: true);
+            case "HIT":
+            case "HITBG":
+                Game.Hits = true;
+                var register = call.Name == "HIT" ? "rt_hit" : "rt_hit_background";
+                if (BindSprite(call.Arguments[0]) is not { } number)
+                {
+                    return Unknowable;
+                }
+
+                return number is KsbConstantValue { Value: var n }
+                    ? new KsbBitsValue(g => g.Add($"lda {register}", $"and #{1 << n}"), TrueWhenZero: false)
+                    : new KsbBitsValue(g =>
+                    {
+                        g.Byte(number);
+                        g.Add("and #7", "tay", $"lda {register}", "and rt_bits, y");
+                    }, TrueWhenZero: false);
+            case "FLAGS":
+                Game.Flags = true;
+                var column = Bind(call.Arguments[0]);
+                var row = Bind(call.Arguments[1]);
+                return new KsbRoutineValue([column, row], g =>
+                {
+                    g.Pass((column, "rt_a", null), (row, "rt_b", null));
+                    g.Add("lda rt_a", "ldy rt_b", "jsr rt_flags");
+                }, 0, 255);
+            default:
+                Game.Random = true;
+                var limit = Bind(call.Arguments[0]);
+                if (limit is KsbConstantValue { Value: < 1 })
+                {
+                    Error("RANDOM needs a number of 1 or more. RANDOM(10) gives 0 to 9.", call.Arguments[0].Span);
+                    return Unknowable;
+                }
+
+                return new KsbRoutineValue([limit], g =>
+                {
+                    g.Word(limit);
+                    g.Add("jsr rt_random");
+                }, 0, limit.IsSigned ? 65535 : Math.Max(limit.Maximum - 1, 0));
+        }
+    }
+
+    /// <summary>The number of a hardware sprite, or null after reporting one that doesn't exist.</summary>
+    public KsbValue? BindSprite(KsbExpression expression)
+    {
+        var number = Bind(expression);
+        if (number.Minimum <= 7 && number.Maximum >= 0)
+        {
+            return number;
+        }
+
+        Error("The C64 has sprites 0 to 7.", expression.Span);
+        return null;
+    }
+
+    /// <summary>Which game commands the program uses.</summary>
+    public KsbGame Game { get; } = new();
 
     public void CheckAddress(KsbValue address, KsbSpan span)
     {
@@ -336,7 +424,7 @@ internal sealed class KsbNames
         }
     }
 
-    private KsbValue Combine(KsbOperator op, KsbValue left, KsbValue right, KsbSpan span)
+    public KsbValue Combine(KsbOperator op, KsbValue left, KsbValue right, KsbSpan span)
     {
         long a = left.Minimum, b = left.Maximum, c = right.Minimum, d = right.Maximum;
         if (op == KsbOperator.Divide && right is KsbConstantValue { Value: 0 })

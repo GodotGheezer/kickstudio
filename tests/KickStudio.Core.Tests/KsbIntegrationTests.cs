@@ -80,10 +80,34 @@ public sealed class KsbIntegrationTests : IDisposable
     [Fact]
     public async Task AProgramThatIsTooBigSaysSo()
     {
-        var (project, builder) = Create("DIM A(30000) AS BYTE, B(9000) AS BYTE\nA(1) = 1");
+        var (project, builder) = Create("DIM A(30000) AS BYTE, B(25000) AS BYTE\nA(1) = 1");
         var result = await builder.BuildAsync(project, cancellationToken: TestContext.Current.CancellationToken);
         Assert.False(result.Success);
         Assert.Contains(result.Diagnostics, d => d.Message.Contains("too big", StringComparison.Ordinal) && d.FilePath == project.EntryPath);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(150)]
+    public async Task EveryGameCommandAssembles(int copies)
+    {
+        // A big program goes after the assets, around the title bitmap.
+        var (project, builder) = Create("""
+            DIM S AS BYTE, W AS WORD, G AS INTEGER
+            SHOW TITLE : SHOW GAMEOVER : DRAW PLAYFIELD, 1
+            PRINT AT 3, 4; "HI"; : PRINT AT S, W; W;
+            SPRITE 0, SPRITES.SHIP_BODY, W, 100 : SPRITE S, SPRITES.ALIEN_FLY(G / 4), 300, S : SPRITE 2, SPRITES.BOOM(5), 24, 50
+            SPRITE 1 OFF : SPRITE S OFF : SPRITE OFF
+            IF HIT(0) OR HITBG(S) AND NOT JOY(1, UP) THEN W = HIT(S) + JOY(2, FIRE)
+            W = RANDOM(W) + RANDOM(6) + FLAGS(S, 3)
+            MUSIC GAME : VSYNC : MUSIC OFF : SOUND SHOOT : BORDER 2 : BACKGROUND S
+
+            """ + string.Concat(Enumerable.Repeat("PRINT \"A LONG PROGRAM\"; W * G + S\n", copies)));
+        ExampleProjectTests.Copy(Path.Combine(ExampleProjectTests.FindExamples(), "alien-dodge", "assets"), Path.Combine(_dir, "assets"));
+        var result = await builder.BuildAsync(project, cancellationToken: TestContext.Current.CancellationToken);
+        Assert.True(result.Success, string.Join('\n', result.Diagnostics) + result.Output);
+        Assert.Empty(result.Diagnostics);
+        Assert.Equal(copies > 1, result.MemoryBlocks.Any(b => b.Name == "Rest of the program" && b.Start == 0x8710));
     }
 
     [Fact]
@@ -171,6 +195,79 @@ public sealed class KsbIntegrationTests : IDisposable
 
             var sum = info.Labels.First(l => l.Name == "var_s").Address;
             Assert.Equal([5006 & 0xff, 5006 >> 8], await session.ReadMemoryAsync(sum, (ushort)(sum + 1), ct));
+            await session.StopAsync();
+        }
+        finally
+        {
+            if (!process.HasExited)
+            {
+                process.Kill(entireProcessTree: true);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task GameCommandsWorkWhileStepping()
+    {
+        var vice = Environment.GetEnvironmentVariable("VICE_PATH");
+        Assert.SkipWhen(string.IsNullOrEmpty(vice), "Set VICE_PATH to run the VICE debugger test.");
+        var ct = TestContext.Current.CancellationToken;
+        var (project, builder) = Create("""
+            DIM I AS WORD, R AS WORD, F AS WORD, H AS INTEGER, G AS INTEGER, B AS INTEGER, BAD AS BYTE
+            DRAW PLAYFIELD, 1
+            FOR I = 0 TO 499
+              R = RANDOM(300)
+              IF R > 299 THEN BAD = 1
+            NEXT
+            F = FLAGS(3, 0) + FLAGS(3, 24)
+            SPRITE 0, SPRITES.SHIP_BODY, 100, 100
+            SPRITE 1, SPRITES.ALIEN_FLY(-1), 104, 100
+            SPRITE 2, SPRITES.SHIP_BODY, 300, 226
+            MUSIC GAME
+            VSYNC : VSYNC : VSYNC
+            H = HIT(0) : G = HIT(2) : B = HITBG(2)
+            loop: VSYNC
+            I = I + 1
+            GOTO loop
+            """);
+        ExampleProjectTests.Copy(Path.Combine(ExampleProjectTests.FindExamples(), "alien-dodge", "assets"), Path.Combine(_dir, "assets"));
+        var build = await builder.BuildAsync(project, cancellationToken: ct);
+        Assert.True(build.Success, build.Output);
+        ViceSymbols.WriteLabelsOnly(project.ViceSymbolsPath, project.DebugLabelsPath);
+        var info = project.Language.LoadDebugInfo(project);
+
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        listener.Stop();
+        using var process = ViceLauncher.Start(vice!, project.ProgramPath, project.DebugLabelsPath, port, ["-default", "-warp", "-sounddev", "dummy"]);
+        try
+        {
+            var pauses = System.Threading.Channels.Channel.CreateUnbounded<PauseInfo>();
+            await using var session = await DebugSession.AttachAsync(port, info, [new SourceLocation(project.EntryPath, 14)], process, cancellationToken: ct);
+            session.Paused += p => pauses.Writer.TryWrite(p);
+
+            foreach (var line in new[] { 14, 15, 16, 14, 15 })
+            {
+                var pause = await pauses.Reader.ReadAsync(ct).AsTask().WaitAsync(TimeSpan.FromSeconds(30), ct);
+                Assert.Equal((project.EntryPath, line), (pause.Location?.File, pause.Location?.Line));
+                if (line == 15)
+                {
+                    async Task<int> Word(string name)
+                    {
+                        var address = info.Labels.First(l => l.Name == name).Address;
+                        var bytes = await session.ReadMemoryAsync(address, (ushort)(address + 1), ct);
+                        return (short)(bytes[0] | (bytes[1] << 8));
+                    }
+
+                    Assert.Equal((-1, 0, -1), (await Word("var_h"), await Word("var_g"), await Word("var_b")));
+                    Assert.Equal(0, await Word("var_bad") & 0xff);
+                    Assert.True(await Word("var_f") > 0);
+                }
+
+                await session.StepOverAsync(ct);
+            }
+
             await session.StopAsync();
         }
         finally

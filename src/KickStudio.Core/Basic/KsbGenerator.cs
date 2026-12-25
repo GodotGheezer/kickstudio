@@ -133,6 +133,9 @@ internal sealed class KsbGenerator(KsbCode code, KsbRuntime runtime)
             case KsbPeekValue peek:
                 Peek(peek.Address);
                 break;
+            case KsbRoutineValue routine:
+                routine.Load(this);
+                break;
             case KsbItemValue item:
                 Item(item);
                 break;
@@ -200,9 +203,13 @@ internal sealed class KsbGenerator(KsbCode code, KsbRuntime runtime)
             case KsbItemValue item:
                 Item(item);
                 break;
+            case KsbRoutineValue routine:
+                routine.Load(this);
+                break;
             case KsbFunctionValue f:
                 Function(f);
                 break;
+            case KsbBitsValue:
             case KsbOperationValue { IsComparison: true }:
             case KsbOperationValue { IsTruth: true } o when !o.ReadsMemory:
                 var no = NewLabel("no");
@@ -773,6 +780,10 @@ internal sealed class KsbGenerator(KsbCode code, KsbRuntime runtime)
             case KsbOperationValue { IsComparison: true } o:
                 Compare(o, when, label);
                 break;
+            case KsbBitsValue bits:
+                bits.Load(this);
+                code.Branch(bits.TrueWhenZero == when ? "beq" : "bne", label);
+                break;
             default:
                 if (condition.FitsByte)
                 {
@@ -890,6 +901,34 @@ internal sealed class KsbGenerator(KsbCode code, KsbRuntime runtime)
             code.Branch(op == KsbOperator.Less ? "bcc" : "bcs", label);
         }
     }
+
+    // ----- Game commands -----
+
+    /// <summary>
+    /// Works out several numbers and then loads each into a place in zero page. What needs working out comes first, because
+    /// that can use the same places.
+    /// </summary>
+    /// <param name="values">The numbers, with where the low byte goes, and the high byte if it counts.</param>
+    public void Pass(params IReadOnlyList<(KsbValue Value, string Low, string? High)> values)
+    {
+        var mark = _temporaries;
+        var operands = values.Select(v => v.High is null ? PrepareByte(v.Value) : Prepare(v.Value)).ToList();
+        for (var i = 0; i < operands.Count; i++)
+        {
+            Set(operands[i]);
+            code.Add($"lda {operands[i].Low}", $"sta {values[i].Low}");
+            if (values[i].High is { } high)
+            {
+                code.Add($"lda {operands[i].High}", $"sta {high}");
+            }
+        }
+
+        _temporaries = mark;
+    }
+
+    public void Add(params ReadOnlySpan<string> instructions) => code.Add(instructions);
+
+    public string Use(string routine) => runtime.Use(routine);
 
     // ----- FOR -----
 
