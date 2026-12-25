@@ -20,7 +20,7 @@ Each effect is an instrument played on one SID voice for a set number of frames.
 
 Click **Generate** to make effects at random, as a starting point or ready to use:
 
-1. Click a kind of sound: **Laser**, **Explosion**, **Jump**, **Pickup**, **Power-up**, **Hit** or **Blip** (for menus). Each click makes a new one and plays it.
+1. Click a kind of sound: **Laser**, **Shoot** (guns, cannons and blasters), **Explosion**, **Jump**, **Pickup**, **Power-up**, **Hit** or **Blip** (for menus). Each click makes a new one and plays it.
 2. Every sound you make stays in the list, up to the last 50. Click one to hear it again.
 3. When you like one, click **Mutate** for variations of it. Each one changes the tone of the sound you chose (its waveform, pulse width or pattern of notes), and nudges its pitch and timing.
 4. Click **Add to Bank** to save it. It becomes a normal effect that you can rename and edit.

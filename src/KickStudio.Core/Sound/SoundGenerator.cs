@@ -4,6 +4,7 @@ namespace KickStudio.Core.Sound;
 public enum GeneratedSound
 {
     Laser,
+    Shoot,
     Explosion,
     Jump,
     Pickup,
@@ -42,6 +43,7 @@ public static class SoundGenerator
         var effect = kind switch
         {
             GeneratedSound.Laser => Laser(random),
+            GeneratedSound.Shoot => Shoot(random),
             GeneratedSound.Explosion => Explosion(random),
             GeneratedSound.Jump => Jump(random),
             GeneratedSound.Pickup => Pickup(random),
@@ -153,6 +155,60 @@ public static class SoundGenerator
 
         Held(effect, r.Next(7, 15), r.Next(9, 14), r.Next(5, 8));
         effect.Slide = -SlideTo(effect, Between(r, 0.7, 0.95));
+        return effect;
+    }
+
+    private static SoundEffect Shoot(Random r)
+    {
+        var wave = Pick(r, SidWave.Pulse, SidWave.Triangle, SidWave.Saw);
+        var effect = Tone(r, wave);
+        var ins = effect.Instrument;
+        WaveStep Noise(int note) => new() { Wave = SidWave.Noise, Note = note };
+        switch (r.Next(5))
+        {
+            case 0:
+                // Gunshot: a bright crack, then a short tail of noise.
+                effect.Note = r.Next(44, 62);
+                ins.Wave = [.. Enumerable.Range(0, r.Next(1, 4)).Select(_ => Noise(r.Next(14, 32))), Noise(0)];
+                Decaying(effect, r.Next(6, 9));
+                effect.Slide = -SlideTo(effect, Between(r, 0.3, 0.9));
+                break;
+            case 1:
+                // Cannon: a click, a low thump that drops, and a rumble behind it.
+                effect.Note = r.Next(30, 42);
+                var fall = r.Next(2, 5);
+                ins.Wave = [Noise(r.Next(16, 32)), .. Enumerable.Range(0, r.Next(3, 7)).Select(i => new WaveStep { Wave = wave, Note = -i * fall }), Noise(r.Next(-4, 9))];
+                Held(effect, r.Next(6, 11), r.Next(9, 14), r.Next(8, 10));
+                break;
+            case 2:
+                // Blaster: noise and a falling tone in turn.
+                effect.Note = r.Next(60, 78);
+                var drop = r.Next(3, 7);
+                ins.Wave = [.. Enumerable.Range(0, r.Next(6, 13)).Select(i => i % 2 == 0 ? Noise(12 - (i * drop / 2)) : new WaveStep { Wave = wave, Note = -i * drop })];
+                Held(effect, ins.Wave.Count, r.Next(8, 14), r.Next(5, 8));
+                break;
+            case 3:
+                // Pop: a very short tone that drops hard, such as a pea shooter or a silencer.
+                effect.Note = r.Next(54, 74);
+                var steep = r.Next(5, 11);
+                ins.Wave = [.. Enumerable.Range(0, r.Next(3, 6)).Select(i => new WaveStep { Wave = wave, Note = -i * steep })];
+                if (Chance(r, 50))
+                {
+                    ins.Wave.Insert(0, Noise(r.Next(0, 16)));
+                }
+
+                Held(effect, ins.Wave.Count, r.Next(8, 13), r.Next(3, 7));
+                break;
+            default:
+                // Burst: the crack repeats a few times, like a machine gun.
+                effect.Note = r.Next(42, 56);
+                ins.Wave = [Noise(r.Next(18, 32)), Noise(r.Next(4, 14)), new WaveStep { Wave = wave, Note = r.Next(-16, -7) }];
+                ins.Wave.AddRange(Enumerable.Range(0, r.Next(0, 3)).Select(_ => ins.Wave[2].Clone()).ToList());
+                ins.WaveLoop = 0;
+                Held(effect, ins.Wave.Count * r.Next(3, 6), r.Next(10, 14), r.Next(4, 7));
+                break;
+        }
+
         return effect;
     }
 
