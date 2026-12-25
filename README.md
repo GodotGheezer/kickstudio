@@ -68,4 +68,6 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for how to build, test and send changes.
 
 GPL-3.0-or-later. See [LICENSE](LICENSE).
 
+**Your games are yours.** Code that KickStudio puts into a game, such as the sound player, has an [exception](LICENSE-EXCEPTION.txt): you may release the game under any licence, open or closed, free or paid.
+
 The release packages include other open-source software, such as Avalonia, SDL and Java. Its licences are in [docs/releases/licenses](docs/releases/licenses/README.txt), which each package carries as its `licenses` folder. When you add or update a package reference, update that folder too.

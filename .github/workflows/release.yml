@@ -111,6 +111,7 @@ jobs:
             Remove-Item "publish/KickStudio/examples/$($example.Name)/build" -Recurse -ErrorAction SilentlyContinue
           }
           Copy-Item LICENSE publish/KickStudio/LICENSE.txt
+          Copy-Item LICENSE-EXCEPTION.txt publish/KickStudio/LICENSE-EXCEPTION.txt
           Copy-Item docs/releases/licenses publish/KickStudio/licenses -Recurse
           Copy-Item docs/releases/README-windows.txt publish/KickStudio/README.txt
       - name: Zip
@@ -145,6 +146,7 @@ jobs:
             rm -rf "publish/KickStudio/examples/$(basename "$example")/build"
           done
           cp LICENSE publish/KickStudio/LICENSE.txt
+          cp LICENSE-EXCEPTION.txt publish/KickStudio/LICENSE-EXCEPTION.txt
           cp -R docs/releases/licenses publish/KickStudio/licenses
           cp docs/releases/README-linux.txt publish/KickStudio/README.txt
           cp docs/releases/kickstudio.png publish/KickStudio/kickstudio.png
@@ -188,6 +190,7 @@ jobs:
           cp docs/releases/kickstudio.icns "$app/Contents/Resources/kickstudio.icns"
           # Inside the app too, since people move it out of the unzipped folder.
           cp LICENSE "$app/Contents/Resources/LICENSE.txt"
+          cp LICENSE-EXCEPTION.txt "$app/Contents/Resources/LICENSE-EXCEPTION.txt"
           cp -R docs/releases/licenses "$app/Contents/Resources/licenses"
           # The JRE goes in Contents/Resources: Contents/MacOS may hold only code, and the JRE has licence folders too.
           .github/scripts/bundle-jre.sh macos-${{ matrix.arch }} "$app/Contents/Resources/jre"
@@ -207,6 +210,7 @@ jobs:
             rm -rf "publish/KickStudio/examples/$(basename "$example")/build"
           done
           cp LICENSE publish/KickStudio/LICENSE.txt
+          cp LICENSE-EXCEPTION.txt publish/KickStudio/LICENSE-EXCEPTION.txt
           cp -R docs/releases/licenses publish/KickStudio/licenses
           cp docs/releases/README-macos.txt publish/KickStudio/README.txt
       - name: Zip

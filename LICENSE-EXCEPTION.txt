@@ -1,0 +1,53 @@
+KickStudio Generated Code Exception, version 1.0
+================================================
+
+This is an additional permission under section 7 of the GNU General Public
+License, version 3 ("GPLv3"). It adds to the licence of KickStudio
+(GPL-3.0-or-later, see the LICENSE file) and takes nothing away from it.
+
+In short: code that KickStudio puts into your game does not put your game
+under the GPL. You may release your game under any licence, open or closed,
+free or paid.
+
+
+1. What it covers
+
+"Output" means the files that KickStudio writes into a project or exports from
+one, in source or binary form. That includes the parts of KickStudio that are
+copied into those files, such as:
+
+  - the sound player;
+  - the sprite multiplexer;
+  - the macros and tables made for sprites, charsets, maps, screens, bitmaps,
+    songs and sound effects;
+  - the names for the C64's hardware registers;
+  - the starter program of a new project;
+  - the code examples in KickStudio's help.
+
+
+2. The permission
+
+The copyright holders of KickStudio give you permission to use, copy, change
+and distribute Output, changed or not, and any program that contains it, under
+terms of your choice. You don't have to provide source code or give credit
+because of the KickStudio code in it.
+
+This applies to Output from every version of KickStudio, including versions
+released before this exception was written.
+
+
+3. What it does not cover
+
+  - KickStudio itself. The programs and source code in the KickStudio
+    repository, including the source code that produces Output, stay under the
+    GPL. This exception does not apply to them.
+  - Work that belongs to other people, such as pictures, music or code that you
+    import into a project. KickStudio's copyright holders can't give permission
+    for it.
+
+
+4. Changed versions of KickStudio
+
+If you distribute a changed version of KickStudio, you may keep this exception
+for your version, but you don't have to. If you don't, remove it from your
+version.

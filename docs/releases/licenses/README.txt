@@ -1,8 +1,8 @@
 Licences of the software in this package
 ========================================
 
-KickStudio itself is under the GNU GPL, version 3 or later (LICENSE.txt). It includes the software
-below, under these licences. The full texts are in this folder.
+KickStudio itself is under the GNU GPL, version 3 or later (LICENSE.txt), with an exception for the
+code it puts into your games (LICENSE-EXCEPTION.txt). It includes the software below, under these licences. The full texts are in this folder.
 
 Software                                Licence        File
 --------------------------------------  -------------  ----------------------------------------
