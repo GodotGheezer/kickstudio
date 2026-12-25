@@ -51,4 +51,4 @@ See [Releases](README.md#releases) in the README.
 
 ## Licence
 
-KickStudio is GPL-3.0-or-later. By contributing you agree that your contribution is licensed the same way.
+KickStudio is GPL-3.0-or-later. Code that it puts into games is also covered by the [Generated Code Exception](LICENSE-EXCEPTION.txt). By contributing you agree that your contribution is licensed the same way, including the exception.
