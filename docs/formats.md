@@ -19,7 +19,7 @@ KickStudio saves projects and assets as JSON, so scripts can read and write them
 | --- | --- | --- | --- |
 | `formatVersion` | number | `1` | |
 | `name` | string | `"game"` | Project name |
-| `entry` | string | `"src/main.asm"` | Entry source file, relative to the project folder. Its extension picks the language: `.bas` is BASIC V2, anything else is Kick Assembler |
+| `entry` | string | `"src/main.asm"` | Entry source file, relative to the project folder. Its extension picks the language: `.bas` is BASIC V2, `.ksb` is KickStudio BASIC, anything else is Kick Assembler |
 | `outputDirectory` | string | `"build"` | Build output folder |
 | `outputName` | string | `"game"` | Output file name without extension |
 | `libraryDirectories` | string[] | `[]` | Extra folders searched by `#import` |

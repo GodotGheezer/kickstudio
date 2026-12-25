@@ -82,6 +82,62 @@ public class MainWindowTests
     }
 
     [AvaloniaFact]
+    public void KickStudioBasicProjectsOpenAndExport()
+    {
+        var dir = Directory.CreateTempSubdirectory("kickstudio-app-").FullName;
+        try
+        {
+            var project = KickProject.Create(dir, "demo", KickStudio.Core.Languages.ProjectLanguage.KickStudioBasic);
+            var window = new MainWindow();
+            window.Show();
+            window.TryOpenProject(dir);
+
+            Assert.EndsWith("main.ksb", project.EntryPath);
+            Assert.Contains("DIM C AS BYTE", window.Editor.Document.Text);
+            Assert.Equal("kickstudio-basic.md", window.ContextHelpPage());
+            Assert.True(window.ExportKickMenu.IsVisible);
+
+            var exported = Path.Combine(dir, "src", "game.asm");
+            window.ExportKick(exported);
+            var text = File.ReadAllText(exported);
+            Assert.Contains("// FOR C = 0 TO 15", text);
+            Assert.DoesNotContain("Every build", text);
+            Assert.Contains(ProjectFileRow.ForFile(Path.Combine("src", "game.asm")), (IEnumerable<ProjectFileRow>)window.FileList.ItemsSource!);
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("play: IF X > $10 THEN PRINT \"HI{clr}\" ' go", "play", "entity.name.label.ksb")]
+    [InlineData("play: IF X > $10 THEN PRINT \"HI{clr}\" ' go", "THEN", "keyword.control.ksb")]
+    [InlineData("play: IF X > $10 THEN PRINT \"HI{clr}\" ' go", "{clr}", "constant.character.escape.ksb")]
+    [InlineData("play: IF X > $10 THEN PRINT \"HI{clr}\" ' go", "' go", "comment.line.ksb")]
+    [InlineData("DIM FORTUNE AS WORD", "WORD", "storage.type.ksb")]
+    [InlineData("DIM FORTUNE AS WORD", "FORTUNE", "variable.other.ksb")]
+    [InlineData("ASM\n  lda #1", "lda", "keyword.mnemonic.kickass")]
+    [InlineData("ASM\n  lda #1\nEND ASM\nPRINT", "PRINT", "keyword.control.ksb")]
+    public void KickStudioBasicIsHighlighted(string text, string word, string scope)
+    {
+        var registry = new TextMateSharp.Registry.Registry(new KickStudio.App.Editor.KickAssRegistryOptions(TextMateSharp.Grammars.ThemeName.DarkPlus));
+        var grammar = registry.LoadGrammar(KickStudio.Core.Basic.KsbGrammar.ScopeName);
+        TextMateSharp.Grammars.IStateStack? state = null;
+        var lines = text.Split('\n');
+        foreach (var line in lines)
+        {
+            var result = grammar.TokenizeLine(line, state, TimeSpan.MaxValue);
+            state = result.RuleStack;
+            if (line == lines.Last(l => l.Contains(word, StringComparison.Ordinal)))
+            {
+                var at = line.IndexOf(word, StringComparison.Ordinal);
+                Assert.Contains(scope, result.Tokens.First(t => t.StartIndex <= at && at < t.EndIndex).Scopes);
+            }
+        }
+    }
+
+    [AvaloniaFact]
     public void MemoryMapListsOverlapsBetweenSegmentsInOneLine()
     {
         var window = new MainWindow();

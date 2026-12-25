@@ -118,6 +118,73 @@ public sealed class DebugInfo
         return new DebugInfo(lines, labels, breakpoints, watchpoints);
     }
 
+    /// <summary>
+    /// True when the lines are those of a language that Kick Assembler source was generated from. One line can then be many
+    /// instructions, and stepping goes by line.
+    /// </summary>
+    public bool StepsByLine { get; private init; }
+
+    /// <summary>
+    /// The same information for a program that was generated from another file, by line of that file. Instructions in a row
+    /// that belong to one line become one piece. Generated code that belongs to no line is left out.
+    /// </summary>
+    /// <param name="generated">The generated Kick Assembler file.</param>
+    /// <param name="source">The file it was made from.</param>
+    /// <param name="sourceLines">For each generated line, the line in <paramref name="source"/>, or 0.</param>
+    public DebugInfo WithSourceLines(string generated, string source, IReadOnlyList<int> sourceLines)
+    {
+        source = NormalizePath(source);
+        var lines = new List<LineMapping>();
+        foreach (var line in _byAddress)
+        {
+            if (Move(line.Location) is not { } location)
+            {
+                continue;
+            }
+
+            if (lines.Count > 0 && lines[^1] is var last && last.Location == location && last.End + 1 == line.Start)
+            {
+                lines[^1] = last with { End = line.End };
+            }
+            else
+            {
+                lines.Add(line with { Location = location });
+            }
+        }
+
+        return new DebugInfo(lines, [.. Labels.Select(l => l with { Location = Move(l.Location) ?? l.Location })], [.. Breakpoints], [.. Watchpoints]) { StepsByLine = true };
+
+        SourceLocation? Move(SourceLocation location) =>
+            !SamePath(location.File, generated) ? location
+            : location.Line >= 1 && location.Line <= sourceLines.Count && sourceLines[location.Line - 1] > 0 ? new SourceLocation(source, sourceLines[location.Line - 1])
+            : null;
+    }
+
+    /// <summary>The code of every line except the one at an address, as few ranges as possible.</summary>
+    public IReadOnlyList<(ushort Start, ushort End)> CodeOutsideLine(ushort address)
+    {
+        var current = _byAddress.FirstOrDefault(l => l.Start <= address && address <= l.End);
+        var ranges = new List<(ushort Start, ushort End)>();
+        foreach (var line in _byAddress)
+        {
+            if (line == current || line.Location.File.StartsWith("KickAss.jar:", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            if (ranges.Count > 0 && ranges[^1].End + 1 >= line.Start)
+            {
+                ranges[^1] = (ranges[^1].Start, Math.Max(ranges[^1].End, line.End));
+            }
+            else
+            {
+                ranges.Add((line.Start, line.End));
+            }
+        }
+
+        return ranges;
+    }
+
     /// <summary>Finds the source line that produced the byte at <paramref name="address"/>.</summary>
     public SourceLocation? FindLocation(ushort address)
     {
@@ -148,7 +215,7 @@ public sealed class DebugInfo
         var normalized = NormalizePath(file);
         var direct = Lines.Where(l => l.Location.Line == line && PathComparer.Equals(l.Location.File, normalized))
             .Select(l => l.Start).Distinct().ToList();
-        if (direct.Count > 0 || sourceLines is null)
+        if (direct.Count > 0 || sourceLines is null || StepsByLine)
         {
             return direct;
         }

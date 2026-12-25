@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 
 namespace KickStudio.Core.Debugging;
 
@@ -61,6 +62,7 @@ public sealed class DebugSession : IAsyncDisposable
     private readonly Dictionary<SourceLocation, List<uint>> _lineBreakpoints = new();
     private readonly HashSet<uint> _sourceCheckpoints = [];
     private readonly HashSet<uint> _watchpoints = [];
+    private readonly HashSet<uint> _stepCheckpoints = [];
     private Dictionary<byte, string> _registerNames = new();
     private IReadOnlyDictionary<byte, ushort>? _lastRegisters;
     private CheckpointInfo? _lastHit;
@@ -174,11 +176,48 @@ public sealed class DebugSession : IAsyncDisposable
 
     public Task ContinueAsync(CancellationToken ct = default) => ResumeWithAsync(() => _client.ExitAsync(ct), PauseReason.Breakpoint, ct);
 
-    /// <summary>Runs one instruction, following a JSR into the subroutine.</summary>
-    public Task StepIntoAsync(CancellationToken ct = default) => ResumeWithAsync(() => _client.AdvanceAsync(false, 1, ct), PauseReason.Step, ct);
+    /// <summary>Runs one instruction or one line, following a JSR into the subroutine.</summary>
+    public Task StepIntoAsync(CancellationToken ct = default) =>
+        ResumeWithAsync(() => DebugInfo.StepsByLine ? RunToOtherLineAsync(null, ct) : _client.AdvanceAsync(false, 1, ct), PauseReason.Step, ct);
 
-    /// <summary>Runs one instruction, running a JSR to completion.</summary>
-    public Task StepOverAsync(CancellationToken ct = default) => ResumeWithAsync(() => _client.AdvanceAsync(true, 1, ct), PauseReason.Step, ct);
+    /// <summary>Runs one instruction or one line, running a JSR to completion.</summary>
+    public Task StepOverAsync(CancellationToken ct = default) =>
+        ResumeWithAsync(() => DebugInfo.StepsByLine ? RunToOtherLineAsync(LastPause?.Cpu.SP, ct) : _client.AdvanceAsync(true, 1, ct), PauseReason.Step, ct);
+
+    /// <summary>Runs until the program gets to the code of another source line.</summary>
+    /// <param name="stackPointer">Only stop when the stack is no deeper than this, which leaves out subroutines.</param>
+    /// <param name="ct">Cancels the wait for VICE.</param>
+    private async Task RunToOtherLineAsync(byte? stackPointer, CancellationToken ct)
+    {
+        Interlocked.Increment(ref _silent);
+        try
+        {
+            foreach (var (start, end) in DebugInfo.CodeOutsideLine(LastPause?.Cpu.PC ?? 0))
+            {
+                var info = await _client.SetCheckpointAsync(start, end, CheckpointOperation.Exec, ct: ct);
+                _stepCheckpoints.Add(info.Number);
+                if (stackPointer is { } sp)
+                {
+                    await _client.SetConditionAsync(info.Number, string.Create(CultureInfo.InvariantCulture, $"SP >= ${sp:x2}"), ct);
+                }
+            }
+        }
+        finally
+        {
+            Interlocked.Decrement(ref _silent);
+        }
+
+        await _client.ExitAsync(ct);
+    }
+
+    private async Task DeleteStepCheckpointsAsync(CancellationToken ct)
+    {
+        foreach (var number in _stepCheckpoints.ToList())
+        {
+            await _client.DeleteCheckpointAsync(number, ct);
+            _stepCheckpoints.Remove(number);
+        }
+    }
 
     /// <summary>Runs until the current subroutine returns.</summary>
     public Task StepOutAsync(CancellationToken ct = default) => ResumeWithAsync(() => _client.ExecuteUntilReturnAsync(ct), PauseReason.Step, ct);
@@ -369,7 +408,11 @@ public sealed class DebugSession : IAsyncDisposable
         _pendingReason = reason;
         State = DebugState.Running;
         Resumed?.Invoke();
-        await LockedAsync(action, ct);
+        await LockedAsync(async () =>
+        {
+            await DeleteStepCheckpointsAsync(ct);
+            await action();
+        }, ct);
     }
 
     private async Task LockedAsync(Func<Task> action, CancellationToken ct)
@@ -394,7 +437,7 @@ public sealed class DebugSession : IAsyncDisposable
                 break;
             case MonitorResponse.CheckpointInfo:
                 var info = MonitorProtocol.DecodeCheckpoint(packet.Body);
-                if (info.CurrentlyHit)
+                if (info.CurrentlyHit && (_lastHit is null || !_stepCheckpoints.Contains(info.Number)))
                 {
                     _lastHit = info;
                 }
@@ -439,6 +482,7 @@ public sealed class DebugSession : IAsyncDisposable
         var hit = _lastHit;
         _lastHit = null;
         var reason = jam ? PauseReason.Jam
+            : hit is not null && _stepCheckpoints.Contains(hit.Number) ? PauseReason.Step
             : hit is not null ? (_watchpoints.Contains(hit.Number) || hit.Operation != CheckpointOperation.Exec ? PauseReason.Watchpoint : PauseReason.Breakpoint)
             : _pendingReason ?? PauseReason.PauseRequested;
         _pendingReason = null;

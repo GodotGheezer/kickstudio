@@ -60,6 +60,18 @@ public sealed class KickProject
     /// <summary>Folder the IDE writes generated asset includes into (added to the library path).</summary>
     public string GeneratedDirectory => Path.Combine(OutputDirectory, "gen");
 
+    /// <summary>
+    /// The same project with a generated Kick Assembler file as its entry. What the file imports is also looked for in the
+    /// folder of the program it was made from. Not for saving.
+    /// </summary>
+    internal KickProject WithGeneratedEntry(string path)
+    {
+        var manifest = ProjectManifest.FromJson(Manifest.ToJson());
+        manifest.Entry = path;
+        manifest.LibraryDirectories.Insert(0, Path.GetDirectoryName(EntryPath)!);
+        return new KickProject(RootDirectory, manifest);
+    }
+
     public string Resolve(string relativePath) =>
         Path.GetFullPath(Path.Combine(RootDirectory, relativePath));
 

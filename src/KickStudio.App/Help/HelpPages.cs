@@ -11,7 +11,7 @@ public static class HelpPages
     /// <summary>Page order in the contents list.</summary>
     public static readonly string[] Order =
     [
-        "index.md", "projects.md", "code-editor.md", "basic-v2.md", "debugging.md", "assets.md",
+        "index.md", "projects.md", "code-editor.md", "basic-v2.md", "kickstudio-basic.md", "debugging.md", "assets.md",
         "sprites.md", "charsets.md", "tilemaps.md", "screens.md", "bitmaps.md",
         "sound-effects.md", "tracker.md", "sound-player.md", "labels.md", "shortcuts.md", "troubleshooting.md",
     ];

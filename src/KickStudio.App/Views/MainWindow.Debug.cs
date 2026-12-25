@@ -141,7 +141,7 @@ public partial class MainWindow
         DebugInfo info;
         try
         {
-            info = DebugInfo.Load(_project.DebugDumpPath);
+            info = _project.Language.LoadDebugInfo(_project);
             ViceSymbols.WriteLabelsOnly(_project.ViceSymbolsPath, _project.DebugLabelsPath);
         }
         catch (Exception ex) when (ex is IOException or System.Xml.XmlException or FormatException or InvalidDataException)

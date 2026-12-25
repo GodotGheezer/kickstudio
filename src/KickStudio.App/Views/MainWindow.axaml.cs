@@ -127,6 +127,8 @@ public partial class MainWindow : Window
 
     private async void OnNewBasicProject(object? sender, RoutedEventArgs e) => await NewProjectAsync(ProjectLanguage.BasicV2);
 
+    private async void OnNewKsbProject(object? sender, RoutedEventArgs e) => await NewProjectAsync(ProjectLanguage.KickStudioBasic);
+
     private async Task NewProjectAsync(ProjectLanguage language)
     {
         var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
@@ -444,6 +446,7 @@ public partial class MainWindow : Window
 
     private void RefreshProfileMenu()
     {
+        ExportKickMenu.IsVisible = _project?.Language == ProjectLanguage.KickStudioBasic;
         if (_project is null)
         {
             ProfileMenu.ItemsSource = null;
@@ -541,6 +544,7 @@ public partial class MainWindow : Window
         KickStudio.App.Sound.SongEditorView => "tracker.md",
         _ when IsDebugging => "debugging.md",
         _ when _project is not null && AssetHost.IsVisible == false && _current is { } open && ProjectLanguage.ForFile(open.Path) == ProjectLanguage.BasicV2 => "basic-v2.md",
+        _ when _project is not null && AssetHost.IsVisible == false && _current is { } open && ProjectLanguage.ForFile(open.Path) == ProjectLanguage.KickStudioBasic => "kickstudio-basic.md",
         _ when _project is not null && AssetHost.IsVisible == false && Editor.Document.TextLength > 0 => "code-editor.md",
         _ => "index.md",
     };
@@ -597,7 +601,59 @@ public partial class MainWindow : Window
 
     /// <summary>What builds the project's language: Kick Assembler, or KickStudio itself for BASIC V2.</summary>
     private async Task<IProjectBuilder?> GetBuilderAsync(KickProject project, bool reportMissing) =>
-        project.Language.UsesKickAssembler ? await GetRunnerAsync(reportMissing) : new BasicBuilder();
+        !project.Language.UsesKickAssembler ? new BasicBuilder()
+        : await GetRunnerAsync(reportMissing) is { } assembler ? project.Language.CreateBuilder(assembler)
+        : null;
+
+    private async void OnExportKick(object? sender, RoutedEventArgs e)
+    {
+        if (_project is null)
+        {
+            return;
+        }
+
+        SaveAll();
+        var entry = _project.EntryPath;
+        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = "Export as Kick Assembler",
+            SuggestedStartLocation = await StorageProvider.TryGetFolderFromPathAsync(Path.GetDirectoryName(entry)!),
+            SuggestedFileName = Path.GetFileNameWithoutExtension(entry) + ".asm",
+            DefaultExtension = "asm",
+        });
+        if (file?.TryGetLocalPath() is { } path)
+        {
+            ExportKick(path);
+        }
+    }
+
+    /// <summary>Saves the converted program as Kick Assembler source to go on with.</summary>
+    internal void ExportKick(string path)
+    {
+        if (_project is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var result = KsbConverter.Convert(File.ReadAllText(_project.EntryPath), _project.EntryPath, forExport: true);
+            if (result.Output is not { } output)
+            {
+                ApplyDiagnostics(result.Diagnostics);
+                SetStatus("Not exported. The program has mistakes to put right first.");
+                return;
+            }
+
+            File.WriteAllText(path, output.Text);
+            RefreshFileList();
+            SetStatus($"Exported {Path.GetFileName(path)}. To build it instead of the BASIC, make it the entry source file in Build > Project Options.");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            SetStatus($"Could not export: {ex.Message}");
+        }
+    }
 
     private async void OnBuild(object? sender, RoutedEventArgs e) => await BuildAsync();
 

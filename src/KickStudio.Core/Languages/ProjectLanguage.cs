@@ -1,4 +1,6 @@
 using KickStudio.Core.Basic;
+using KickStudio.Core.Build;
+using KickStudio.Core.Debugging;
 using KickStudio.Core.Language;
 using KickStudio.Core.Projects;
 
@@ -27,11 +29,24 @@ public sealed class ProjectLanguage
         StarterProgram = BasicBuilder.StarterProgram,
     };
 
+    public static readonly ProjectLanguage KickStudioBasic = new()
+    {
+        Name = "KickStudio BASIC",
+        Extensions = [".ksb"],
+        GrammarScope = KsbGrammar.ScopeName,
+        GrammarJson = KsbGrammar.ToJson,
+        StarterProgram = KsbBuilder.StarterProgram,
+        UsesKickAssembler = true,
+        CanDebug = true,
+        CreateBuilder = assembler => new KsbBuilder(assembler),
+        LoadDebugInfo = KsbBuilder.LoadDebugInfo,
+    };
+
     private ProjectLanguage()
     {
     }
 
-    public static IReadOnlyList<ProjectLanguage> All { get; } = [KickAssembler, BasicV2];
+    public static IReadOnlyList<ProjectLanguage> All { get; } = [KickAssembler, BasicV2, KickStudioBasic];
 
     public required string Name { get; init; }
 
@@ -49,6 +64,12 @@ public sealed class ProjectLanguage
 
     /// <summary>Whether a build makes debug information, for breakpoints and stepping.</summary>
     public bool CanDebug { get; init; }
+
+    /// <summary>What builds a project of this language, given what runs Kick Assembler.</summary>
+    public Func<IProjectBuilder, IProjectBuilder> CreateBuilder { get; init; } = assembler => assembler;
+
+    /// <summary>Reads the debug information of the last build.</summary>
+    public Func<KickProject, DebugInfo> LoadDebugInfo { get; init; } = project => DebugInfo.Load(project.DebugDumpPath);
 
     /// <summary>The language of a file. Anything unknown is Kick Assembler, which takes any extension.</summary>
     public static ProjectLanguage ForFile(string path) =>
