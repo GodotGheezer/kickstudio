@@ -89,7 +89,7 @@ public sealed class KickAssemblerRunner
         }
         if (mode == BuildMode.Full && exitCode == 0 && !diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error))
         {
-            diagnostics = [.. diagnostics, .. Images.OutputPackager.Package(project)];
+            diagnostics = [.. diagnostics, .. Images.OutputPackager.Package(project), .. Images.DiskFileCheck.Check(project, text, info)];
         }
 
         var success = exitCode == 0 && !diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error);

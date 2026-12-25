@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
 using KickStudio.App.Views;
@@ -243,6 +244,37 @@ public class MainWindowTests
     }
 
     [AvaloniaFact]
+    public void AProgramLeftOffTheDiskHasAButtonThatAddsIt()
+    {
+        var dir = Directory.CreateTempSubdirectory("kickstudio-app-").FullName;
+        try
+        {
+            var project = KickProject.Create(dir, "demo");
+            var window = new MainWindow();
+            window.Show();
+            window.TryOpenProject(dir);
+            window.ApplyDiagnostics(
+            [
+                new Diagnostic(DiagnosticSeverity.Warning, "another warning", project.EntryPath, 1, 1, 1, 1),
+                new Diagnostic(DiagnosticSeverity.Warning, "level1 is not on the disk", project.ManifestPath, 1, 1, 1, 1) { MissingDiskFile = "build/level1.prg" },
+            ]);
+            window.UpdateLayout();
+
+            var button = Assert.Single(window.ProblemList.GetVisualDescendants().OfType<Button>(), b => b.IsEffectivelyVisible && b.Content is "Add to Disk");
+            button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+
+            Assert.Equal(["build/level1.prg"], KickProject.Load(dir).Manifest.Target.DiskFiles);
+            Assert.Contains("another warning", window.ProblemsText(all: true));
+            Assert.DoesNotContain("level1", window.ProblemsText(all: true));
+            Assert.Contains("Build again", window.StatusText.Text);
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [AvaloniaFact]
     public void ProjectOptionsSaveOutputMachineAndProfiles()
     {
         var dir = Directory.CreateTempSubdirectory("kickstudio-app-").FullName;
@@ -279,6 +311,11 @@ public class MainWindowTests
             Assert.Equal(["TEST"], saved.Profiles["Test"].Defines);
             Assert.Equal("Debug", saved.ActiveProfile);
             Assert.EndsWith("demo.d64", project.RunImagePath);
+
+            Assert.Equal(" demo.d64 was not updated.", MainWindow.StaleImageNote(project));
+            project.Manifest.GetActiveProfile().Format = KickStudio.Core.Projects.OutputFormat.Prg;
+            Assert.Empty(MainWindow.StaleImageNote(project));
+            project.Manifest.GetActiveProfile().Format = null;
 
             var crt = new ProjectOptionsWindow(project);
             crt.SetFormat(KickStudio.Core.Projects.OutputFormat.Crt);

@@ -3,6 +3,7 @@
         xmlns:ae="https://github.com/avaloniaui/avaloniaedit"
         xmlns:ed="using:KickStudio.App.Editor"
         xmlns:p="using:KickStudio.Core.Projects"
+        xmlns:b="using:KickStudio.Core.Build"
         x:Class="KickStudio.App.Views.MainWindow"
         Title="KickStudio" Width="1280" Height="800" MinWidth="800" MinHeight="500"
         DragDrop.AllowDrop="True">
@@ -103,6 +104,15 @@
         <TabControl Grid.Row="3" x:Name="BottomTabs">
           <TabItem Header="Problems">
             <ListBox x:Name="ProblemList" DoubleTapped="OnProblemActivated" SelectionMode="Multiple" KeyDown="OnProblemKeyDown">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="b:Diagnostic">
+                  <StackPanel Orientation="Horizontal" Spacing="12">
+                    <TextBlock Text="{Binding}" VerticalAlignment="Center" />
+                    <Button Content="Add to Disk" Padding="8,2" Click="OnAddDiskFile"
+                            IsVisible="{Binding MissingDiskFile, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                  </StackPanel>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
               <ListBox.ContextMenu>
                 <ContextMenu>
                   <MenuItem Header="_Copy" Click="OnCopyProblems" InputGesture="Ctrl+C" />

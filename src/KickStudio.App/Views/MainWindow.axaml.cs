@@ -619,7 +619,7 @@ public partial class MainWindow : Window
             SetStatus(result.Success
                 ? $"Build succeeded in {result.Duration.TotalSeconds:0.0} s ({result.WarningCount} warnings)."
                 : $"Build failed: {result.ErrorCount} errors, {result.WarningCount} warnings.{StaleImageNote(_project)}");
-            BottomTabs.SelectedIndex = result.Success ? 1 : 0;
+            BottomTabs.SelectedIndex = result.Success && !result.Diagnostics.Any(d => d.MissingDiskFile is not null) ? 1 : 0;
             return result;
         }
         catch (Exception ex) when (ex is IOException or System.ComponentModel.Win32Exception or UnauthorizedAccessException)
@@ -634,7 +634,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>After a failed build: says that the disk or cartridge image is still the old one, because new .prg files may sit beside it.</summary>
-    internal static string StaleImageNote(KickProject project) => project.Manifest.Target.Format == OutputFormat.Prg
+    internal static string StaleImageNote(KickProject project) => project.Manifest.GetOutputFormat() == OutputFormat.Prg
         ? string.Empty
         : $" {Path.GetFileName(project.RunImagePath)} was not updated.";
 
@@ -676,7 +676,9 @@ public partial class MainWindow : Window
             }
 
             var result = await runner.BuildAsync(_project, BuildMode.Check, replacements);
-            ApplyDiagnostics(result.Diagnostics);
+
+            // A check makes no disk, so what the last build left off it still holds.
+            ApplyDiagnostics([.. result.Diagnostics, .. _diagnostics.Where(d => d.MissingDiskFile is not null)]);
         }
         catch (Exception ex)
         {
@@ -699,7 +701,40 @@ public partial class MainWindow : Window
             .ToList();
     }
 
-    private void ApplyDiagnostics(IReadOnlyList<Diagnostic> diagnostics)
+    private void OnAddDiskFile(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: Diagnostic { MissingDiskFile: not null } diagnostic })
+        {
+            AddDiskFile(diagnostic);
+        }
+    }
+
+    /// <summary>Puts a program the last build left off the disk in the project's disk files list.</summary>
+    private void AddDiskFile(Diagnostic diagnostic)
+    {
+        if (_project is null || diagnostic.MissingDiskFile is not { } file)
+        {
+            return;
+        }
+
+        var diskFiles = _project.Manifest.Target.DiskFiles;
+        diskFiles.Add(file);
+        try
+        {
+            _project.Save();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            diskFiles.RemoveAt(diskFiles.Count - 1);
+            SetStatus($"Could not add {file} to the disk files: {ex.Message}");
+            return;
+        }
+
+        ApplyDiagnostics(_diagnostics.Where(d => d != diagnostic).ToList());
+        SetStatus($"Added {file} to the disk files. Build again to write it to the disk.");
+    }
+
+    internal void ApplyDiagnostics(IReadOnlyList<Diagnostic> diagnostics)
     {
         _diagnostics = diagnostics;
         ProblemList.ItemsSource = diagnostics;
