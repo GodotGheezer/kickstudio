@@ -1179,6 +1179,72 @@ public class MainWindowTests
     }
 
     [AvaloniaFact]
+    public void TheTrackerGeneratesTunesPatternsAndInstruments()
+    {
+        var path = Path.Combine(Directory.CreateTempSubdirectory("kickstudio-app-").FullName, "music.song.json");
+        try
+        {
+            var editor = new KickStudio.App.Sound.SongEditorView(path);
+            var window = new Window { Content = editor, Width = 1500, Height = 800 };
+            window.Show();
+            editor.ShowGenerator(true);
+            Assert.True(editor.Generator.IsVisible);
+            var settings = new KickStudio.Core.Sound.TuneSettings(KickStudio.Core.Sound.TuneMood.Dark, Key: 9, Bars: 8);
+
+            // The first tune takes the place of a new song's example, and plays.
+            var example = editor.Song.ToJson();
+            editor.GenerateTune(settings, add: false);
+            Assert.Single(editor.Song.Subtunes);
+            Assert.True(editor.Preview.MusicPlaying);
+            Assert.StartsWith("Generated: Dark, A ", editor.InfoText);
+            var first = editor.Song.ToJson();
+            editor.Undo();
+            Assert.Equal(example, editor.Song.ToJson());
+            editor.Redo();
+            Assert.Equal(first, editor.Song.ToJson());
+
+            // Again replaces it; adding keeps it.
+            editor.GenerateTune(settings, add: false);
+            Assert.Single(editor.Song.Subtunes);
+            editor.GenerateTune(settings, add: true);
+            Assert.Equal(["main", "dark"], editor.Song.Subtunes.Select(t => t.Name));
+
+            // A new bass while the tune plays: it keeps playing.
+            var melody = string.Join(' ', editor.Song.Patterns[editor.Song.Subtunes[1].Orders[0][0].Pattern].Rows.Select(r => r.Note));
+            editor.GeneratePart(KickStudio.Core.Sound.TunePart.Bass);
+            Assert.True(editor.Preview.MusicPlaying);
+            Assert.Equal(melody, string.Join(' ', editor.Song.Patterns[editor.Song.Subtunes[1].Orders[0][0].Pattern].Rows.Select(r => r.Note)));
+
+            // The pattern under the cursor, and nothing else.
+            editor.Grid.SetCursor(0, 0);
+            var pattern = editor.Grid.Patterns[0];
+            var others = editor.Song.Patterns.Where((_, i) => i != pattern).Select(p => string.Join(' ', p.Rows.Select(r => r.Note))).ToList();
+            editor.GeneratePattern(KickStudio.Core.Sound.PatternKind.Melody);
+            Assert.StartsWith($"New notes in pattern {pattern}", editor.InfoText);
+            editor.VaryPattern();
+            Assert.StartsWith($"Varied pattern {pattern}", editor.InfoText);
+            Assert.Equal(others, editor.Song.Patterns.Where((_, i) => i != pattern).Select(p => string.Join(' ', p.Rows.Select(r => r.Note))));
+
+            // Instruments: one more, then another in the same place, then a variation of it.
+            editor.Stop();
+            var count = editor.Song.Instruments.Count;
+            editor.GenerateInstrument(KickStudio.Core.Sound.GeneratedInstrument.Bell, replace: false);
+            Assert.Equal((count + 1, "bell"), (editor.Song.Instruments.Count, editor.Song.Instruments[^1].Name));
+            Assert.Equal(count, editor.Grid.Instrument);
+            Assert.Contains(editor.Preview.RenderFrames(10), s => Math.Abs((int)s) > 300);
+            editor.GenerateInstrument(KickStudio.Core.Sound.GeneratedInstrument.Pad, replace: true);
+            Assert.Equal((count + 1, "pad"), (editor.Song.Instruments.Count, editor.Song.Instruments[^1].Name));
+            editor.MutateInstrument();
+            Assert.Equal("pad", editor.Song.Instruments[^1].Name);
+            window.Close();
+        }
+        finally
+        {
+            Directory.Delete(Path.GetDirectoryName(path)!, true);
+        }
+    }
+
+    [AvaloniaFact]
     public void TrackerTypesNotesAndPlays()
     {
         var dir = Directory.CreateTempSubdirectory("kickstudio-app-").FullName;
