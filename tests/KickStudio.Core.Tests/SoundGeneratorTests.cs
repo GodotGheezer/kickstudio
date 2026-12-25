@@ -22,7 +22,7 @@ public class SoundGeneratorTests
             AssertPlayable(effect);
             Assert.InRange(effect.Instrument.Wave.Count, 1, SoundGenerator.MaxWaveSteps);
             Assert.Equal(SidFilter.None, effect.Instrument.Filter);
-            Assert.All(effect.Instrument.Wave, w => Assert.Contains(w.Wave, new[] { SidWave.Triangle, SidWave.Saw, SidWave.Pulse, SidWave.Noise }));
+            Assert.All(effect.Instrument.Wave, w => Assert.Contains(w.Wave, new[] { SidWave.None, SidWave.Triangle, SidWave.Saw, SidWave.Pulse, SidWave.Noise }));
 
             // Variations of variations hold up too.
             for (var i = 0; i < 5; i++)
