@@ -86,16 +86,41 @@ public class SoundGeneratorTests
         }
     }
 
+    [Theory]
+    [MemberData(nameof(Kinds))]
+    public void EveryVariationChangesTheToneAndNotJustThePitch(GeneratedSound kind)
+    {
+        static string Tone(Instrument i, int move) => string.Join(',', i.Wave.Select(w => $"{w.Wave}:{(w.Absolute ? w.Note - move : w.Note)}")) + $"/{i.WaveLoop}/{i.PulseStart}/{i.PulseSpeed}";
+        var different = 0;
+        for (var seed = 0; seed < 200; seed++)
+        {
+            var source = SoundGenerator.Generate(kind, new Random(seed));
+            var copy = SoundGenerator.Mutate(source, new Random(seed + 1000));
+            different += Tone(source.Instrument, 0) != Tone(copy.Instrument, copy.Note - source.Note) ? 1 : 0;
+        }
+
+        Assert.True(different >= 198, $"{different} of 200");
+    }
+
+    [Fact]
+    public void PickupsHaveManyPatterns()
+    {
+        var pickups = Enumerable.Range(0, 200).Select(seed => SoundGenerator.Generate(GeneratedSound.Pickup, new Random(seed)).Instrument).ToList();
+        int Notes(Instrument i) => 1 + Enumerable.Range(1, i.Wave.Count - 1).Count(n => i.Wave[n].Note != i.Wave[n - 1].Note);
+        bool Falls(Instrument i) => Enumerable.Range(1, i.Wave.Count - 1).Any(n => i.Wave[n].Note < i.Wave[n - 1].Note);
+        Assert.True(pickups.Count(i => Notes(i) == 3 && !Falls(i) && i.WaveLoop < 0) < 60);
+        Assert.True(pickups.Count(Falls) > 30);
+        Assert.True(pickups.Count(i => i.WaveLoop >= 0) > 15);
+    }
+
     [Fact]
     public void AVariationMovesFixedNotesToo()
     {
-        var source = new SoundEffect { Instrument = new Instrument { Wave = [new WaveStep { Note = 84, Absolute = true }, new WaveStep { Note = 80, Absolute = true }] } };
-        for (var seed = 0; seed < 50; seed++)
-        {
-            var copy = SoundGenerator.Mutate(source, new Random(seed));
-            var move = copy.Note - source.Note;
-            Assert.Equal([84 + move, 80 + move], copy.Instrument.Wave.Select(w => w.Note));
-        }
+        // Fixed notes ignore the effect's note, so on their own they must move for the pitch to change.
+        var source = new SoundEffect { Instrument = new Instrument { Wave = [new WaveStep { Note = 84, Absolute = true }] } };
+        var moved = Enumerable.Range(0, 50).Select(seed => SoundGenerator.Mutate(source, new Random(seed)))
+            .Count(copy => copy.Instrument.Wave.Any(w => w.Absolute && w.Note == 84 + copy.Note - source.Note));
+        Assert.True(moved >= 40, $"{moved} of 50");   // a change of pattern can move it again
     }
 
     private static void AssertPlayable(SoundEffect effect)

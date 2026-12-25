@@ -52,13 +52,14 @@ public static class SoundGenerator
         effect.Name = effect.Instrument.Name = kind.ToString().ToLowerInvariant();
         effect.Priority = kind is GeneratedSound.Explosion or GeneratedSound.PowerUp or GeneratedSound.Hit ? 1 : 0;
         effect.Normalize();
+        LimitNotes(effect);
         LimitPitch(effect);
         return effect;
     }
 
     /// <summary>
-    /// A variation of an effect, with a few settings moved a little. It keeps the name, voice, priority, filter and
-    /// waveform modifiers, and always differs from the original, which is left alone.
+    /// A variation of an effect: one or two changes to its tone (waveform, pulse or pattern of notes), and small ones to its
+    /// pitch and timing. It keeps the name, voice, priority and filter. The original is left alone.
     /// </summary>
     public static SoundEffect Mutate(SoundEffect effect, Random random)
     {
@@ -66,7 +67,6 @@ public static class SoundGenerator
         source.Normalize();
         var copy = source.Clone();
         var ins = copy.Instrument;
-        var pulse = ins.Wave.Any(w => w.Wave.HasFlag(SidWave.Pulse));
 
         // The pitch always moves, so a variation can always be told from the original.
         var move = random.Next(1, 4) * (random.Next(2) == 0 ? -1 : 1);
@@ -104,28 +104,20 @@ public static class SoundGenerator
             }
         }
 
-        if (pulse && Chance(random, 60))
-        {
-            ins.PulseStart = Math.Clamp(ins.PulseStart + random.Next(-0x200, 0x201), 0x100, 0xf00);
-            ins.PulseSpeed = ins.PulseSpeed == 0 && Chance(random, 50) ? random.Next(8, 64) : Scale(ins.PulseSpeed, random);
-        }
-
         if (ins.VibratoDepth > 0 && Chance(random, 50))
         {
             ins.VibratoDepth = Math.Max(1, Scale(ins.VibratoDepth, random));
         }
 
-        if (ins.Wave.Count > 1 && Chance(random, 50))
+        var tone = Tone(ins);
+        MutateTone(copy, random);
+        for (var more = 0; more < 10 && (Tone(ins) == tone || (more == 0 && Chance(random, 50))); more++)
         {
-            MutateNotes(ins, random);
-        }
-
-        if (Chance(random, 20))
-        {
-            SwapWaveform(ins, random);
+            MutateTone(copy, random);   // a second change half the time, and when two cancelled each other out
         }
 
         copy.Normalize();
+        LimitNotes(copy);
         if (SlideRange(source) is var (low, high) && source.Slide >= low && source.Slide <= high)
         {
             LimitPitch(copy);   // an original that wraps round does it on purpose
@@ -166,42 +158,63 @@ public static class SoundGenerator
 
     private static SoundEffect Explosion(Random r)
     {
-        var effect = new SoundEffect { Note = r.Next(28, 50) };
-        var wave = new List<WaveStep>();
-        for (var i = r.Next(4); i > 0; i--)
+        var effect = new SoundEffect { Note = r.Next(28, 54) };
+        var ins = effect.Instrument;
+        WaveStep Noise(int note) => new() { Wave = SidWave.Noise, Note = note };
+        WaveStep Low(int note) => new() { Wave = Pick(r, SidWave.Pulse, SidWave.Saw, SidWave.Triangle), Note = note };
+        ins.PulseStart = r.Next(0x200, 0x801);
+        switch (r.Next(6))
         {
-            wave.Add(new WaveStep { Wave = SidWave.Noise, Note = r.Next(8, 28) });
+            case 0:
+                // Boom: a few bright frames, then noise that sinks.
+                ins.Wave = [.. Enumerable.Range(0, r.Next(1, 5)).Select(_ => Noise(r.Next(8, 28))), Noise(0)];
+                break;
+            case 1:
+                // Rumble: the noise flickers between a few pitches.
+                ins.Wave = [Noise(r.Next(8, 28)), .. Enumerable.Range(0, r.Next(2, 6)).Select(_ => Noise(r.Next(-12, 13)))];
+                ins.WaveLoop = 1;
+                break;
+            case 2:
+                // Grit: noise and a low tone in turn, rough and electric.
+                ins.Wave = [Noise(r.Next(8, 28)), Low(r.Next(-12, 1)), Noise(r.Next(0, 13))];
+                ins.WaveLoop = r.Next(2);
+                if (Chance(r, 50))
+                {
+                    ins.Wave.Add(Noise(r.Next(-7, 8)));
+                }
+
+                break;
+            case 3:
+                // Shatter: noise that starts high and tumbles down step by step.
+                var from = r.Next(24, 42);
+                var steps = r.Next(6, 15);
+                ins.Wave = [.. Enumerable.Range(0, steps).Select(i => Noise((from * (steps - 1 - i) / (steps - 1)) + (i < steps - 1 ? r.Next(-4, 5) : 0)))];
+                break;
+            case 4:
+                // Two blasts: the second bright hit comes a few frames after the first.
+                ins.Wave = [Noise(24), .. Run(SidWave.Noise, [r.Next(-6, 1)], r.Next(5, 11)), Noise(r.Next(16, 30)), Noise(r.Next(6, 16)), Noise(0)];
+                break;
+            default:
+                // Thud: a click of noise, a low tone falling away, then rumble.
+                var tone = Low(0).Wave;
+                ins.Wave = [Noise(r.Next(8, 28)), .. Enumerable.Range(0, r.Next(3, 8)).Select(i => new WaveStep { Wave = tone, Note = -2 * i }), Noise(r.Next(-6, 7))];
+                break;
         }
 
+        // From a short bang to a long roar.
+        var size = r.Next(3);
         if (Chance(r, 40))
         {
-            wave.Add(new WaveStep { Wave = SidWave.Pulse, Note = r.Next(-12, 1) });
-        }
-
-        var body = wave.Count;
-        wave.Add(new WaveStep { Wave = SidWave.Noise });
-        if (Chance(r, 40))
-        {
-            // Rumble: the noise flickers between a few pitches.
-            for (var i = r.Next(1, 4); i > 0; i--)
-            {
-                wave.Add(new WaveStep { Wave = SidWave.Noise, Note = r.Next(-9, 10) });
-            }
-
-            effect.Instrument.WaveLoop = body;
-        }
-
-        effect.Instrument.Wave = wave;
-        if (Chance(r, 50))
-        {
-            Decaying(effect, r.Next(9, 11));
+            Decaying(effect, 8 + size);
         }
         else
         {
-            Held(effect, r.Next(4, 16), r.Next(10, 16), r.Next(9, 11));
+            Held(effect, r.Next(4, 10) + (size * r.Next(3, 9)), r.Next(9, 16), 8 + r.Next(Math.Max(1, size), 3));
         }
 
-        effect.Slide = -SlideTo(effect, Between(r, 0.3, 0.9));
+        // Most sink, a few swell upwards.
+        var slide = SlideTo(effect, Between(r, 0.2, 0.9));
+        effect.Slide = Chance(r, 15) ? slide : -slide;
         return effect;
     }
 
@@ -227,10 +240,51 @@ public static class SoundGenerator
         var wave = Pick(r, SidWave.Pulse, SidWave.Pulse, SidWave.Triangle, SidWave.Triangle, SidWave.Saw);
         var effect = Tone(r, wave);
         effect.Note = r.Next(60, 78);
-        int[] notes = Chance(r, 50) ? [0, Pick(r, 4, 5, 7, 12)] : Pick(r, Chords);
-        effect.Instrument.Wave = Run(wave, notes, notes.Length == 2 ? r.Next(2, 6) : r.Next(1, 4));
-        var lead = effect.Instrument.Wave.Count;
-        Held(effect, lead + r.Next(1, 5), r.Next(9, 14), r.Next(8, 10));
+        var ins = effect.Instrument;
+        switch (r.Next(6))
+        {
+            case 0:
+                // Coin: a short note, then a higher one that rings.
+                ins.Wave = Run(wave, [0, Pick(r, 4, 5, 7, 12)], r.Next(2, 6));
+                break;
+            case 1:
+                // A chord going up.
+                ins.Wave = Run(wave, Pick(r, Chords), r.Next(1, 4));
+                break;
+            case 2:
+                // A hop: down and up, or up and back.
+                ins.Wave = Run(wave, Pick<int[]>(r, [12, 0, 12], [7, 0, 12], [0, 12, 7], [12, 7, 0], [0, 7, 0, 12], [4, 0, 7]), r.Next(1, 5));
+                break;
+            case 3:
+                // A trill between two notes that fades.
+                ins.Wave = Run(wave, [0, Pick(r, 3, 4, 5, 7, 12)], r.Next(1, 4));
+                ins.WaveLoop = 0;
+                break;
+            case 4:
+                // A chirp: one quick sweep up.
+                var rise = r.Next(1, 4);
+                ins.Wave = Run(wave, [.. Enumerable.Range(0, r.Next(5, 11)).Select(n => (n * rise) - 6)], 1);
+                break;
+            default:
+                // A sparkle: a few random notes from a chord, high up.
+                var chord = Pick(r, Chords);
+                ins.Wave = Run(wave, [.. Enumerable.Range(0, r.Next(4, 8)).Select(_ => Pick(r, chord) + (Chance(r, 40) ? 12 : 0))], r.Next(1, 3));
+                break;
+        }
+
+        if (Chance(r, 25))
+        {
+            // The last note in another waveform.
+            var last = ins.Wave[^1].Note;
+            var ring = Pick(r, SidWave.Pulse, SidWave.Triangle, SidWave.Saw);
+            for (var i = ins.Wave.Count - 1; i >= 0 && ins.Wave[i].Note == last; i--)
+            {
+                ins.Wave[i].Wave = ring;
+            }
+        }
+
+        var lead = ins.WaveLoop < 0 ? ins.Wave.Count : r.Next(6, 14);
+        Held(effect, lead + r.Next(1, 5), r.Next(9, 14), r.Next(7, 10));
         return effect;
     }
 
@@ -334,6 +388,15 @@ public static class SoundGenerator
         return notes.SelectMany(n => Enumerable.Range(0, frames).Select(_ => new WaveStep { Wave = wave, Note = n })).ToList();
     }
 
+    /// <summary>Keeps notes from going below C-0, where the player would wrap round to the highest note.</summary>
+    private static void LimitNotes(SoundEffect effect)
+    {
+        foreach (var step in effect.Instrument.Wave.Where(w => !w.Absolute))
+        {
+            step.Note = Math.Max(step.Note, -effect.Note);
+        }
+    }
+
     /// <summary>Reduces the vibrato and the slide where they would wrap the pitch round.</summary>
     private static void LimitPitch(SoundEffect effect)
     {
@@ -367,33 +430,153 @@ public static class SoundGenerator
         return (low, high);
     }
 
-    /// <summary>Changes one interval of the wave program everywhere it is used, or stretches a sweep.</summary>
-    private static void MutateNotes(Instrument ins, Random random)
+    /// <summary>Makes one change that can be heard in the tone: the waveform, the pulse, or the pattern of notes.</summary>
+    private static void MutateTone(SoundEffect effect, Random random)
     {
-        var relative = ins.Wave.Where(w => !w.Absolute && w.Note != 0).ToList();
-        var notes = relative.Select(w => w.Note).Distinct().ToList();
-        if (notes.Count == 0)
+        // Not every change is possible for every effect (there may be no pulse, or only one note), so this tries until one is.
+        var before = Tone(effect.Instrument);
+        for (var attempt = 0; attempt < 50 && Tone(effect.Instrument) == before; attempt++)
         {
-            return;
-        }
-
-        if (notes.All(n => ChordNotes.Contains(n)))
-        {
-            var old = Pick(random, [.. notes]);
-            var at = Array.IndexOf(ChordNotes, old);
-            var to = ChordNotes[at == ChordNotes.Length - 1 || (at > 1 && Chance(random, 50)) ? at - 1 : at + 1];
-            foreach (var step in relative.Where(w => w.Note == old))
+            switch (random.Next(5))
             {
-                step.Note = to;
+                case 0:
+                    SwapWaveform(effect.Instrument, random);
+                    break;
+                case 1:
+                    MutatePulse(effect.Instrument, random);
+                    break;
+                default:
+                    MutatePattern(effect, random);
+                    break;
             }
 
+            effect.Instrument.Normalize();
+        }
+    }
+
+    private static string Tone(Instrument ins) =>
+        string.Join(',', ins.Wave.Select(w => $"{w.Wave}:{w.Note}:{w.Absolute}")) + $"/{ins.WaveLoop}/{ins.PulseStart}/{ins.PulseSpeed}";
+
+    /// <summary>Moves the pulse width far enough to hear (thin and nasal, or full), and sometimes starts or stops its sweep.</summary>
+    private static void MutatePulse(Instrument ins, Random random)
+    {
+        if (!ins.Wave.Any(w => w.Wave.HasFlag(SidWave.Pulse)))
+        {
             return;
         }
 
-        var stretch = Between(random, 0.75, 1.3);
-        foreach (var step in relative)
+        var move = random.Next(0x200, 0x500);
+        ins.PulseStart = ins.PulseStart + move > 0xe00 || (ins.PulseStart - move >= 0x100 && Chance(random, 50)) ? ins.PulseStart - move : ins.PulseStart + move;
+        if (Chance(random, 50))
         {
-            step.Note = (int)Math.Round(step.Note * stretch);
+            ins.PulseSpeed = ins.PulseSpeed != 0 && Chance(random, 40) ? 0 : random.Next(16, 120);
+        }
+    }
+
+    /// <summary>A note of a wave program and the number of frames it is held for.</summary>
+    private sealed record PatternNote(WaveStep Step, int Frames);
+
+    /// <summary>Changes the wave program as a pattern of notes: their pitches, order, number and speed, or whether they repeat.</summary>
+    private static void MutatePattern(SoundEffect effect, Random random)
+    {
+        var ins = effect.Instrument;
+        var steps = ins.Wave.Count;
+        var notes = new List<PatternNote>();
+        var loop = -1;
+        for (var i = 0; i < steps; i++)
+        {
+            var same = i > 0 && i != ins.WaveLoop && ins.Wave[i].Wave == ins.Wave[i - 1].Wave
+                && ins.Wave[i].Note == ins.Wave[i - 1].Note && ins.Wave[i].Absolute == ins.Wave[i - 1].Absolute;
+            if (same)
+            {
+                notes[^1] = notes[^1] with { Frames = notes[^1].Frames + 1 };
+                continue;
+            }
+
+            notes.Add(new PatternNote(ins.Wave[i].Clone(), 1));
+            loop = i == ins.WaveLoop ? notes.Count - 1 : loop;
+        }
+
+        var at = random.Next(notes.Count);
+        switch (random.Next(notes.Count == 1 ? 2 : 7))
+        {
+            case 0:
+                // One more note, a chord interval away, somewhere in the pattern.
+                var step = notes[at].Step.Clone();
+                step.Note += (step.Wave == SidWave.Noise ? random.Next(8, 25) : Pick(random, 3, 4, 5, 7, 12)) * (Chance(random, 60) ? 1 : -1);
+                if (at == notes.Count - 1 && notes[at].Frames == 1 && loop < 0)
+                {
+                    notes[at] = notes[at] with { Frames = random.Next(2, 5) };   // the last note was held to the end; now another follows
+                }
+
+                notes.Insert(at + 1, new PatternNote(step, notes[at].Frames));
+                loop = loop > at ? loop + 1 : loop;
+                break;
+            case 1:
+                // A short click or thump in front.
+                var noise = notes[0].Step.Wave == SidWave.Noise;
+                notes.Insert(0, new PatternNote(new WaveStep { Wave = noise ? SidWave.Pulse : SidWave.Noise, Note = noise ? random.Next(-12, 1) : random.Next(5, 25) }, 1));
+                loop = loop >= 0 ? loop + 1 : loop;
+                break;
+            case 2 when notes.Count > 2:
+                notes.RemoveAt(at);
+                loop = Math.Min(loop > at ? loop - 1 : loop, notes.Count - 1);
+                break;
+            case 3:
+                // Other intervals: a chord note moves to a neighbour, and a sweep gets steeper or shallower.
+                if (notes.Count <= 5)
+                {
+                    var moved = notes[at].Step;
+                    var index = Array.IndexOf(ChordNotes, moved.Note);
+                    moved.Note = moved.Wave == SidWave.Noise ? moved.Note + (random.Next(8, 21) * (Chance(random, 50) ? 1 : -1))   // small steps are hard to hear in noise
+                        : index < 0 || moved.Absolute ? moved.Note + Pick(random, -5, -3, 3, 5)
+                        : ChordNotes[index == ChordNotes.Length - 1 || (index > 0 && Chance(random, 50)) ? index - 1 : index + 1];
+                }
+                else
+                {
+                    var stretch = Chance(random, 50) ? Between(random, 0.5, 0.8) : Between(random, 1.25, 1.7);
+                    foreach (var n in notes.Where(n => !n.Step.Absolute))
+                    {
+                        n.Step.Note = (int)Math.Round(n.Step.Note * stretch);
+                    }
+                }
+
+                break;
+            case 4:
+                var other = (at + random.Next(1, notes.Count)) % notes.Count;
+                (notes[at], notes[other]) = (notes[other], notes[at]);
+                break;
+            case 5:
+                // Twice as fast or as slow.
+                var slower = Chance(random, 50);
+                notes = notes.Select(n => n with { Frames = slower ? n.Frames * 2 : (n.Frames + 1) / 2 }).ToList();
+                break;
+            default:
+                // Repeat to the end, or play once and hold the last note.
+                loop = loop < 0 ? 0 : -1;
+                break;
+        }
+
+        var room = Math.Max(steps, MaxWaveSteps);
+        while (notes.Sum(n => n.Frames) > room)
+        {
+            var longest = notes.FindIndex(n => n.Frames == notes.Max(m => m.Frames));
+            if (notes[longest].Frames == 1)
+            {
+                return;   // no space, so nothing changes
+            }
+
+            notes[longest] = notes[longest] with { Frames = notes[longest].Frames - 1 };
+        }
+
+        ins.Wave = notes.SelectMany(n => Enumerable.Range(0, n.Frames).Select(_ => n.Step.Clone())).ToList();
+        ins.WaveLoop = loop < 0 ? -1 : notes.Take(loop).Sum(n => n.Frames);
+        var added = ins.Wave.Count - steps;
+        if (added > 0 && ins.WaveLoop < 0)
+        {
+            // Leave time to hear the longer pattern.
+            effect.GateFrames += added;
+            effect.LengthFrames += added;
         }
     }
 
