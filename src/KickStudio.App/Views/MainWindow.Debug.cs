@@ -115,6 +115,13 @@ public partial class MainWindow
 
     private async Task StartDebuggingAsync()
     {
+        if (_project is { Language.CanDebug: false })
+        {
+            // BASIC V2 runs in the C64's own interpreter, so there is no code of ours to stop in.
+            await RunAsync();
+            return;
+        }
+
         if (await BuildAsync() is not { Success: true } || _project is null)
         {
             return;

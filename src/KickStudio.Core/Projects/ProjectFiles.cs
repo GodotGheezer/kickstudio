@@ -46,6 +46,9 @@ public static partial class ProjectFiles
 {
     public static readonly string[] SourceExtensions = [".asm", ".s", ".inc", ".a"];
 
+    /// <summary>Everything the code editor opens: Kick Assembler source and the other languages' files.</summary>
+    public static bool IsCode(string path) => IsSource(path) || Languages.ProjectLanguage.ForFile(path) != Languages.ProjectLanguage.KickAssembler;
+
     public static readonly string[] AssetExtensions =
         [.. AssetLabels.Extensions, SoundBank.Extension, Song.Extension];
 

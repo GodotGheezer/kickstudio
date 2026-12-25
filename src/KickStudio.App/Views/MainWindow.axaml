@@ -11,6 +11,7 @@
     <Menu DockPanel.Dock="Top">
       <MenuItem Header="_File">
         <MenuItem Header="_New Project..." Click="OnNewProject" InputGesture="Ctrl+Shift+N" />
+        <MenuItem Header="New _BASIC V2 Project..." Click="OnNewBasicProject" />
         <MenuItem Header="_Open Project..." Click="OnOpenProject" InputGesture="Ctrl+Shift+O" />
         <MenuItem x:Name="RecentMenu" Header="_Recent Projects" />
         <MenuItem Header="New _File..." Click="OnNewFile" InputGesture="Ctrl+N" />

@@ -12,6 +12,7 @@ Phases 1 to 4 (the code loop, the debugger, the graphics editors, and sound and 
 | --- | --- | --- |
 | Projects and building | A project folder with a `kickstudio.json` manifest and Debug/Release profiles. Fast builds in a warm Kick Assembler JVM, to a PRG, a D64 disk image or a CRT cartridge (each profile can have its own), with the C64 model, SID chip and REU chosen per project | [Projects](src/KickStudio.App/Help/projects.md) |
 | Code editor | Kick Assembler 5.x highlighting and completion, including the names your assets generate, and error checking while you type | [Code editor](src/KickStudio.App/Help/code-editor.md) |
+| BASIC V2 | `.bas` programs, tokenized for the C64's own BASIC, with error checking while you type | [BASIC V2](src/KickStudio.App/Help/basic-v2.md) |
 | Debugger | Run in VICE (F5) with breakpoints, `.break` and `.watch`, stepping, registers, a memory viewer and a memory map | [Debugging](src/KickStudio.App/Help/debugging.md) |
 | Sprites | Hires and multicolour sprites, animations, big and layered objects, PNG import, and a multiplexer for 24 sprites | [Sprites](src/KickStudio.App/Help/sprites.md) |
 | Charsets | Hires, multicolour and ECM charsets, with ROM font, `.bin` and PNG import | [Charsets](src/KickStudio.App/Help/charsets.md) |

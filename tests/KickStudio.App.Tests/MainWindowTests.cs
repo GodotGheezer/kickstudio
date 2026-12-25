@@ -59,6 +59,29 @@ public class MainWindowTests
     }
 
     [AvaloniaFact]
+    public void BasicProjectsOpenWithTheirOwnHighlightingAndHelp()
+    {
+        var dir = Directory.CreateTempSubdirectory("kickstudio-app-").FullName;
+        try
+        {
+            KickProject.Create(dir, "demo", KickStudio.Core.Languages.ProjectLanguage.BasicV2);
+            var window = new MainWindow();
+            window.Show();
+            window.TryOpenProject(dir);
+
+            Assert.Contains("PRINT", window.Editor.Document.Text);
+            Assert.Contains(ProjectFileRow.ForFile(Path.Combine("src", "main.bas")), (IEnumerable<ProjectFileRow>)window.FileList.ItemsSource!);
+            Assert.Equal("basic-v2.md", window.ContextHelpPage());
+            window.Editor.TextArea.PerformTextInput("st");
+            Assert.Null(window.Completion);
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [AvaloniaFact]
     public void MemoryMapListsOverlapsBetweenSegmentsInOneLine()
     {
         var window = new MainWindow();
