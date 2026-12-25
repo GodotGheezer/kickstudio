@@ -1071,6 +1071,71 @@ public class MainWindowTests
     }
 
     [AvaloniaFact]
+    public void GeneratedSoundsPlayMutateAndGoIntoTheBank()
+    {
+        var path = Path.Combine(Directory.CreateTempSubdirectory("kickstudio-app-").FullName, "sfx.sound.json");
+        try
+        {
+            var editor = new KickStudio.App.Sound.SoundEditorView(path);
+            var window = new Window { Content = editor, Width = 1000, Height = 700 };
+            window.Show();
+            editor.ShowGenerator(true);
+            var generator = editor.Generator;
+            Assert.True(generator.IsVisible);
+
+            // Each click makes another try and plays it, without touching the bank.
+            generator.Generate(KickStudio.Core.Sound.GeneratedSound.Laser);
+            generator.Generate(KickStudio.Core.Sound.GeneratedSound.Laser);
+            Assert.Equal(["Laser 1", "Laser 2"], generator.Tries.Select(t => t.Label));
+            Assert.Contains(editor.TryPreview.RenderFrames(6), s => Math.Abs((int)s) > 300);
+            Assert.False(editor.IsDirty);
+
+            // A variation is a new try; the one it came from stays.
+            generator.Select(0);
+            var original = System.Text.Json.JsonSerializer.Serialize(generator.Tries[0].Effect);
+            generator.MutateCurrent();
+            Assert.Equal("Laser 3", generator.Current!.Label);
+            Assert.Equal(original, System.Text.Json.JsonSerializer.Serialize(generator.Tries[0].Effect));
+
+            // Adding puts a copy after the chosen effect, under a name the bank doesn't have yet.
+            generator.Add();
+            generator.Add();
+            Assert.Equal(["shoot", "laser", "laser2", "explosion", "pickup"], editor.Bank.Effects.Select(e => e.Name));
+            Assert.NotSame(generator.Current.Effect, editor.Bank.Effects[1]);
+            Assert.True(editor.IsDirty);
+            editor.Undo();
+            Assert.Equal(4, editor.Bank.Effects.Count);
+
+            // Variations of an effect in the bank leave it alone until they are added.
+            editor.Select(0);
+            var bank = editor.Bank.ToJson();
+            generator.MutateBankEffect();
+            Assert.Equal("shoot 1", generator.Current.Label);
+            Assert.Equal(bank, editor.Bank.ToJson());
+            generator.Add();
+            Assert.Equal("shoot2", editor.Bank.Effects[1].Name);
+
+            // A full bank says so instead of failing.
+            editor.Bank.Effects.AddRange(Enumerable.Range(0, 4).Select(i => new KickStudio.Core.Sound.SoundEffect
+            {
+                Instrument = new() { Wave = Enumerable.Range(0, i == 3 ? 40 : 64).Select(n => new KickStudio.Core.Sound.WaveStep { Note = n - i }).ToList() },
+            }));
+            while (editor.InfoText?.StartsWith("The bank is full", StringComparison.Ordinal) != true && editor.Bank.Effects.Count < 60)
+            {
+                generator.Generate(KickStudio.Core.Sound.GeneratedSound.PowerUp);
+                generator.Add();
+            }
+
+            Assert.StartsWith("The bank is full", editor.InfoText);
+            window.Close();
+        }
+        finally
+        {
+            Directory.Delete(Path.GetDirectoryName(path)!, true);
+        }
+    }
+
+    [AvaloniaFact]
     public void ASecondSongShowsItsNameInTheTuneConstants()
     {
         var dir = Directory.CreateTempSubdirectory("kickstudio-app-").FullName;

@@ -30,6 +30,9 @@ public sealed class SoundEditorView : UserControl, IAssetEditor
     private readonly ToggleButton _hold = new() { Content = "Hold", Margin = new Thickness(0, 2, 6, 2) };
     private readonly TextBlock _info = new() { Opacity = 0.75, Margin = new Thickness(8, 4), TextWrapping = Avalonia.Media.TextWrapping.Wrap };
     private readonly InstrumentPanel _instrument = new();
+    private readonly SoundGeneratorPanel _generator = new() { IsVisible = false };
+    private readonly ToggleButton _generate = new() { Content = "Generate", Margin = new Thickness(0, 2, 6, 2) };
+    private readonly SoundPreview _tryPreview = new(SoundTables.Compile(null, []));
     private readonly List<string> _undo = [];
     private readonly List<string> _redo = [];
     private SoundBank _bank;
@@ -54,6 +57,11 @@ public sealed class SoundEditorView : UserControl, IAssetEditor
 
     public SoundPreview Preview => _preview;
 
+    public SoundGeneratorPanel Generator => _generator;
+
+    /// <summary>Plays the generator's sounds, which aren't in the bank.</summary>
+    public SoundPreview TryPreview => _tryPreview;
+
     public int SelectedIndex => _list.SelectedIndex;
 
     public event Action? DirtyChanged;
@@ -75,6 +83,8 @@ public sealed class SoundEditorView : UserControl, IAssetEditor
         actions.Children.Add(_hold);
         actions.Children.Add(_autoPlay);
         actions.Children.Add(new Separator { Width = 12 });
+        ToolTip.SetTip(_generate, "Make random lasers, jumps, explosions and more, and variations of your effects");
+        actions.Children.Add(_generate);
         actions.Children.Add(SoundUi.Button("New", "Add a sound effect", () => AddEffect(new SoundEffect { Name = "sfx" + (_bank.Effects.Count + 1) })));
         actions.Children.Add(SoundUi.Button("Duplicate", "Copy the effect", () =>
         {
@@ -121,8 +131,10 @@ public sealed class SoundEditorView : UserControl, IAssetEditor
         body.Children.Add(right);
         var root = new DockPanel();
         DockPanel.SetDock(actions, Dock.Top);
+        DockPanel.SetDock(_generator, Dock.Top);
         DockPanel.SetDock(_info, Dock.Bottom);
         root.Children.Add(actions);
+        root.Children.Add(_generator);
         root.Children.Add(_info);
         root.Children.Add(body);
         return root;
@@ -141,6 +153,9 @@ public sealed class SoundEditorView : UserControl, IAssetEditor
                 _preview.ReleaseHeldEffects();
             }
         };
+        _generate.IsCheckedChanged += (_, _) => _generator.IsVisible = _generate.IsChecked == true;
+        _generator.PlayRequested += PlayTry;
+        _generator.AddRequested += AddGenerated;
         _list.SelectionChanged += (_, _) =>
         {
             if (!_updating)
@@ -168,7 +183,15 @@ public sealed class SoundEditorView : UserControl, IAssetEditor
 
             if (e.Key == Key.Space)
             {
-                PlayCurrent();
+                if (_generator.IsKeyboardFocusWithin && _generator.Current is not null)
+                {
+                    _generator.PlayCurrent();
+                }
+                else
+                {
+                    PlayCurrent();
+                }
+
                 e.Handled = true;
             }
             else if (e.Key == Key.Escape)
@@ -189,7 +212,7 @@ public sealed class SoundEditorView : UserControl, IAssetEditor
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
-        if (ReferenceEquals(AudioOutput.Shared.Source, _preview))
+        if (ReferenceEquals(AudioOutput.Shared.Source, _preview) || ReferenceEquals(AudioOutput.Shared.Source, _tryPreview))
         {
             AudioOutput.Shared.Source = null;
         }
@@ -199,6 +222,7 @@ public sealed class SoundEditorView : UserControl, IAssetEditor
     {
         if (_list.SelectedIndex >= 0)
         {
+            _tryPreview.Silence();
             AudioOutput.Shared.Source = _preview;
             if (_hold.IsChecked == true)
             {
@@ -215,12 +239,57 @@ public sealed class SoundEditorView : UserControl, IAssetEditor
 
     internal void Select(int index) => _list.SelectedIndex = index;
 
+    internal void ShowGenerator(bool on) => _generate.IsChecked = on;
+
+    internal string? InfoText => _info.Text;
+
     internal bool IsHolding => _hold.IsChecked == true;
 
     private void StopPlaying()
     {
         _hold.IsChecked = false;
         _preview.Silence();
+        _tryPreview.Silence();
+    }
+
+    private void PlayTry(SoundEffect effect)
+    {
+        StopPlaying();
+        _tryPreview.Reload(SoundTables.Compile(null, [new SoundBank { Effects = [effect] }]));
+        AudioOutput.Shared.Source = _tryPreview;
+        _tryPreview.PlayEffect(0);
+    }
+
+    private void AddGenerated(SoundEffect effect)
+    {
+        effect.Name = effect.Instrument.Name = UnusedName(effect.Name);
+        try
+        {
+            SoundTables.Compile(null, [new SoundBank { Effects = [.. _bank.Effects, effect] }]);
+        }
+        catch (InvalidDataException ex)
+        {
+            _info.Text = "The bank is full. " + ex.Message;
+            return;
+        }
+
+        AddEffect(effect);
+        _info.Text = $"Added {_list.SelectedItem}. " + _info.Text;
+    }
+
+    /// <summary>The name, with a number after it if the bank already has an effect with that label.</summary>
+    private string UnusedName(string name)
+    {
+        var used = AssetNames.UniqueIdentifiers(_bank.Effects.Select(e => e.Name)).ToHashSet();
+        var stem = name.TrimEnd('0', '1', '2', '3', '4', '5', '6', '7', '8', '9');
+        stem = stem.Length == 0 ? name : stem;
+        var candidate = name;
+        for (var n = 2; used.Contains(AssetNames.Identifier(candidate)); n++)
+        {
+            candidate = stem + n.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        return candidate;
     }
 
     private void FillList(int select)
@@ -255,6 +324,7 @@ public sealed class SoundEditorView : UserControl, IAssetEditor
         }
 
         _instrument.Load(e?.Instrument);
+        _generator.SetBankEffect(e, _list.SelectedItem as string);
         _updating = false;
         ShowInfo();
     }

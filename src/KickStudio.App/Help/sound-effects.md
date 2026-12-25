@@ -16,6 +16,21 @@ Each effect is an instrument played on one SID voice for a set number of frames.
 | Slide | Pitch change per frame: positive slides up, negative down. Lasers and falling bombs |
 | Priority | An effect only cuts off a playing effect on its voice with the same or a lower priority |
 
+## Generating effects
+
+Click **Generate** to make effects at random, as a starting point or ready to use:
+
+1. Click a kind of sound: **Laser**, **Explosion**, **Jump**, **Pickup**, **Power-up**, **Hit** or **Blip** (for menus). Each click makes a new one and plays it.
+2. Every sound you make stays in the list, up to the last 50. Click one to hear it again.
+3. When you like one, click **Mutate** for variations of it. Each one is a small change to the sound you chose.
+4. Click **Add to Bank** to save it. It becomes a normal effect that you can rename and edit.
+
+**Mutate SFX_NAME** makes variations of the effect chosen in the bank, whether you generated it or made it yourself. The effect doesn't change until you add a variation, which goes in as a new effect.
+
+- Only the sounds you add are saved. The list is gone when you close the editor.
+- Generated effects use voice 3, and never use the filter, sync or ring modulation, because those depend on what the music is playing. You can add them by hand afterwards.
+- Generated wave programs have 1 to 16 steps. All of a game's instruments and effects share 256 steps.
+
 ## The instrument
 
 The same instrument panel is used in the [tracker](tracker.md):
@@ -29,7 +44,7 @@ The same instrument panel is used in the [tracker](tracker.md):
 
 ## Playing
 
-- **Space** plays the effect, **Esc** silences it. With **Play on change** on, every change plays at once.
+- **Space** plays the effect (or the generated sound, if you just used the generator), **Esc** silences it. With **Play on change** on, every change plays at once.
 - **Hold** keeps the effect sounding, as `sfx_hold` does in a game. Click it again to hear the release.
 - Sound comes from KickStudio's built-in SID emulator, running a C# twin of the same player your game uses.
 - **Export WAV** saves the effect as a .wav file.
