@@ -75,6 +75,10 @@ public sealed class ProjectManifest
     /// <summary>What a build makes now: the active profile's own output type, or else the project's.</summary>
     public OutputFormat GetOutputFormat() => GetActiveProfile().Format ?? Target.Format;
 
+    /// <summary>What a build with the named profile makes.</summary>
+    public OutputFormat GetOutputFormat(string profileName) =>
+        Profiles.TryGetValue(profileName, out var profile) && profile.Format is { } format ? format : Target.Format;
+
     /// <summary>The cartridge type of a CRT build now: the active profile's own, or else the project's.</summary>
     public CartridgeType GetCartridgeType() => GetActiveProfile().Cartridge ?? Target.Cartridge;
 

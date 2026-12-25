@@ -11,8 +11,7 @@ namespace KickStudio.App.Views;
 /// <summary>Build > Project Options: entry and output, PRG/D64/CRT, the machine VICE emulates, and build profiles.</summary>
 public sealed class ProjectOptionsWindow : Window
 {
-    private static readonly string[] FormatNames = ["PRG program", "D64 disk image (autostarts from drive 8)", "CRT cartridge"];
-    private const string SameAsProject = "Same as the Output page";
+    private static readonly string[] FormatNames = ["PRG program", "D64 disk image", "CRT cartridge"];
     private static readonly CartridgeType[] Cartridges = Enum.GetValues<CartridgeType>();
 
     private readonly KickProject _project;
@@ -28,11 +27,10 @@ public sealed class ProjectOptionsWindow : Window
 
     private readonly TextBlock _libraryWarning = new() { Foreground = Brushes.OrangeRed, TextWrapping = TextWrapping.Wrap, FontSize = 12 };
 
-    private readonly ComboBox _format = new() { ItemsSource = FormatNames, HorizontalAlignment = HorizontalAlignment.Stretch };
+    private readonly StackPanel _outputs = new() { Spacing = 6 };
     private readonly TextBox _diskName = new() { PlaceholderText = "Project name", MaxLength = 16 };
     private readonly TextBox _diskId = new() { MaxLength = 2, Width = 60, HorizontalAlignment = HorizontalAlignment.Left };
     private readonly TextBox _diskFiles = Lines("More files for the disk, one per line, e.g. build/level1.prg");
-    private readonly ComboBox _cartridge = new() { ItemsSource = Cartridges.Select(CartridgeLabel).ToArray(), HorizontalAlignment = HorizontalAlignment.Stretch };
     private readonly TextBox _cartName = new() { PlaceholderText = "Project name", MaxLength = 31 };
     private readonly StackPanel _diskPanel = new() { Spacing = 6 };
     private readonly StackPanel _cartPanel = new() { Spacing = 6 };
@@ -45,10 +43,6 @@ public sealed class ProjectOptionsWindow : Window
 
     private readonly ComboBox _profile = new() { HorizontalAlignment = HorizontalAlignment.Stretch };
     private readonly CheckBox _active = new() { Content = "Use this profile for builds" };
-    private readonly ComboBox _profileFormat = new() { ItemsSource = FormatNames.Prepend(SameAsProject).ToArray(), HorizontalAlignment = HorizontalAlignment.Stretch };
-    private readonly ComboBox _profileCartridge = new() { ItemsSource = Cartridges.Select(CartridgeLabel).Prepend(SameAsProject).ToArray(), HorizontalAlignment = HorizontalAlignment.Stretch };
-    private readonly StackPanel _profileCartPanel = new() { Spacing = 6 };
-    private readonly TextBlock _profileCartHelp = Help(string.Empty);
     private readonly TextBox _defines = new() { PlaceholderText = "e.g. DEBUG CHEATS" };
     private readonly TextBox _kickArgs = new() { PlaceholderText = "e.g. -bytedumpfile dump.txt" };
     private readonly TextBox _viceArgs = new() { PlaceholderText = "e.g. -warp" };
@@ -62,6 +56,13 @@ public sealed class ProjectOptionsWindow : Window
         if (_profiles.Count == 0)
         {
             _profiles["Debug"] = new BuildProfile();
+        }
+
+        // Every profile shows a type of its own. One from an older project file starts with the project's.
+        foreach (var profile in _profiles.Values)
+        {
+            profile.Format ??= m.Target.Format;
+            profile.Cartridge ??= m.Target.Cartridge;
         }
 
         _profileName = _profiles.ContainsKey(m.ActiveProfile) ? m.ActiveProfile : _profiles.Keys.First();
@@ -80,11 +81,9 @@ public sealed class ProjectOptionsWindow : Window
         _libraries.Text = string.Join('\n', m.LibraryDirectories);
 
         var t = m.Target;
-        _format.SelectedIndex = (int)t.Format;
         _diskName.Text = t.DiskName;
         _diskId.Text = t.DiskId;
         _diskFiles.Text = string.Join('\n', t.DiskFiles);
-        _cartridge.SelectedIndex = Array.IndexOf(Cartridges, t.Cartridge);
         _cartName.Text = t.CartridgeName;
 
         _machine.ItemsSource = new[] { "VICE's own setting" }.Concat(TargetSettings.Machines.Select(x => x.Name)).ToArray();
@@ -131,10 +130,6 @@ public sealed class ProjectOptionsWindow : Window
                 UpdateLibraryWarning();
             }
         };
-        _format.SelectionChanged += (_, _) => UpdateOutput();
-        _cartridge.SelectionChanged += (_, _) => UpdateOutput();
-        _profileFormat.SelectionChanged += (_, _) => OnProfileOutputChanged();
-        _profileCartridge.SelectionChanged += (_, _) => OnProfileOutputChanged();
         _machine.SelectionChanged += (_, _) => UpdateViceLine();
         _sid.SelectionChanged += (_, _) => UpdateViceLine();
         _reu.SelectionChanged += (_, _) => UpdateViceLine();
@@ -151,6 +146,7 @@ public sealed class ProjectOptionsWindow : Window
             if (!_loadingProfile && _active.IsChecked == true)
             {
                 ActiveProfile = _profileName;
+                ShowOutputs();
             }
 
             _active.IsEnabled = _active.IsChecked != true;
@@ -169,22 +165,23 @@ public sealed class ProjectOptionsWindow : Window
 
     // ----- Tests -----
 
-    internal void SetFormat(OutputFormat format) => _format.SelectedIndex = (int)format;
-
-    internal void SetCartridge(CartridgeType type) => _cartridge.SelectedIndex = Array.IndexOf(Cartridges, type);
-
-    /// <summary>Picks the shown profile's output type and cartridge type (null: same as the Output page).</summary>
-    internal void SetProfileOutput(OutputFormat? format, CartridgeType? cartridge = null)
+    /// <summary>Picks a profile's output type, and its cartridge type unless that is null, in its row on the Output page.</summary>
+    internal void SetOutput(string profile, OutputFormat format, CartridgeType? cartridge = null)
     {
-        _profileFormat.SelectedIndex = format is { } f ? 1 + (int)f : 0;
-        _profileCartridge.SelectedIndex = cartridge is { } c ? 1 + Array.IndexOf(Cartridges, c) : 0;
+        var row = _outputs.Children.OfType<Control>().Single(c => (string?)c.Tag == profile);
+        var boxes = ((Grid)row).Children.OfType<ComboBox>().ToList();
+        boxes[0].SelectedIndex = (int)format;
+        if (cartridge is { } type)
+        {
+            boxes[1].SelectedIndex = Array.IndexOf(Cartridges, type);
+        }
     }
+
+    internal IReadOnlyList<string?> OutputRowsForTest => _outputs.Children.Select(c => (string?)c.Tag).ToList();
 
     internal void SelectProfileForTest(string name) => _profile.SelectedItem = name;
 
-    internal OutputFormat? ProfileFormatForTest => ReadProfileFormat();
-
-    internal bool ProfileCartPanelVisible => _profileCartPanel.IsVisible;
+    internal OutputFormat? ProfileFormatForTest(string name) => _profiles[name].Format;
 
     internal void SetMachine(string id, int sidIndex, int reuKb)
     {
@@ -243,8 +240,8 @@ public sealed class ProjectOptionsWindow : Window
     private Control BuildOutput()
     {
         var panel = new StackPanel { Spacing = 6 };
-        panel.Children.Add(Field("Build makes", _format));
-        panel.Children.Add(Help("Every build writes the .prg. With D64 or CRT it is also packed into a disk or cartridge image in the output folder, and Run and Debug start that image in VICE. A profile can make something else: choose it on the Profiles page."));
+        panel.Children.Add(Field("Each profile makes", _outputs));
+        panel.Children.Add(Help("Every build writes the .prg. With D64 or CRT it is also packed into a disk or cartridge image in the output folder, and Run and Debug start that image in VICE. Switch profiles above the file list or in Build > Profile."));
 
         _diskPanel.Children.Add(Field("Disk name", _diskName));
         _diskPanel.Children.Add(Field("Disk ID", _diskId));
@@ -252,7 +249,6 @@ public sealed class ProjectOptionsWindow : Window
         _diskPanel.Children.Add(Help("The program is the first file, so LOAD\"*\",8,1 and VICE's autostart run it. Extra files are written after it under their own names, for loaders and level data."));
         panel.Children.Add(_diskPanel);
 
-        _cartPanel.Children.Add(Field("Cartridge type", _cartridge));
         _cartPanel.Children.Add(Field("Cartridge name", _cartName));
         _cartPanel.Children.Add(_cartHelp);
         panel.Children.Add(_cartPanel);
@@ -277,11 +273,6 @@ public sealed class ProjectOptionsWindow : Window
         var panel = new StackPanel { Spacing = 6 };
         panel.Children.Add(Field("Profile", _profile));
         panel.Children.Add(_active);
-        panel.Children.Add(Field("Build makes", _profileFormat));
-        _profileCartPanel.Children.Add(Field("Cartridge type", _profileCartridge));
-        _profileCartPanel.Children.Add(_profileCartHelp);
-        panel.Children.Add(_profileCartPanel);
-        panel.Children.Add(Help("Disk and cartridge names, the disk ID and extra files are on the Output page."));
         panel.Children.Add(Field("Defines (#if symbols, separated by spaces)", _defines));
         panel.Children.Add(Field("Extra Kick Assembler arguments", _kickArgs));
         panel.Children.Add(Field("Extra VICE arguments (after the Machine settings, so they win)", _viceArgs));
@@ -294,7 +285,7 @@ public sealed class ProjectOptionsWindow : Window
         row.Children.Add(add);
         row.Children.Add(remove);
         panel.Children.Add(row);
-        panel.Children.Add(Help("A new profile starts as a copy of the one shown. Switch profiles for builds in Build > Profile."));
+        panel.Children.Add(Help("What each profile makes is on the Output page. A new profile starts as a copy of the one shown. Switch profiles above the file list or in Build > Profile."));
         return panel;
     }
 
@@ -308,36 +299,58 @@ public sealed class ProjectOptionsWindow : Window
         _libraryWarning.IsVisible = problems.Count > 0;
     }
 
+    /// <summary>One row per profile on the Output page: its name, what it makes and, for a CRT, the cartridge type.</summary>
+    private void ShowOutputs()
+    {
+        _outputs.Children.Clear();
+        foreach (var (name, profile) in _profiles)
+        {
+            var label = new TextBlock
+            {
+                Text = name == ActiveProfile ? $"{name} (in use)" : name,
+                VerticalAlignment = VerticalAlignment.Center,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+            };
+            var format = new ComboBox { ItemsSource = FormatNames, SelectedIndex = (int)profile.Format!.Value, HorizontalAlignment = HorizontalAlignment.Stretch };
+            var cartridge = new ComboBox
+            {
+                ItemsSource = Cartridges.Select(CartridgeLabel).ToArray(),
+                SelectedIndex = Array.IndexOf(Cartridges, profile.Cartridge!.Value),
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                IsVisible = profile.Format == OutputFormat.Crt,
+            };
+            format.SelectionChanged += (_, _) =>
+            {
+                profile.Format = (OutputFormat)Math.Max(0, format.SelectedIndex);
+                cartridge.IsVisible = profile.Format == OutputFormat.Crt;
+                UpdateOutput();
+            };
+            cartridge.SelectionChanged += (_, _) =>
+            {
+                profile.Cartridge = Cartridges[Math.Max(0, cartridge.SelectedIndex)];
+                UpdateOutput();
+            };
+            var row = new Grid { Tag = name, ColumnDefinitions = new ColumnDefinitions("140,*,1.4*"), ColumnSpacing = 8 };
+            Grid.SetColumn(format, 1);
+            Grid.SetColumn(cartridge, 2);
+            row.Children.Add(label);
+            row.Children.Add(format);
+            row.Children.Add(cartridge);
+            _outputs.Children.Add(row);
+        }
+
+        UpdateOutput();
+    }
+
     private void UpdateOutput()
     {
-        var format = (OutputFormat)Math.Max(0, _format.SelectedIndex);
-
-        // A profile that makes a disk or cartridge uses the settings here too.
-        _diskPanel.IsVisible = Makes(format, OutputFormat.D64);
-        _cartPanel.IsVisible = Makes(format, OutputFormat.Crt);
-        var cart = Cartridges[Math.Max(0, _cartridge.SelectedIndex)];
-        _cartHelp.Text = CartridgeHelp(cart);
-
-        _profileCartPanel.IsVisible = (ReadProfileFormat() ?? format) == OutputFormat.Crt;
-        _profileCartHelp.Text = CartridgeHelp(ReadProfileCartridge() ?? cart);
+        _diskPanel.IsVisible = AnyProfileMakes(OutputFormat.D64);
+        _cartPanel.IsVisible = AnyProfileMakes(OutputFormat.Crt);
+        _cartHelp.Text = string.Join("\n\n", _profiles.Values.Where(p => p.Format == OutputFormat.Crt)
+            .Select(p => p.Cartridge!.Value).Distinct().Select(c => $"{CartridgeLabel(c)}: {CartridgeHelp(c)}"));
     }
 
-    /// <summary>True when the project, or any of its profiles, makes this output type.</summary>
-    private bool Makes(OutputFormat projectFormat, OutputFormat wanted) =>
-        projectFormat == wanted || _profiles.Values.Any(p => p.Format == wanted);
-
-    private OutputFormat? ReadProfileFormat() => _profileFormat.SelectedIndex > 0 ? (OutputFormat)(_profileFormat.SelectedIndex - 1) : null;
-
-    private CartridgeType? ReadProfileCartridge() => _profileCartridge.SelectedIndex > 0 ? Cartridges[_profileCartridge.SelectedIndex - 1] : null;
-
-    private void OnProfileOutputChanged()
-    {
-        if (!_loadingProfile)
-        {
-            StoreProfile();
-            UpdateOutput();
-        }
-    }
+    private bool AnyProfileMakes(OutputFormat format) => _profiles.Values.Any(p => p.Format == format);
 
     private string CartridgeHelp(CartridgeType cart)
     {
@@ -354,11 +367,11 @@ public sealed class ProjectOptionsWindow : Window
 
     private TargetSettings ReadTarget() => new()
     {
-        Format = (OutputFormat)Math.Max(0, _format.SelectedIndex),
+        Format = _profiles[ActiveProfile].Format!.Value,
         DiskName = (_diskName.Text ?? string.Empty).Trim(),
         DiskId = (_diskId.Text ?? string.Empty).Trim(),
         DiskFiles = SplitLines(_diskFiles.Text),
-        Cartridge = Cartridges[Math.Max(0, _cartridge.SelectedIndex)],
+        Cartridge = _profiles[ActiveProfile].Format == OutputFormat.Crt ? _profiles[ActiveProfile].Cartridge!.Value : _project.Manifest.Target.Cartridge,
         CartridgeName = (_cartName.Text ?? string.Empty).Trim(),
         Machine = _machine.SelectedIndex > 0 ? TargetSettings.Machines[_machine.SelectedIndex - 1].Id : string.Empty,
         Sid = _sid.SelectedIndex switch { 1 => "6581", 2 => "8580", _ => string.Empty },
@@ -378,6 +391,7 @@ public sealed class ProjectOptionsWindow : Window
         _profile.SelectedItem = _profileName;
         _loadingProfile = false;
         ShowProfile();
+        ShowOutputs();
     }
 
     private void ShowProfile()
@@ -387,11 +401,9 @@ public sealed class ProjectOptionsWindow : Window
         _defines.Text = string.Join(' ', p.Defines);
         _kickArgs.Text = CommandLine.Join(p.KickArguments);
         _viceArgs.Text = CommandLine.Join(p.ViceArguments);
-        SetProfileOutput(p.Format, p.Cartridge);
         _active.IsChecked = _profileName == ActiveProfile;
         _active.IsEnabled = _profileName != ActiveProfile;
         _loadingProfile = false;
-        UpdateOutput();
         UpdateViceLine();
     }
 
@@ -402,8 +414,6 @@ public sealed class ProjectOptionsWindow : Window
             p.Defines = CommandLine.Split((_defines.Text ?? string.Empty).Replace(',', ' '));
             p.KickArguments = CommandLine.Split(_kickArgs.Text);
             p.ViceArguments = CommandLine.Split(_viceArgs.Text);
-            p.Format = ReadProfileFormat();
-            p.Cartridge = ReadProfileCartridge();
         }
     }
 
@@ -479,7 +489,7 @@ public sealed class ProjectOptionsWindow : Window
         {
             problem = "Enter an output folder.";
         }
-        else if (Makes(target.Format, OutputFormat.D64) && target.DiskId.Length != 2)
+        else if (AnyProfileMakes(OutputFormat.D64) && target.DiskId.Length != 2)
         {
             problem = "The disk ID needs two characters.";
         }
@@ -498,7 +508,12 @@ public sealed class ProjectOptionsWindow : Window
         m.LibraryDirectories = SplitLines(_libraries.Text);
         target.Normalize();
         m.Target = target;
-        m.Profiles = _profiles;
+        m.Profiles = _profiles.ToDictionary(p => p.Key, p =>
+        {
+            var profile = p.Value.Clone();
+            profile.Cartridge = profile.Format == OutputFormat.Crt ? profile.Cartridge : null;
+            return profile;
+        });
         m.ActiveProfile = ActiveProfile;
         _project.Save();
         Error.Text = string.Empty;

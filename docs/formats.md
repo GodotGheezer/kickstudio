@@ -27,7 +27,7 @@ KickStudio saves projects and assets as JSON, so scripts can read and write them
 | `activeProfile` | string | `"Debug"` | Name of the profile used to build |
 | `profiles` | object | Debug and Release | Profile name to profile, see below |
 
-A **profile** has `defines` (symbols passed with `-define`), `kickArguments` (extra Kick Assembler arguments) and `viceArguments` (extra VICE arguments, added after the machine's own). Each is a list of strings. Two optional fields override the `target` for that profile: `format` and `cartridge`, with the same values as below. Left out, the profile uses the `target`'s.
+A **profile** has `defines` (symbols passed with `-define`), `kickArguments` (extra Kick Assembler arguments) and `viceArguments` (extra VICE arguments, added after the machine's own). Each is a list of strings. Two optional fields override the `target` for that profile: `format` and `cartridge`, with the same values as below. Left out, the profile uses the `target`'s. Project Options writes a `format` for every profile, and copies the active profile's into `target`.
 
 **`target`**:
 

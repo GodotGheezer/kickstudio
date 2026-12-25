@@ -65,6 +65,8 @@
     <Grid ColumnDefinitions="240,4,*">
       <DockPanel Grid.Column="0">
         <TextBlock DockPanel.Dock="Top" x:Name="ProjectTitle" Text="No project" Margin="8,6" FontWeight="SemiBold" />
+        <ComboBox DockPanel.Dock="Top" x:Name="ProfileBox" Margin="8,0,8,6" HorizontalAlignment="Stretch" IsVisible="False"
+                  ToolTip.Tip="The build profile, and what its builds make" SelectionChanged="OnProfilePicked" />
         <ListBox x:Name="FileList" SelectionChanged="OnFileSelected" KeyDown="OnFileListKeyDown">
           <ListBox.Styles>
             <Style Selector="ListBoxItem" x:DataType="p:ProjectFileRow">
