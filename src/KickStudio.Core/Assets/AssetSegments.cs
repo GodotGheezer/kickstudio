@@ -62,7 +62,14 @@ internal sealed partial class AssetSegments
             return true;
         }
 
-        return a.Overlaps(b) || _outputs.Any(output =>
+        return a.Overlaps(b) || ShareOutput(a, b);
+    }
+
+    /// <summary>Whether one output puts the contents of two segments together.</summary>
+    public bool ShareOutput(string segment, string other) => ShareOutput([segment], [other]);
+
+    private bool ShareOutput(HashSet<string> a, HashSet<string> b) =>
+        _outputs.Any(output =>
         {
             var together = new HashSet<string>(StringComparer.Ordinal);
             foreach (var segment in output)
@@ -72,7 +79,6 @@ internal sealed partial class AssetSegments
 
             return together.Overlaps(a) && together.Overlaps(b);
         });
-    }
 
     /// <summary>Adds a segment and those its <c>.segmentdef [segments="..."]</c> takes in.</summary>
     private void Expand(string segment, HashSet<string> into)
