@@ -78,6 +78,8 @@ Add, remove and edit profiles on the **Profiles** page of Project Options.
 
 Run and Debug start the image (PRG, D64 or CRT) in VICE.
 
+Build, Run and Debug first close the VICE that KickStudio started, and end debugging, so it can't hold on to the old image. A VICE you started yourself stays open.
+
 ### Machine
 
 - **C64 model**: PAL, NTSC, old NTSC, Drean or C64C, passed to VICE as `-model`

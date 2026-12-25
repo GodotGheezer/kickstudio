@@ -42,4 +42,21 @@ public static class ViceLauncher
 
         return Process.Start(startInfo) ?? throw new InvalidOperationException("VICE did not start.");
     }
+
+    /// <summary>Closes a VICE started by <see cref="Start"/> and waits until it has exited, which is when it lets go of its files.</summary>
+    public static async Task CloseAsync(Process vice)
+    {
+        try
+        {
+            if (!vice.HasExited)
+            {
+                vice.Kill(entireProcessTree: true);
+                await vice.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(3)).ConfigureAwait(false);
+            }
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or AggregateException or TimeoutException)
+        {
+            // It exited in the meantime or can't be closed. If it still holds the image, the build reports that.
+        }
+    }
 }
