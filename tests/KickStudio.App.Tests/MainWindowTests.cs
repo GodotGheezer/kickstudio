@@ -7,6 +7,7 @@ using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
 using KickStudio.App.Views;
+using KickStudio.Core.Build;
 using KickStudio.Core.Projects;
 
 [assembly: AvaloniaTestApplication(typeof(KickStudio.App.Tests.TestAppBuilder))]
