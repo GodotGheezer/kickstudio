@@ -1115,6 +1115,23 @@ public class MainWindowTests
             generator.Add();
             Assert.Equal("shoot2", editor.Bank.Effects[1].Name);
 
+            // Removing a try chooses its neighbour; clearing starts the numbers again. The bank keeps its effects.
+            var effects = editor.Bank.Effects.Count;
+            generator.Select(1);
+            generator.Remove();
+            Assert.Equal(["Laser 1", "Laser 3", "shoot 1"], generator.Tries.Select(t => t.Label));
+            Assert.Equal("Laser 3", generator.Current.Label);
+            generator.Select(2);
+            generator.Remove();
+            Assert.Equal("Laser 3", generator.Current.Label);
+            generator.Clear();
+            Assert.Empty(generator.Tries);
+            Assert.Null(generator.Current);
+            generator.Remove();
+            generator.Generate(KickStudio.Core.Sound.GeneratedSound.Laser);
+            Assert.Equal("Laser 1", generator.Current!.Label);
+            Assert.Equal(effects, editor.Bank.Effects.Count);
+
             // A full bank says so instead of failing.
             editor.Bank.Effects.AddRange(Enumerable.Range(0, 4).Select(i => new KickStudio.Core.Sound.SoundEffect
             {
