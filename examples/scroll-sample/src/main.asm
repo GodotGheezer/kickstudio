@@ -6,7 +6,7 @@
 // What it shows:
 //   assets/cave.map.json         a 128x12 map of 2x2 tiles stored by COLUMNS, so each new screen column reads 12
 //                                bytes in a row (cave_map + column * CAVE_MAP_H). cave_draw() draws the first screen.
-//   assets/rock.charset.json     multicolour rock chars that all use colour RAM 8 + red, so colour RAM never scrolls,
+//   assets/rock.charset.json     multicolor rock chars that all use color RAM 8 + red, so color RAM never scrolls,
 //                                plus the C64 font in chars 0-63 for the score line
 //   assets/ship.sprites.json     the ship and the crash animation (ship_crash_frames)
 //   assets/title.screen.json     the title screen in the ROM font, shown with title_show()
@@ -26,7 +26,7 @@
 .label COLORS   = $d800
 .label JOY      = $dc00
 .label SHIP_X   = 64            // ship's left edge in screen pixels (sprite x 88)
-.label PLAY_COLOR = 8 | 2       // colour RAM of every playfield cell: multicolour, red
+.label PLAY_COLOR = 8 | 2       // color RAM of every playfield cell: multicolor, red
 
 BasicUpstart2(start)
 
@@ -136,7 +136,7 @@ new_run:
         lda #$10 | ROCK_D018
         sta $d018
         sta top_d018
-        lda #$10                // multicolour, 38 columns
+        lda #$10                // multicolor, 38 columns
         sta $d016
         sta top_d016
         lda #ROCK_BG
@@ -158,7 +158,7 @@ new_run:
         sta $d017
         sta $d01d
 
-        // The first screen straight from the map, then one colour for the whole playfield.
+        // The first screen straight from the map, then one color for the whole playfield.
         cave_draw(SCREEN_A + 40, COLORS + 40)
         ldx #0
 !:      lda #PLAY_COLOR

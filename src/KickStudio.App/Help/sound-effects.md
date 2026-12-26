@@ -29,7 +29,7 @@ Click **Generate** to make effects at random, as a starting point or ready to us
 
 - **Remove** (or the **Delete** key) takes the chosen sound off the list, and **Clear** empties it. Neither touches the bank: to remove an effect you added, choose it there and click **Delete** in the top row.
 - Only the sounds you add are saved. The list is gone when you close the editor.
-- Generated effects use voice 3, and never use the filter, sync or ring modulation, because those depend on what the music is playing. You can add them by hand afterwards.
+- Generated effects use voice 3, and never use the filter, sync or ring modulation, because those depend on what the music is playing. You can add them by hand afterward.
 - Generated wave programs have 1 to 16 steps. All of a game's instruments and effects share 256 steps.
 
 ## The instrument

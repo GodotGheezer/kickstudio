@@ -11,7 +11,7 @@
       <Setter Property="Icon" Value="/Resources/kickstudio.ico" />
     </Style>
 
-    <!-- Chrome colours: grey menu bar and visible dividers instead of black. -->
+    <!-- Chrome colors: gray menu bar and visible dividers instead of black. -->
     <Style Selector="Menu">
       <Setter Property="Background" Value="#FF3C3C3C" />
     </Style>

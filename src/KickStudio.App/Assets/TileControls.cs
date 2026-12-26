@@ -30,7 +30,7 @@ public sealed class PixelImage : IDisposable
 
     public WriteableBitmap Bitmap { get; }
 
-    public void Set(int x, int y, byte colour) => Pixels[(y * Width) + x] = Palette[colour & 15];
+    public void Set(int x, int y, byte color) => Pixels[(y * Width) + x] = Palette[color & 15];
 
     public void Flush()
     {
@@ -53,13 +53,13 @@ public sealed class PixelImage : IDisposable
 /// <summary>Draws tiles and screen cells into a <see cref="PixelImage"/> the way the VIC-II shows them.</summary>
 public static class TileRender
 {
-    public static void DrawCell(PixelImage image, CharSet set, int screenCode, byte colour, int px, int py)
+    public static void DrawCell(PixelImage image, CharSet set, int screenCode, byte color, int px, int py)
     {
         for (var y = 0; y < 8; y++)
         {
             for (var x = 0; x < 8; x++)
             {
-                image.Set(px + x, py + y, set.ScreenPixel(screenCode, colour, x, y));
+                image.Set(px + x, py + y, set.ScreenPixel(screenCode, color, x, y));
             }
         }
     }

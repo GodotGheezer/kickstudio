@@ -10,7 +10,7 @@ internal abstract record KsbDecimalValue : KsbOtherValue
 
 internal sealed record KsbDecimalConstant(double Value) : KsbDecimalValue;
 
-/// <summary>A whole number that takes part in decimal maths.</summary>
+/// <summary>A whole number that takes part in decimal math.</summary>
 internal sealed record KsbToDecimal(KsbValue Operand) : KsbDecimalValue
 {
     public override bool ReadsMemory => Operand.ReadsMemory;

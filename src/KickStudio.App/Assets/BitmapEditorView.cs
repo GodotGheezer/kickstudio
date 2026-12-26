@@ -18,12 +18,12 @@ public enum BitmapTool
     Pen,
     Fill,
 
-    /// <summary>Changes the colour of the clicked pixel's slot in its cell, so every pixel of that slot in the cell changes.</summary>
-    Recolour,
+    /// <summary>Changes the color of the clicked pixel's slot in its cell, so every pixel of that slot in the cell changes.</summary>
+    Recolor,
 }
 
 /// <summary>
-/// The bitmap editor for one <c>.bitmap.json</c> file: hires or multicolour, painting with the C64's per-cell colour rules,
+/// The bitmap editor for one <c>.bitmap.json</c> file: hires or multicolor, painting with the C64's per-cell color rules,
 /// and the image converter (PNG, JPG, BMP, Koala, Art Studio).
 /// </summary>
 public sealed class BitmapEditorView : UserControl, IAssetEditor
@@ -34,10 +34,10 @@ public sealed class BitmapEditorView : UserControl, IAssetEditor
     private readonly CellImageControl _canvas = new() { Zoom = 2, GridWidth = 8, GridHeight = 8, ShowGrid = false };
     private readonly CellImageControl _palette = new() { Zoom = 1.75, ShowGrid = false, CellWidth = 20, CellHeight = 20 };
     private readonly Border _border = new() { Padding = new Thickness(24), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
-    private readonly ComboBox _mode = new() { ItemsSource = new[] { "Hires (320x200)", "Multicolour (160x200)", "FLI (multicolour)", "AFLI (hires FLI)" }, Width = 190 };
-    private readonly ComboBox _background = ColourBox();
+    private readonly ComboBox _mode = new() { ItemsSource = new[] { "Hires (320x200)", "Multicolor (160x200)", "FLI (multicolor)", "AFLI (hires FLI)" }, Width = 190 };
+    private readonly ComboBox _background = ColorBox();
     private readonly Control _backgroundPanel;
-    private readonly ComboBox _borderColour = ColourBox();
+    private readonly ComboBox _borderColor = ColorBox();
     private readonly ComboBox _address = new() { ItemsSource = Addresses, Width = 90 };
     private Control? _addressPanel;
     private readonly ComboBox _timing = new() { ItemsSource = new[] { "Auto", "PAL", "NTSC" }, Width = 90 };
@@ -49,9 +49,9 @@ public sealed class BitmapEditorView : UserControl, IAssetEditor
     private readonly ComboBox _convertBackground = new() { Width = 150 };
     private readonly RadioButton _penTool = new() { Content = "Pen", IsChecked = true, GroupName = "bmptool" };
     private readonly RadioButton _fillTool = new() { Content = "Fill", GroupName = "bmptool" };
-    private readonly RadioButton _recolourTool = new() { Content = "Recolour cell", GroupName = "bmptool" };
-    private readonly CheckBox _lockColours = new() { Content = "Lock cell colours" };
-    private readonly StackPanel _cellColours = new() { Orientation = Orientation.Horizontal, Spacing = 4 };
+    private readonly RadioButton _recolorTool = new() { Content = "Recolor cell", GroupName = "bmptool" };
+    private readonly CheckBox _lockColors = new() { Content = "Lock cell colors" };
+    private readonly StackPanel _cellColors = new() { Orientation = Orientation.Horizontal, Spacing = 4 };
     private readonly TextBlock _cellTitle = new() { FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 6, 0, 0) };
     private readonly TextBlock _info = new() { Opacity = 0.75, Margin = new Thickness(8, 4) };
     private readonly List<string> _undo = [];
@@ -59,7 +59,7 @@ public sealed class BitmapEditorView : UserControl, IAssetEditor
     private C64Bitmap _bitmap;
     private PixelImage? _image;
     private PixelImage? _paletteImage;
-    private int _colour = 1;
+    private int _color = 1;
     private bool _updating;
     private bool _strokeChanged;
     private int _clashes;
@@ -68,7 +68,7 @@ public sealed class BitmapEditorView : UserControl, IAssetEditor
     {
         FilePath = path;
         _bitmap = File.Exists(path) ? C64Bitmap.Load(path) : C64Bitmap.CreateDefault();
-        _backgroundPanel = Labelled("Background", _background);
+        _backgroundPanel = Labeled("Background", _background);
         _convertBackground.Items.Add("Auto background");
         for (var i = 0; i < 16; i++)
         {
@@ -76,7 +76,7 @@ public sealed class BitmapEditorView : UserControl, IAssetEditor
         }
 
         _convertBackground.SelectedIndex = 0;
-        ToolTip.SetTip(_convertBackground, "Multicolour only: the shared background ($d021) the converter must use. Auto tries the likely ones.");
+        ToolTip.SetTip(_convertBackground, "Multicolor only: the shared background ($d021) the converter must use. Auto tries the likely ones.");
         Content = BuildLayout();
         Wire();
         LoadFields();
@@ -91,7 +91,7 @@ public sealed class BitmapEditorView : UserControl, IAssetEditor
 
     public C64Bitmap Bitmap => _bitmap;
 
-    public int Colour => _colour;
+    public int Color => _color;
 
     public event Action? DirtyChanged;
 
@@ -113,18 +113,18 @@ public sealed class BitmapEditorView : UserControl, IAssetEditor
             panel.Children.Add(c);
         }
 
-        Add(top, Labelled("Mode", _mode));
+        Add(top, Labeled("Mode", _mode));
         Add(top, _backgroundPanel);
-        Add(top, Labelled("Border", _borderColour));
-        _addressPanel = Labelled("Bitmap at", _address);
+        Add(top, Labeled("Border", _borderColor));
+        _addressPanel = Labeled("Bitmap at", _address);
         Add(top, _addressPanel);
-        _timingPanel = Labelled("Timing", _timing);
+        _timingPanel = Labeled("Timing", _timing);
         Add(top, _timingPanel);
         ToolTip.SetTip(_timing, "The FLI interrupt is timed to the cycle, and PAL (63 cycles a line) and NTSC (65) machines differ. Auto detects the machine when the picture starts; PAL or NTSC leaves out the other routine.");
-        Add(top, Labelled("Zoom", _zoom));
+        Add(top, Labeled("Zoom", _zoom));
         Add(top, _grid);
-        ToolTip.SetTip(_address, "The VIC-II reads a bitmap from an 8 KB boundary in its 16 KB bank. $6000 (bank 1) leaves bank 0 for text, charsets and sprites; the show macro puts the colours at bank + $0400.");
-        ToolTip.SetTip(_mode, "Switching mode repaints the picture with the new mode's colour rules. FLI and AFLI change screen RAM on every raster line (an interrupt does it), so colours are per 4x1 or 8x1 strip; the leftmost 3 columns can't be used.");
+        ToolTip.SetTip(_address, "The VIC-II reads a bitmap from an 8 KB boundary in its 16 KB bank. $6000 (bank 1) leaves bank 0 for text, charsets and sprites; the show macro puts the colors at bank + $0400.");
+        ToolTip.SetTip(_mode, "Switching mode repaints the picture with the new mode's color rules. FLI and AFLI change screen RAM on every raster line (an interrupt does it), so colors are per 4x1 or 8x1 strip; the leftmost 3 columns can't be used.");
 
         var actions = new WrapPanel { Margin = new Thickness(8, 0, 8, 4) };
         void Action(string text, string tip, Action action)
@@ -137,25 +137,25 @@ public sealed class BitmapEditorView : UserControl, IAssetEditor
 
         Action("Undo", "Ctrl+Z", Undo);
         Action("Redo", "Ctrl+Y", Redo);
-        Action("Clear", "Fill the bitmap with the pen colour", () => Edit(b =>
+        Action("Clear", "Fill the bitmap with the pen color", () => Edit(b =>
         {
             var mode = b.Mode;
             var fresh = C64Bitmap.CreateDefault(mode);
             fresh.Bitmap.CopyTo(b.Bitmap, 0);
-            Array.Fill(b.Screen, (byte)((_colour << 4) | _colour));
+            Array.Fill(b.Screen, (byte)((_color << 4) | _color));
             if (b.FliScreens is { } screens)
             {
-                Array.Fill(screens, (byte)((_colour << 4) | _colour));
+                Array.Fill(screens, (byte)((_color << 4) | _color));
             }
-            Array.Fill(b.ColorRam, (byte)_colour);
+            Array.Fill(b.ColorRam, (byte)_color);
             if (b.IsMulticolorLayout)
             {
-                b.BackgroundColor = (byte)_colour;
+                b.BackgroundColor = (byte)_color;
             }
         }));
         Action("Import picture...", "Convert a PNG, JPG or BMP with the options on the right", ImportPictureAsync);
         Action("Import Koala / Art Studio...", "Load a Koala Painter (.kla, .koa) or Art Studio (.art, .aas) file", ImportC64Async);
-        Action("Export Koala / Art Studio...", "Save as Koala (multicolour) or Art Studio (hires) for other C64 tools", ExportC64Async);
+        Action("Export Koala / Art Studio...", "Save as Koala (multicolor) or Art Studio (hires) for other C64 tools", ExportC64Async);
         var convert = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(12, 0, 0, 4) };
         convert.Children.Add(new TextBlock { Text = "Converter", VerticalAlignment = VerticalAlignment.Center });
         convert.Children.Add(_dither);
@@ -167,20 +167,20 @@ public sealed class BitmapEditorView : UserControl, IAssetEditor
         tools.Children.Add(new TextBlock { Text = "Tool", VerticalAlignment = VerticalAlignment.Center });
         tools.Children.Add(_penTool);
         tools.Children.Add(_fillTool);
-        tools.Children.Add(_recolourTool);
-        tools.Children.Add(_lockColours);
-        ToolTip.SetTip(_lockColours, "Pen and Fill only paint where the cell already shows the pen colour, so no other pixel changes colour. Handy for touching up a converted picture.");
-        ToolTip.SetTip(_penTool, "Paint pixels. A cell can only hold 2 colours (hires) or 3 plus the background (multicolour): a 4th colour replaces the cell's least-used one.");
-        ToolTip.SetTip(_recolourTool, "Click a pixel to change that colour in its whole cell to the pen colour: the quick fix for colour clash.");
+        tools.Children.Add(_recolorTool);
+        tools.Children.Add(_lockColors);
+        ToolTip.SetTip(_lockColors, "Pen and Fill only paint where the cell already shows the pen color, so no other pixel changes color. Handy for touching up a converted picture.");
+        ToolTip.SetTip(_penTool, "Paint pixels. A cell can only hold 2 colors (hires) or 3 plus the background (multicolor): a 4th color replaces the cell's least-used one.");
+        ToolTip.SetTip(_recolorTool, "Click a pixel to change that color in its whole cell to the pen color: the quick fix for color clash.");
 
         var left = new StackPanel { Margin = new Thickness(8, 4), Spacing = 4 };
-        left.Children.Add(new TextBlock { Text = "Pen colour", FontWeight = FontWeight.SemiBold });
+        left.Children.Add(new TextBlock { Text = "Pen color", FontWeight = FontWeight.SemiBold });
         left.Children.Add(new Border { Child = _palette, HorizontalAlignment = HorizontalAlignment.Left });
         left.Children.Add(_cellTitle);
-        left.Children.Add(_cellColours);
+        left.Children.Add(_cellColors);
         left.Children.Add(new TextBlock
         {
-            Text = "Left click paints, right click picks a colour. Keys 0-9 (Shift for 8-15) pick colours.",
+            Text = "Left click paints, right click picks a color. Keys 0-9 (Shift for 8-15) pick colors.",
             TextWrapping = TextWrapping.Wrap,
             MaxWidth = 290,
             Opacity = 0.75,
@@ -210,14 +210,14 @@ public sealed class BitmapEditorView : UserControl, IAssetEditor
         return root;
     }
 
-    private static Control Labelled(string label, Control control) => new StackPanel
+    private static Control Labeled(string label, Control control) => new StackPanel
     {
         Orientation = Orientation.Horizontal,
         Spacing = 6,
         Children = { new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center }, control },
     };
 
-    private static ComboBox ColourBox()
+    private static ComboBox ColorBox()
     {
         var box = new ComboBox { Width = 150 };
         for (var i = 0; i < 16; i++)
@@ -241,7 +241,7 @@ public sealed class BitmapEditorView : UserControl, IAssetEditor
 
     private void Wire()
     {
-        _palette.CellPressed += (cell, _, _) => SetColour((cell.Y * 8) + cell.X);
+        _palette.CellPressed += (cell, _, _) => SetColor((cell.Y * 8) + cell.X);
         _canvas.CellPressed += OnCanvasCell;
         _canvas.Hover += UpdateInfo;
         _canvas.Released += EndStroke;
@@ -263,11 +263,11 @@ public sealed class BitmapEditorView : UserControl, IAssetEditor
                 Edit(b => b.BackgroundColor = (byte)_background.SelectedIndex);
             }
         };
-        _borderColour.SelectionChanged += (_, _) =>
+        _borderColor.SelectionChanged += (_, _) =>
         {
-            if (!_updating && _borderColour.SelectedIndex >= 0 && _borderColour.SelectedIndex != _bitmap.BorderColor)
+            if (!_updating && _borderColor.SelectedIndex >= 0 && _borderColor.SelectedIndex != _bitmap.BorderColor)
             {
-                Edit(b => b.BorderColor = (byte)_borderColour.SelectedIndex);
+                Edit(b => b.BorderColor = (byte)_borderColor.SelectedIndex);
             }
         };
         _address.SelectionChanged += (_, _) =>
@@ -312,26 +312,26 @@ public sealed class BitmapEditorView : UserControl, IAssetEditor
             return;
         }
 
-        SetColour(e.Key - Key.D0 + (e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? 8 : 0));
+        SetColor(e.Key - Key.D0 + (e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? 8 : 0));
         e.Handled = true;
     }
 
-    internal void SetColour(int colour)
+    internal void SetColor(int color)
     {
-        _colour = Math.Clamp(colour, 0, 15);
-        _palette.Highlight = (_colour % 8, _colour / 8);
+        _color = Math.Clamp(color, 0, 15);
+        _palette.Highlight = (_color % 8, _color / 8);
         _palette.InvalidateVisual();
         UpdateInfo(null);
     }
 
     internal BitmapTool Tool
     {
-        get => _fillTool.IsChecked == true ? BitmapTool.Fill : _recolourTool.IsChecked == true ? BitmapTool.Recolour : BitmapTool.Pen;
+        get => _fillTool.IsChecked == true ? BitmapTool.Fill : _recolorTool.IsChecked == true ? BitmapTool.Recolor : BitmapTool.Pen;
         set
         {
             _penTool.IsChecked = value == BitmapTool.Pen;
             _fillTool.IsChecked = value == BitmapTool.Fill;
-            _recolourTool.IsChecked = value == BitmapTool.Recolour;
+            _recolorTool.IsChecked = value == BitmapTool.Recolor;
         }
     }
 
@@ -341,7 +341,7 @@ public sealed class BitmapEditorView : UserControl, IAssetEditor
     {
         if (right)
         {
-            SetColour(_bitmap.GetColor(pixel.X, pixel.Y));
+            SetColor(_bitmap.GetColor(pixel.X, pixel.Y));
             return;
         }
 
@@ -352,11 +352,11 @@ public sealed class BitmapEditorView : UserControl, IAssetEditor
             _clashes = 0;
         }
 
-        var colour = (byte)_colour;
-        var locked = _lockColours.IsChecked == true;
+        var color = (byte)_color;
+        var locked = _lockColors.IsChecked == true;
         if (_bitmap.InFliBug(pixel.X))
         {
-            _info.Text = "The leftmost 3 columns of an FLI picture show light grey on a real C64 (the FLI bug), so they can't be painted.";
+            _info.Text = "The leftmost 3 columns of an FLI picture show light gray on a real C64 (the FLI bug), so they can't be painted.";
             return;
         }
 
@@ -366,12 +366,12 @@ public sealed class BitmapEditorView : UserControl, IAssetEditor
                 bool changed;
                 if (locked)
                 {
-                    if (!_bitmap.PaintLocked(pixel.X, pixel.Y, colour, out changed))
+                    if (!_bitmap.PaintLocked(pixel.X, pixel.Y, color, out changed))
                     {
-                        _info.Text = $"Lock cell colours: {C64Palette.Names[colour]} isn't in this cell, so it wasn't painted. Pick one of the cell's colours (right click).";
+                        _info.Text = $"Lock cell colors: {C64Palette.Names[color]} isn't in this cell, so it wasn't painted. Pick one of the cell's colors (right click).";
                     }
                 }
-                else if (_bitmap.Paint(pixel.X, pixel.Y, colour, out changed))
+                else if (_bitmap.Paint(pixel.X, pixel.Y, color, out changed))
                 {
                     _clashes++;
                 }
@@ -386,7 +386,7 @@ public sealed class BitmapEditorView : UserControl, IAssetEditor
                 break;
 
             case BitmapTool.Fill:
-                if (start && _bitmap.Fill(pixel.X, pixel.Y, colour, locked) > 0)
+                if (start && _bitmap.Fill(pixel.X, pixel.Y, color, locked) > 0)
                 {
                     _strokeChanged = true;
                     SetDirty(true);
@@ -395,7 +395,7 @@ public sealed class BitmapEditorView : UserControl, IAssetEditor
 
                 break;
 
-            case BitmapTool.Recolour:
+            case BitmapTool.Recolor:
                 var cell = _bitmap.CellOf(pixel.X, pixel.Y);
                 var slot = _bitmap.GetSlot(pixel.X, pixel.Y);
                 if (_bitmap.IsMulticolorLayout && slot == 0)
@@ -404,9 +404,9 @@ public sealed class BitmapEditorView : UserControl, IAssetEditor
                     return;
                 }
 
-                if (_bitmap.SlotColor(cell, pixel.Y, slot) != colour)
+                if (_bitmap.SlotColor(cell, pixel.Y, slot) != color)
                 {
-                    _bitmap.SetSlotColor(cell, pixel.Y, slot, colour);
+                    _bitmap.SetSlotColor(cell, pixel.Y, slot, color);
                     _strokeChanged = true;
                     SetDirty(true);
                     RedrawCell(cell);
@@ -427,7 +427,7 @@ public sealed class BitmapEditorView : UserControl, IAssetEditor
 
         if (_clashes > 0)
         {
-            _info.Text = $"Colour clash in {_clashes} place(s): {RuleText()} The least-used colour was replaced.";
+            _info.Text = $"Color clash in {_clashes} place(s): {RuleText()} The least-used color was replaced.";
         }
 
         _strokeChanged = true;
@@ -488,7 +488,7 @@ public sealed class BitmapEditorView : UserControl, IAssetEditor
             b.BackgroundColor = converted.BackgroundColor;
         });
         _info.Text = string.Create(CultureInfo.InvariantCulture,
-            $"Converted {name}.{(_bitmap.IsMulticolorLayout ? $" Background: {C64Palette.Names[_bitmap.BackgroundColor]}." : string.Empty)} Fix stray cells with Recolour cell.");
+            $"Converted {name}.{(_bitmap.IsMulticolorLayout ? $" Background: {C64Palette.Names[_bitmap.BackgroundColor]}." : string.Empty)} Fix stray cells with Recolor cell.");
     }
 
     /// <summary>Reads a PNG, JPG or BMP as 0xRRGGBB pixels on black.</summary>
@@ -556,7 +556,7 @@ public sealed class BitmapEditorView : UserControl, IAssetEditor
                     b.BorderColor = loaded.BorderColor;
                 }
             });
-            _info.Text = $"Imported {Path.GetFileName(path)} ({(loaded.Mode == BitmapMode.Hires ? "hires" : "multicolour")}).";
+            _info.Text = $"Imported {Path.GetFileName(path)} ({(loaded.Mode == BitmapMode.Hires ? "hires" : "multicolor")}).";
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
         {
@@ -573,7 +573,7 @@ public sealed class BitmapEditorView : UserControl, IAssetEditor
 
         if (_bitmap.IsFli)
         {
-            _info.Text = "Koala and Art Studio can't hold FLI pictures. Switch the mode to multicolour or hires first (the picture is repainted).";
+            _info.Text = "Koala and Art Studio can't hold FLI pictures. Switch the mode to multicolor or hires first (the picture is repainted).";
             return;
         }
 
@@ -630,9 +630,9 @@ public sealed class BitmapEditorView : UserControl, IAssetEditor
 
     internal void PickForTest(int x, int y) => OnCanvasCell((x, y), true, true);
 
-    internal bool LockColoursForTest
+    internal bool LockColorsForTest
     {
-        set => _lockColours.IsChecked = value;
+        set => _lockColors.IsChecked = value;
     }
 
     internal void SetModeForTest(BitmapMode mode) => _mode.SelectedIndex = (int)mode;
@@ -706,7 +706,7 @@ public sealed class BitmapEditorView : UserControl, IAssetEditor
         _paletteImage.Flush();
         _palette.Image = _paletteImage;
         _palette.InvalidateMeasure();
-        SetColour(_colour);
+        SetColor(_color);
     }
 
     // ----- State -----
@@ -716,7 +716,7 @@ public sealed class BitmapEditorView : UserControl, IAssetEditor
         _updating = true;
         _mode.SelectedIndex = (int)_bitmap.Mode;
         _background.SelectedIndex = _bitmap.BackgroundColor;
-        _borderColour.SelectedIndex = _bitmap.BorderColor;
+        _borderColor.SelectedIndex = _bitmap.BorderColor;
         _address.SelectedItem = Addresses.FirstOrDefault(a => C64Bitmap.TryParseBitmapAddress(a, out var v)
             && C64Bitmap.TryParseBitmapAddress(_bitmap.Address, out var current) && v == current) ?? Addresses[0];
         _backgroundPanel.IsVisible = _bitmap.IsMulticolorLayout;
@@ -736,7 +736,7 @@ public sealed class BitmapEditorView : UserControl, IAssetEditor
     private void UpdateInfo((int X, int Y)? pixel)
     {
         var cell = pixel is { } p && p.X >= 0 && p.Y >= 0 && p.X < _bitmap.Width && p.Y < _bitmap.Height ? _bitmap.CellOf(p.X, p.Y) : -1;
-        _cellColours.Children.Clear();
+        _cellColors.Children.Clear();
         if (cell >= 0)
         {
             var y = pixel!.Value.Y;
@@ -746,36 +746,36 @@ public sealed class BitmapEditorView : UserControl, IAssetEditor
                 : string.Create(CultureInfo.InvariantCulture, $"Cell {cell % C64Bitmap.Columns}, {cell / C64Bitmap.Columns}");
             for (var s = 0; s < _bitmap.SlotCount; s++)
             {
-                var colour = _bitmap.SlotColor(cell, y, s);
+                var color = _bitmap.SlotColor(cell, y, s);
                 var swatch = new Border
                 {
                     Width = 22,
                     Height = 22,
-                    Background = CharDrawing.Brush(colour),
+                    Background = CharDrawing.Brush(color),
                     BorderBrush = Brushes.Gray,
                     BorderThickness = new Thickness(1),
                 };
-                ToolTip.SetTip(swatch, string.Create(CultureInfo.InvariantCulture, $"{SlotName(s)}: {C64Palette.Names[colour]}, {use[s]} pixels"));
-                _cellColours.Children.Add(swatch);
+                ToolTip.SetTip(swatch, string.Create(CultureInfo.InvariantCulture, $"{SlotName(s)}: {C64Palette.Names[color]}, {use[s]} pixels"));
+                _cellColors.Children.Add(swatch);
             }
         }
         else if (string.IsNullOrEmpty(_cellTitle.Text))
         {
-            _cellTitle.Text = "Cell colours (hover the picture)";
+            _cellTitle.Text = "Cell colors (hover the picture)";
         }
 
         var where = pixel is { } q && cell >= 0
             ? string.Create(CultureInfo.InvariantCulture, $"Pixel {q.X}, {q.Y}, cell {cell % C64Bitmap.Columns}, {cell / C64Bitmap.Columns}: {C64Palette.Names[_bitmap.GetColor(q.X, q.Y)]}.   ")
             : string.Empty;
-        _info.Text = $"{where}Pen {_colour} {C64Palette.Names[_colour]}. {RuleText()}";
+        _info.Text = $"{where}Pen {_color} {C64Palette.Names[_color]}. {RuleText()}";
     }
 
     private string RuleText() => _bitmap.Mode switch
     {
-        BitmapMode.Hires => "Hires: 2 colours per 8x8 cell.",
-        BitmapMode.Multicolor => "Multicolour: 3 colours per 4x8 cell plus the shared background.",
-        BitmapMode.Fli => "FLI: 2 colours per 4x1 strip, 1 per 4x8 cell (colour RAM), plus the shared background.",
-        _ => "AFLI: 2 colours per 8x1 strip.",
+        BitmapMode.Hires => "Hires: 2 colors per 8x8 cell.",
+        BitmapMode.Multicolor => "Multicolor: 3 colors per 4x8 cell plus the shared background.",
+        BitmapMode.Fli => "FLI: 2 colors per 4x1 strip, 1 per 4x8 cell (color RAM), plus the shared background.",
+        _ => "AFLI: 2 colors per 8x1 strip.",
     };
 
     private string SlotName(int slot) => !_bitmap.IsMulticolorLayout
@@ -785,7 +785,7 @@ public sealed class BitmapEditorView : UserControl, IAssetEditor
             0 => "00 background ($d021)",
             1 => "01 (screen RAM high nibble)",
             2 => "10 (screen RAM low nibble)",
-            _ => "11 (colour RAM)",
+            _ => "11 (color RAM)",
         };
 
     private void Edit(Action<C64Bitmap> change)

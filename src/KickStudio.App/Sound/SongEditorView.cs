@@ -113,23 +113,23 @@ public sealed class SongEditorView : UserControl, IAssetEditor
         ToolTip.SetTip(_generate, "Make a tune from a mood, key, tempo and length, to finish by hand");
         bar1.Children.Add(_generate);
         bar1.Children.Add(new Separator { Width = 12 });
-        bar1.Children.Add(SoundUi.Labelled("Tune", _subtune, "A song holds several tunes (title, in-game, game over) that share instruments and patterns: lda #SUBTUNE_NAME / jsr music_start."));
-        bar1.Children.Add(SoundUi.Labelled("Name", _subtuneName));
+        bar1.Children.Add(SoundUi.Labeled("Tune", _subtune, "A song holds several tunes (title, in-game, game over) that share instruments and patterns: lda #SUBTUNE_NAME / jsr music_start."));
+        bar1.Children.Add(SoundUi.Labeled("Name", _subtuneName));
         bar1.Children.Add(SoundUi.Button("New tune", "Add a tune", AddSubtune));
         bar1.Children.Add(SoundUi.Button("Delete tune", "Remove this tune", DeleteSubtune));
-        bar1.Children.Add(SoundUi.Labelled("Speed", _speed, "Frames per row. 6 at 50 Hz is 125 BPM with 4 rows per beat. The F command changes it."));
-        bar1.Children.Add(SoundUi.Labelled("Timing", _timing, "Which note table the player uses. Auto checks PAL or NTSC in sound_init."));
+        bar1.Children.Add(SoundUi.Labeled("Speed", _speed, "Frames per row. 6 at 50 Hz is 125 BPM with 4 rows per beat. The F command changes it."));
+        bar1.Children.Add(SoundUi.Labeled("Timing", _timing, "Which note table the player uses. Auto checks PAL or NTSC in sound_init."));
         ToolTip.SetTip(_keepTempo, "NTSC machines run 60 frames a second. On, the player skips every sixth frame there, so music and effects keep the speed you hear here. Off, they play 20% faster on NTSC.");
         bar1.Children.Add(_keepTempo);
         var bar2 = new WrapPanel { Margin = new Thickness(8, 0, 8, 0) };
-        bar2.Children.Add(SoundUi.Labelled("Octave", _octave, "The octave of the Z-M keys; Q-U is one higher. Page keys in the grid: / and * change it too."));
-        bar2.Children.Add(SoundUi.Labelled("Step", _step, "Rows the cursor moves after typing."));
-        bar2.Children.Add(SoundUi.Labelled("Pattern rows", _rows, "Length of the pattern under the cursor."));
+        bar2.Children.Add(SoundUi.Labeled("Octave", _octave, "The octave of the Z-M keys; Q-U is one higher. Page keys in the grid: / and * change it too."));
+        bar2.Children.Add(SoundUi.Labeled("Step", _step, "Rows the cursor moves after typing."));
+        bar2.Children.Add(SoundUi.Labeled("Pattern rows", _rows, "Length of the pattern under the cursor."));
         bar2.Children.Add(SoundUi.Button("Undo", "Ctrl+Z", Undo));
         bar2.Children.Add(SoundUi.Button("Redo", "Ctrl+Y", Redo));
         bar2.Children.Add(SoundUi.Button("Export WAV...", "Render the tune (one pass, up to 5 minutes) to a .wav file", ExportWav));
         bar2.Children.Add(new Separator { Width = 12 });
-        bar2.Children.Add(SoundUi.Labelled("Address", _address, "Where the player and song go in memory, such as $1000. Empty puts them where assets.asm is imported. In a project with several songs, where this song's data goes: the address its .prg loads to."));
+        bar2.Children.Add(SoundUi.Labeled("Address", _address, "Where the player and song go in memory, such as $1000. Empty puts them where assets.asm is imported. In a project with several songs, where this song's data goes: the address its .prg loads to."));
         bar2.Children.Add(_title);
         bar2.Children.Add(_author);
         bar2.Children.Add(SoundUi.Button("Export .sid...", "Save every tune as a PSID .sid file for SID players (needs Kick Assembler)", ExportSid));
@@ -168,8 +168,8 @@ public sealed class SongEditorView : UserControl, IAssetEditor
         {
             Children =
             {
-                SoundUi.Labelled("Pattern", _ordPattern, "The pattern this order step plays."),
-                SoundUi.Labelled("Transpose", _ordTranspose, "Semitones added to every note of the pattern at this step."),
+                SoundUi.Labeled("Pattern", _ordPattern, "The pattern this order step plays."),
+                SoundUi.Labeled("Transpose", _ordTranspose, "Semitones added to every note of the pattern at this step."),
                 SoundUi.Button("Add", "Add an order step after the selected one", () => OrderEdit(InsertOrder)),
                 SoundUi.Button("Delete", "Remove the selected order step", () => OrderEdit(DeleteOrder)),
                 SoundUi.Button("Loop here", "When the voice reaches the end, it jumps back to this step", () => OrderEdit(o => CurrentSubtune.Loop[_orderVoice] = Math.Max(0, SelectedOrder()))),

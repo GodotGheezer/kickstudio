@@ -64,16 +64,19 @@ public sealed class KickProject
     /// The same project with a generated Kick Assembler file as its entry. What the file imports is also looked for in the
     /// folder of the program it was made from. Not for saving.
     /// </summary>
-    internal KickProject WithGeneratedEntry(string path, IReadOnlyList<Basic.KsbPartFile>? parts = null)
+    internal KickProject WithGeneratedEntry(string path, IReadOnlyList<Basic.KsbPartFile>? parts = null, bool savesGames = false)
     {
         var manifest = ProjectManifest.FromJson(Manifest.ToJson());
         manifest.Entry = path;
         manifest.LibraryDirectories.Insert(0, Path.GetDirectoryName(EntryPath)!);
-        return new KickProject(RootDirectory, manifest) { IsConverted = true, Parts = parts ?? [] };
+        return new KickProject(RootDirectory, manifest) { IsConverted = true, Parts = parts ?? [], SavesGames = savesGames };
     }
 
     /// <summary>True when the entry was made from a program in another language, which then needs help to start from a cartridge.</summary>
     internal bool IsConverted { get; private init; }
+
+    /// <summary>True when a converted program saves games on its cartridge.</summary>
+    internal bool SavesGames { get; private init; }
 
     /// <summary>Files with parts of a converted program, which go on the disk or the cartridge with it.</summary>
     internal IReadOnlyList<Basic.KsbPartFile> Parts { get; private init; } = [];
@@ -164,9 +167,9 @@ public sealed class KickProject
         start:
                 sei
                 lda #BLACK
-                sta VIC_BG_COLOR0       // background colour ($d021)
+                sta VIC_BG_COLOR0       // background color ($d021)
         loop:
-                inc VIC_BORDER_COLOR    // cycle the border colour ($d020)
+                inc VIC_BORDER_COLOR    // cycle the border color ($d020)
                 jmp loop
 
         // Sprites and other assets in the assets folder are exported on every build.

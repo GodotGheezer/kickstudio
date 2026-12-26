@@ -21,13 +21,13 @@ public sealed class CharsetEditorView : UserControl, IAssetEditor
     private readonly CharGrid _grid = new();
     private readonly CharTextPreview _preview = new() { Text = "HELLO WORLD 0123456789" };
     private readonly TextBox _previewText = new() { Text = "HELLO WORLD 0123456789", AcceptsReturn = true, Height = 54 };
-    private readonly ComboBox _mode = new() { ItemsSource = new[] { "Hires", "Multicolour", "Extended colour (ECM)" }, Width = 190 };
-    private readonly ComboBox _background = ColourBox();
-    private readonly ComboBox _mc1 = ColourBox();
-    private readonly ComboBox _mc2 = ColourBox();
-    private readonly ComboBox _bg3 = ColourBox();
-    private readonly ComboBox _charColour = ColourBox();
-    private readonly CheckBox _mcChar = new() { Content = "Multicolour char (colour RAM 8-15)" };
+    private readonly ComboBox _mode = new() { ItemsSource = new[] { "Hires", "Multicolor", "Extended color (ECM)" }, Width = 190 };
+    private readonly ComboBox _background = ColorBox();
+    private readonly ComboBox _mc1 = ColorBox();
+    private readonly ComboBox _mc2 = ColorBox();
+    private readonly ComboBox _bg3 = ColorBox();
+    private readonly ComboBox _charColor = ColorBox();
+    private readonly CheckBox _mcChar = new() { Content = "Multicolor char (color RAM 8-15)" };
     private readonly TextBox _address = new() { Width = 90, PlaceholderText = "any" };
     private readonly NumericUpDown _count = new() { Minimum = 1, Maximum = 256, Increment = 1, FormatString = "0", Width = 120 };
     private readonly TextBlock _mc1Label = new() { Text = "MC 1 ($d022)", VerticalAlignment = VerticalAlignment.Center };
@@ -43,7 +43,7 @@ public sealed class CharsetEditorView : UserControl, IAssetEditor
     private readonly List<string> _redo = [];
     private CharSet _set;
     private byte[]? _clipboard;
-    private byte _clipboardColour;
+    private byte _clipboardColor;
     private bool _updating;
 
     public CharsetEditorView(string path, Func<string?> findRom)
@@ -51,8 +51,8 @@ public sealed class CharsetEditorView : UserControl, IAssetEditor
         FilePath = path;
         _findRom = findRom;
         _set = File.Exists(path) ? CharSet.Load(path) : new CharSet();
-        _bg3Panel = Labelled("BG 3 ($d024)", _bg3);
-        _ecmShowPanel = Labelled("Show on background", _ecmShow);
+        _bg3Panel = Labeled("BG 3 ($d024)", _bg3);
+        _ecmShowPanel = Labeled("Show on background", _ecmShow);
         ToolTip.SetTip(_ecmShowPanel, "ECM chars are 1 bit per pixel. Clear pixels show one of 4 backgrounds, picked per screen cell: screen code +0 uses $d021, +64 $d022, +128 $d023, +192 $d024. This only changes the preview.");
         Content = BuildLayout();
         Wire();
@@ -88,16 +88,16 @@ public sealed class CharsetEditorView : UserControl, IAssetEditor
             panel.Children.Add(c);
         }
 
-        Add(top, Labelled("Mode", _mode));
-        Add(top, Labelled("Background ($d021)", _background));
+        Add(top, Labeled("Mode", _mode));
+        Add(top, Labeled("Background ($d021)", _background));
         Add(top, new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { _mc1Label, _mc1 } });
         Add(top, new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { _mc2Label, _mc2 } });
         Add(top, _bg3Panel);
-        Add(top, Labelled("Chars", _count));
-        Add(top, Labelled("Address", _address));
+        Add(top, Labeled("Chars", _count));
+        Add(top, Labeled("Address", _address));
 
         var penPanel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
-        string[] penNames = ["Erase", "Char colour", "MC 1", "MC 2"];
+        string[] penNames = ["Erase", "Char color", "MC 1", "MC 2"];
         for (var i = 0; i < 4; i++)
         {
             _penSwatches[i] = new Border { Width = 14, Height = 14, BorderBrush = Brushes.Gray, BorderThickness = new Thickness(1) };
@@ -111,7 +111,7 @@ public sealed class CharsetEditorView : UserControl, IAssetEditor
         }
 
         var second = new WrapPanel { Margin = new Thickness(8, 0, 8, 4) };
-        Add(second, Labelled("Colour RAM", _charColour));
+        Add(second, Labeled("Color RAM", _charColor));
         Add(second, _mcChar);
         Add(second, _ecmShowPanel);
         Add(second, penPanel);
@@ -141,7 +141,7 @@ public sealed class CharsetEditorView : UserControl, IAssetEditor
         Action("ROM font (upper)", "Load the C64's built-in uppercase/graphics font from your VICE install", () => ImportRom(0));
         Action("ROM font (lower)", "Load the C64's built-in lowercase font from your VICE install", () => ImportRom(1));
         Action("Import .bin...", "Load raw charset bytes (8 per char) into the set, starting at the selected char", ImportBinaryFile);
-        Action("Import PNG...", "Cut a picture into 8x8 chars and put them in the set from the selected char on (transparent or top-left colour = background)", ImportPictureAsync);
+        Action("Import PNG...", "Cut a picture into 8x8 chars and put them in the set from the selected char on (transparent or top-left color = background)", ImportPictureAsync);
 
         var left = new StackPanel { Margin = new Thickness(8, 4), Spacing = 4 };
         left.Children.Add(new TextBlock { Text = "Chars", FontWeight = FontWeight.SemiBold });
@@ -166,14 +166,14 @@ public sealed class CharsetEditorView : UserControl, IAssetEditor
         return root;
     }
 
-    private static Control Labelled(string label, Control control) => new StackPanel
+    private static Control Labeled(string label, Control control) => new StackPanel
     {
         Orientation = Orientation.Horizontal,
         Spacing = 6,
         Children = { new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center }, control },
     };
 
-    private static ComboBox ColourBox(int count = 16)
+    private static ComboBox ColorBox(int count = 16)
     {
         var box = new ComboBox { Width = 140 };
         for (var i = 0; i < count; i++)
@@ -228,18 +228,18 @@ public sealed class CharsetEditorView : UserControl, IAssetEditor
                 });
             }
         };
-        _background.SelectionChanged += (_, _) => SetColour(_background, () => _set.BackgroundColor, c => _set.BackgroundColor = c);
-        _mc1.SelectionChanged += (_, _) => SetColour(_mc1, () => _set.MultiColor1, c => _set.MultiColor1 = c);
-        _mc2.SelectionChanged += (_, _) => SetColour(_mc2, () => _set.MultiColor2, c => _set.MultiColor2 = c);
-        _bg3.SelectionChanged += (_, _) => SetColour(_bg3, () => _set.Background3, c => _set.Background3 = c);
-        _charColour.SelectionChanged += (_, _) =>
+        _background.SelectionChanged += (_, _) => SetColor(_background, () => _set.BackgroundColor, c => _set.BackgroundColor = c);
+        _mc1.SelectionChanged += (_, _) => SetColor(_mc1, () => _set.MultiColor1, c => _set.MultiColor1 = c);
+        _mc2.SelectionChanged += (_, _) => SetColor(_mc2, () => _set.MultiColor2, c => _set.MultiColor2 = c);
+        _bg3.SelectionChanged += (_, _) => SetColor(_bg3, () => _set.Background3, c => _set.Background3 = c);
+        _charColor.SelectionChanged += (_, _) =>
         {
-            if (_updating || _charColour.SelectedIndex < 0)
+            if (_updating || _charColor.SelectedIndex < 0)
             {
                 return;
             }
 
-            var value = (byte)_charColour.SelectedIndex;
+            var value = (byte)_charColor.SelectedIndex;
             if (value != _set.Colors[SelectedChar])
             {
                 EditSet(s => s.Colors[SelectedChar] = value);
@@ -279,7 +279,7 @@ public sealed class CharsetEditorView : UserControl, IAssetEditor
         KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.V, KeyModifiers.Control), Command = new RelayCommand(PasteChar) });
     }
 
-    private void SetColour(ComboBox box, Func<byte> get, Action<byte> set)
+    private void SetColor(ComboBox box, Func<byte> get, Action<byte> set)
     {
         if (!_updating && box.SelectedIndex >= 0 && get() != box.SelectedIndex)
         {
@@ -325,7 +325,7 @@ public sealed class CharsetEditorView : UserControl, IAssetEditor
         _grid.Selected = index;
         _canvas.Index = index;
         _updating = true;
-        _charColour.SelectedIndex = _set.Colors[index] & 15;
+        _charColor.SelectedIndex = _set.Colors[index] & 15;
         _mcChar.IsChecked = (_set.Colors[index] & 8) != 0;
         _updating = false;
         var mc = _set.IsMulticolorChar(index);
@@ -340,7 +340,7 @@ public sealed class CharsetEditorView : UserControl, IAssetEditor
         Refresh();
     }
 
-    /// <summary>Pen roles to pixel values: in a multicolour char, char colour is 11, MC 1 is 01, MC 2 is 10.</summary>
+    /// <summary>Pen roles to pixel values: in a multicolor char, char color is 11, MC 1 is 01, MC 2 is 10.</summary>
     internal static int PenValue(int role, bool multicolorChar) => multicolorChar
         ? role switch { 1 => 3, 2 => 1, 3 => 2, _ => 0 }
         : role == 0 ? 0 : 1;
@@ -356,7 +356,7 @@ public sealed class CharsetEditorView : UserControl, IAssetEditor
         var i = SelectedChar;
         var ecmBackground = _set.Mode == CharSetMode.Ecm ? Math.Max(0, _ecmShow.SelectedIndex) : 0;
         _canvas.EcmBackground = _grid.EcmBackground = _preview.EcmBackground = ecmBackground;
-        _penSwatches[0].Background = CharDrawing.Brush(_set.ColourOf(i, 0, ecmBackground));
+        _penSwatches[0].Background = CharDrawing.Brush(_set.ColorOf(i, 0, ecmBackground));
         _penSwatches[1].Background = CharDrawing.Brush((byte)(_set.IsMulticolorChar(i) ? _set.Colors[i] & 7 : _set.Colors[i] & 15));
         _penSwatches[2].Background = CharDrawing.Brush(_set.MultiColor1);
         _penSwatches[3].Background = CharDrawing.Brush(_set.MultiColor2);
@@ -375,7 +375,7 @@ public sealed class CharsetEditorView : UserControl, IAssetEditor
             ? string.Create(CultureInfo.InvariantCulture, $"at ${a:X4}-${a + bytes - 1:X4}")
             : "2 KB aligned where assets.asm is imported";
         _info.Text = string.Create(CultureInfo.InvariantCulture,
-            $"{where}Char ${i:X2} ({i}){(_set.IsMulticolorChar(i) ? ", multicolour" : string.Empty)}{(_set.Mode == CharSetMode.Ecm ? $", ECM screen codes ${i:X2}/${i + 64:X2}/${i + 128:X2}/${i + 192:X2} = background 0/1/2/3" : string.Empty)}.   {_set.Count} chars, {bytes} bytes, {place}. Left click paints, right click erases.");
+            $"{where}Char ${i:X2} ({i}){(_set.IsMulticolorChar(i) ? ", multicolor" : string.Empty)}{(_set.Mode == CharSetMode.Ecm ? $", ECM screen codes ${i:X2}/${i + 64:X2}/${i + 128:X2}/${i + 192:X2} = background 0/1/2/3" : string.Empty)}.   {_set.Count} chars, {bytes} bytes, {place}. Left click paints, right click erases.");
     }
 
     private void ApplyAddress()
@@ -415,7 +415,7 @@ public sealed class CharsetEditorView : UserControl, IAssetEditor
     private void CopyChar()
     {
         _clipboard = _set.GetChar(SelectedChar);
-        _clipboardColour = _set.Colors[SelectedChar];
+        _clipboardColor = _set.Colors[SelectedChar];
         _info.Text = string.Create(CultureInfo.InvariantCulture, $"Copied char ${SelectedChar:X2}.");
     }
 
@@ -423,11 +423,11 @@ public sealed class CharsetEditorView : UserControl, IAssetEditor
     {
         if (_clipboard is { } bytes)
         {
-            var colour = _clipboardColour;
+            var color = _clipboardColor;
             EditChar(i =>
             {
                 _set.SetChar(i, bytes);
-                _set.Colors[i] = colour;
+                _set.Colors[i] = color;
             });
         }
     }
@@ -457,12 +457,12 @@ public sealed class CharsetEditorView : UserControl, IAssetEditor
         var count = 0;
         var mode = _set.Mode;
 
-        // A charset with no multicolour art yet takes $d022/$d023 from the picture; otherwise it keeps them.
+        // A charset with no multicolor art yet takes $d022/$d023 from the picture; otherwise it keeps them.
         var pick = mode == CharSetMode.Multicolor && !Enumerable.Range(0, _set.Count).Any(i => _set.IsMulticolorChar(i) && _set.GetChar(i).Any(b => b != 0));
         EditSet(s => count = PictureImporter.AddChars(s, pixels, width, height, start, pick));
         var how = mode switch
         {
-            CharSetMode.Multicolor => " Each char is hires or multicolour, whichever matches better" + (pick ? "; $d022 and $d023 were taken from the picture." : "."),
+            CharSetMode.Multicolor => " Each char is hires or multicolor, whichever matches better" + (pick ? "; $d022 and $d023 were taken from the picture." : "."),
             CharSetMode.Ecm => " ECM chars are hires shapes: pick their background with the char number (64-255).",
             _ => string.Empty,
         };

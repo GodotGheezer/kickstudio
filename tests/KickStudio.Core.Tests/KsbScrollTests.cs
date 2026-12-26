@@ -183,7 +183,7 @@ public sealed class KsbScrollTests : IDisposable
                     }
                 }
 
-                // Outside the map there are no flags. -1 / 8 is 0 here, as in all whole-number maths.
+                // Outside the map there are no flags. -1 / 8 is 0 here, as in all whole-number math.
                 var (flagColumn, flagRow) = (atX / 8, atY / 8);
                 var flags = flagColumn < 0 || flagColumn >= columns || flagRow < 0 || flagRow >= rows ? 0 : map.Tiles[map.GetCell(flagColumn / tileWidth, flagRow / tileHeight)].Flags;
                 Assert.Equal(flags, await Word("var_f") & 0xff);
@@ -220,7 +220,7 @@ public sealed class KsbScrollTests : IDisposable
     }
 
     [Fact]
-    public void TheColoursOfAllTilesCountForTile()
+    public void TheColorsOfAllTilesCountForTile()
     {
         var map = Map(100, 10);
         map.Tiles[11].Colors[0] = 7;

@@ -3,7 +3,7 @@
 // 24 balls on the 8 hardware sprites. build/gen/multiplexer.asm (written in every project with a sprite sheet) sorts
 // them by y each frame and reuses each hardware sprite further down the screen. This file only moves them.
 //
-//   assets/ball.sprites.json     one multicolour ball; each copy gets its own colour through mpx_color
+//   assets/ball.sprites.json     one multicolor ball; each copy gets its own color through mpx_color
 //   assets/swarm.screen.json     the text, shown with swarm_show()
 //   assets/music.song.json       Nebula Guard's title tune, played from the multiplexer's frame routine
 
@@ -22,7 +22,7 @@ start:
         ldx #MPX_COUNT - 1
 !:      lda #BALL_BALL_POINTER
         sta mpx_ptr, x
-        lda colours, x
+        lda colors, x
         ora #MPX_MULTICOLOR
         sta mpx_color, x
         dex
@@ -85,7 +85,7 @@ move:
 phase_x: .byte 0
 phase_y: .byte 0
 y_base:  .byte 45, 52, 59, 66, 73, 80, 87, 94, 101, 108, 115, 122, 129, 136, 143, 150, 157, 164, 171, 178, 185, 192, 199, 206
-colours: .byte 2, 5, 7, 10, 13, 14, 3, 4, 8, 15, 12, 6, 2, 5, 7, 10, 13, 14, 3, 4, 8, 15, 12, 6
+colors: .byte 2, 5, 7, 10, 13, 14, 3, 4, 8, 15, 12, 6, 2, 5, 7, 10, 13, 14, 3, 4, 8, 15, 12, 6
 
 x_lo:
         .byte $ac, $b0, $b3, $b7, $bb, $be, $c2, $c5, $c9, $cc, $d0, $d3, $d7, $da, $de, $e1

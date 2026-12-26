@@ -31,13 +31,13 @@ public sealed record ConvertOptions
 
     public FitMode Fit { get; init; } = FitMode.Fit;
 
-    /// <summary>The multicolour background, or null to pick the one that fits best.</summary>
+    /// <summary>The multicolor background, or null to pick the one that fits best.</summary>
     public byte? Background { get; init; }
 }
 
 /// <summary>
-/// Turns a picture into a C64 bitmap: scales it to the screen, matches the C64 palette, picks the best colours for every
-/// cell (and the best shared background in multicolour), then dithers each cell with only the colours it may use.
+/// Turns a picture into a C64 bitmap: scales it to the screen, matches the C64 palette, picks the best colors for every
+/// cell (and the best shared background in multicolor), then dithers each cell with only the colors it may use.
 /// </summary>
 public static class BitmapConverter
 {
@@ -130,8 +130,8 @@ public static class BitmapConverter
     }
 
     /// <summary>
-    /// The FLI bug columns show light grey instead of screen colours, so the converter leaves them empty:
-    /// background in multicolour FLI; in AFLI the bug's grey shows whatever the bitmap holds.
+    /// The FLI bug columns show light gray instead of screen colors, so the converter leaves them empty:
+    /// background in multicolor FLI; in AFLI the bug's gray shows whatever the bitmap holds.
     /// </summary>
     private static void BlankFliBug(C64Bitmap target)
     {
@@ -145,7 +145,7 @@ public static class BitmapConverter
         }
     }
 
-    /// <summary>The pixels of a cell grouped by the FLI screen that colours them (lines 197-199 share line 196's screen).</summary>
+    /// <summary>The pixels of a cell grouped by the FLI screen that colors them (lines 197-199 share line 196's screen).</summary>
     private static List<(int Screen, int[] Pixels)> FliLines(int w, int cell, int cellWidth)
     {
         var cy = cell / C64Bitmap.Columns * 8;
@@ -169,14 +169,14 @@ public static class BitmapConverter
     }
 
     /// <summary>
-    /// Multicolour FLI: for each colour RAM choice, the best screen pair for every line; keeps the colour RAM with the least error.
-    /// Screens that colour no line (in the last cell row) copy line 196's pair.
+    /// Multicolor FLI: for each color RAM choice, the best screen pair for every line; keeps the color RAM with the least error.
+    /// Screens that color no line (in the last cell row) copy line 196's pair.
     /// </summary>
     private static (byte ColorRam, (byte A, byte B)[] Pairs, double Error) FliCell(float[] dist, int w, int cell, int background, bool mixes)
     {
         var all = CellPixels(w, cell, 4);
 
-        // Each line can bring its own colours, so a cell needs more candidates than a plain multicolour one.
+        // Each line can bring its own colors, so a cell needs more candidates than a plain multicolor one.
         var candidates = Candidates(dist, all, 10, background);
         var lines = FliLines(w, cell, 4);
         (byte, (byte, byte)[], double) best = ((byte)background, new (byte, byte)[8], double.MaxValue);
@@ -229,14 +229,14 @@ public static class BitmapConverter
         (0, 0, 0, FliCell(dist, w, cell, background, mixes).Error);
 
 
-    /// <summary>Colours a pixel can be shown as: the 16 C64 colours, then the 120 even mixes of two (dithered 50/50).</summary>
+    /// <summary>Colors a pixel can be shown as: the 16 C64 colors, then the 120 even mixes of two (dithered 50/50).</summary>
     private const int Virtuals = 16 + 120;
 
     private static readonly int[,] MixIndex = BuildMixIndex();
 
     private static readonly double[][] VirtualRgb = BuildVirtuals();
 
-    /// <summary>Mixing two very different colours looks noisy, so a mix costs extra in proportion to how far apart they are.</summary>
+    /// <summary>Mixing two very different colors looks noisy, so a mix costs extra in proportion to how far apart they are.</summary>
     private const double MixPenalty = 0.12;
 
     private static int[,] BuildMixIndex()
@@ -269,7 +269,7 @@ public static class BitmapConverter
         return result;
     }
 
-    /// <summary>Error of showing each pixel as each virtual colour (pure colours only when not dithering).</summary>
+    /// <summary>Error of showing each pixel as each virtual color (pure colors only when not dithering).</summary>
     private static float[] Distances(double[][] image, bool mixes)
     {
         var count = mixes ? Virtuals : 16;
@@ -295,16 +295,16 @@ public static class BitmapConverter
         return dist;
     }
 
-    /// <summary>The error of a cell's pixels when it may use <paramref name="colours"/> and their mixes.</summary>
-    private static double CellError(float[] dist, int[] pixels, ReadOnlySpan<int> colours, bool mixes)
+    /// <summary>The error of a cell's pixels when it may use <paramref name="colors"/> and their mixes.</summary>
+    private static double CellError(float[] dist, int[] pixels, ReadOnlySpan<int> colors, bool mixes)
     {
         Span<int> virtuals = stackalloc int[10];
         var n = 0;
-        for (var i = 0; i < colours.Length; i++)
+        for (var i = 0; i < colors.Length; i++)
         {
-            for (var j = i; j < (mixes ? colours.Length : i + 1); j++)
+            for (var j = i; j < (mixes ? colors.Length : i + 1); j++)
             {
-                virtuals[n++] = MixIndex[colours[i], colours[j]];
+                virtuals[n++] = MixIndex[colors[i], colors[j]];
             }
         }
 
@@ -324,7 +324,7 @@ public static class BitmapConverter
         return error;
     }
 
-    /// <summary>The colours worth trying in a cell: those that make up the best virtual colour of its pixels, most used first.</summary>
+    /// <summary>The colors worth trying in a cell: those that make up the best virtual color of its pixels, most used first.</summary>
     private static int[] Candidates(float[] dist, int[] pixels, int max, int exclude = -1)
     {
         var score = new double[16];
@@ -353,7 +353,7 @@ public static class BitmapConverter
             }
         }
 
-        // Also keep the nearest pure colours to the cell's pixels, so a cell is never short of candidates.
+        // Also keep the nearest pure colors to the cell's pixels, so a cell is never short of candidates.
         foreach (var p in pixels)
         {
             var row = p * Virtuals;
@@ -366,10 +366,10 @@ public static class BitmapConverter
         return Enumerable.Range(0, 16).Where(c => c != exclude).OrderByDescending(c => score[c]).Take(max).ToArray();
     }
 
-    /// <summary>Area-averaged scaling to the C64 resolution. <paramref name="pixelAspect"/> is 2 for multicolour's double-wide pixels.</summary>
+    /// <summary>Area-averaged scaling to the C64 resolution. <paramref name="pixelAspect"/> is 2 for multicolor's double-wide pixels.</summary>
     public static double[][] Resample(int[] rgb, int width, int height, int targetW, int targetH, FitMode fit, int pixelAspect)
     {
-        // Work in 320x200 screen space: a multicolour pixel covers two screen pixels across.
+        // Work in 320x200 screen space: a multicolor pixel covers two screen pixels across.
         var screenW = (double)targetW * pixelAspect;
         var scaleX = screenW / width;
         var scaleY = (double)targetH / height;
@@ -424,7 +424,7 @@ public static class BitmapConverter
         return ((2 + (rm / 256)) * dr * dr) + (4 * dg * dg) + ((2 + ((255 - rm) / 256)) * db * db);
     }
 
-    /// <summary>The nearest C64 colour to an RGB value.</summary>
+    /// <summary>The nearest C64 color to an RGB value.</summary>
     public static byte Nearest(double[] rgb)
     {
         var best = 0;
@@ -532,7 +532,7 @@ public static class BitmapConverter
         return (byte)candidates[Array.IndexOf(errors, errors.Min())];
     }
 
-    /// <summary>Sets every pixel to one of its cell's colours, dithered as asked.</summary>
+    /// <summary>Sets every pixel to one of its cell's colors, dithered as asked.</summary>
     private static void Dither(C64Bitmap target, double[][] image, ConvertOptions options)
     {
         var w = target.Width;
@@ -588,8 +588,8 @@ public static class BitmapConverter
     }
 
     /// <summary>
-    /// Ordered dithering between two of the cell's colours: finds the pair and mix ratio that best match the pixel,
-    /// then shows the second colour where the Bayer threshold is below the ratio.
+    /// Ordered dithering between two of the cell's colors: finds the pair and mix ratio that best match the pixel,
+    /// then shows the second color where the Bayer threshold is below the ratio.
     /// </summary>
     private static int OrderedSlot(C64Bitmap target, int cell, int y, double[] pixel, double threshold)
     {

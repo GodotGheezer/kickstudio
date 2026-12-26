@@ -9,7 +9,7 @@ KickStudio saves projects and assets as JSON, so scripts can read and write them
 - Comments (`//` and `/* */`) and trailing commas are allowed when reading. KickStudio doesn't write them, so they are lost when it saves the file.
 - Fields left out take their default value. Empty optional values are left out when KickStudio writes the file.
 - Every file has `formatVersion`, which is `1` for now.
-- Colours are C64 colour numbers, 0 to 15.
+- Colors are C64 color numbers, 0 to 15.
 - An `address` is a string such as `"$2000"` (hex) or `"#8192"` (decimal). Left out or empty means the data goes where `assets.asm` is imported, aligned as the VIC-II needs.
 - Byte data is stored in one of two ways. Large binary blocks, marked **base64** below, are written as base64 strings. Smaller arrays, marked **numbers** below, are written as lists of numbers. Both kinds read either form.
 
@@ -47,14 +47,14 @@ A **profile** has `defines` (symbols passed with `-define`), `kickArguments` (ex
 
 | Field | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `backgroundColor` | colour | `6` | Background in the editor's preview only |
-| `multiColor1`, `multiColor2` | colour | `11`, `15` | Shared multicolours, $d025 and $d026 |
+| `backgroundColor` | color | `6` | Background in the editor's preview only |
+| `multiColor1`, `multiColor2` | color | `11`, `15` | Shared multicolors, $d025 and $d026 |
 | `address` | address | automatic | Where the sprite data goes (64-byte aligned) |
 | `sprites` | sprite[] | `[]` | |
 | `animations` | animation[] | `[]` | |
 | `objects` | object[] | `[]` | |
 
-A **sprite** has `name`, `multicolor` (boolean), `color` (its own colour, $d027 and up) and `data`: 63 bytes in base64, 3 bytes per row and 21 rows, as the VIC-II reads them.
+A **sprite** has `name`, `multicolor` (boolean), `color` (its own color, $d027 and up) and `data`: 63 bytes in base64, 3 bytes per row and 21 rows, as the VIC-II reads them.
 
 An **animation** has `name`, `frames` (a list of sprite indexes) and `fps` (the preview's speed, default 8).
 
@@ -65,12 +65,12 @@ An **object** has `name`, `columns` and `rows` (1 to 4 each), and `layers` (1 to
 | Field | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `mode` | `"hires"`, `"multicolor"`, `"ecm"` | `"hires"` | |
-| `backgroundColor` | colour | `6` | $d021 |
-| `multiColor1`, `multiColor2` | colour | `11`, `12` | $d022 and $d023 (multicolour, or ECM backgrounds 1 and 2) |
-| `background3` | colour | `15` | $d024 (ECM background 3) |
+| `backgroundColor` | color | `6` | $d021 |
+| `multiColor1`, `multiColor2` | color | `11`, `12` | $d022 and $d023 (multicolor, or ECM backgrounds 1 and 2) |
+| `background3` | color | `15` | $d024 (ECM background 3) |
 | `address` | address | automatic | 2 KB aligned |
 | `data` | base64 | 2048 zero bytes | 8 bytes per char |
-| `colors` | numbers | 256 x `14` | Colour RAM value per char. In multicolour mode, 8 to 15 makes the char multicolour |
+| `colors` | numbers | 256 x `14` | Color RAM value per char. In multicolor mode, 8 to 15 makes the char multicolor |
 
 ## Tile map: `*.map.json`
 
@@ -78,7 +78,7 @@ An **object** has `name`, `columns` and `rows` (1 to 4 each), and `layers` (1 to
 | --- | --- | --- | --- |
 | `charset` | string | empty (ROM font) | Charset file, relative to this file, such as `"font.charset.json"` |
 | `tileWidth`, `tileHeight` | number | `2`, `2` | Tile size in chars, 1 to 8 |
-| `colorMode` | `"charset"`, `"cell"` | `"charset"` | Colours from each char's charset colour, or from `colors` in each tile |
+| `colorMode` | `"charset"`, `"cell"` | `"charset"` | Colors from each char's charset color, or from `colors` in each tile |
 | `layout` | `"cellMajor"`, `"tileMajor"` | `"cellMajor"` | Exported tile table: one table per cell, or each tile's cells together |
 | `order` | `"rowMajor"`, `"columnMajor"` | `"rowMajor"` | Exported map bytes: by rows or by columns |
 | `address` | address | automatic | |
@@ -86,7 +86,7 @@ An **object** has `name`, `columns` and `rows` (1 to 4 each), and `layers` (1 to
 | `mapWidth`, `mapHeight` | number | `20`, `12` | Map size in tiles, up to 1024 each and 65,536 tiles in all |
 | `map` | numbers | | Tile numbers, always row by row in the file, whatever `order` says |
 
-A **tile** has `chars` (screen codes, numbers, row by row; in ECM the top 2 bits pick the background), `colors` (colour RAM values, numbers, used when `colorMode` is `"cell"`) and `flags` (one byte for the game).
+A **tile** has `chars` (screen codes, numbers, row by row; in ECM the top 2 bits pick the background), `colors` (color RAM values, numbers, used when `colorMode` is `"cell"`) and `flags` (one byte for the game).
 
 ## PETSCII screen: `*.screen.json`
 
@@ -94,25 +94,25 @@ A **tile** has `chars` (screen codes, numbers, row by row; in ECM the top 2 bits
 | --- | --- | --- | --- |
 | `charset` | string | empty | Charset file, relative to this file. Empty uses the ROM font |
 | `romFont` | `"upper"`, `"lower"` | `"upper"` | ROM font when `charset` is empty |
-| `borderColor`, `backgroundColor` | colour | `14`, `6` | $d020 and $d021 |
+| `borderColor`, `backgroundColor` | color | `14`, `6` | $d020 and $d021 |
 | `address` | address | automatic | |
 | `width`, `height` | number | `40`, `25` | Size in chars, up to 256 each |
 | `chars` | numbers | | Screen codes, row by row |
-| `colors` | numbers | | Colour RAM values, row by row |
+| `colors` | numbers | | Color RAM values, row by row |
 
 ## Bitmap: `*.bitmap.json`
 
 | Field | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `mode` | `"hires"`, `"multicolor"`, `"fli"`, `"afli"` | `"multicolor"` | |
-| `borderColor` | colour | `0` | $d020 |
-| `backgroundColor` | colour | `0` | $d021, the shared background of multicolour modes |
+| `borderColor` | color | `0` | $d020 |
+| `backgroundColor` | color | `0` | $d021, the shared background of multicolor modes |
 | `address` | `"$2000"`, `"$6000"`, `"$a000"`, `"$e000"` | `"$6000"` | Where the bitmap goes. FLI and AFLI always use VIC bank 1 |
 | `timing` | `"auto"`, `"pal"`, `"ntsc"` | `"auto"` | FLI and AFLI: the machine the display code is timed for |
 | `bitmap` | base64 | 8000 bytes | 8 bytes per cell, cells row by row |
-| `screen` | base64 | 1000 bytes | Screen RAM. Hires: colour of bit 1 in the high nibble, bit 0 in the low. Multicolour: bit pair 01 in the high nibble, 10 in the low |
-| `colorRam` | base64 | 1000 bytes | Colour RAM: multicolour bit pair 11 (low nibble) |
-| `fliScreens` | base64 | left out | FLI and AFLI: 8 screens of 1000 bytes; screen n holds the colours of line n of every cell |
+| `screen` | base64 | 1000 bytes | Screen RAM. Hires: color of bit 1 in the high nibble, bit 0 in the low. Multicolor: bit pair 01 in the high nibble, 10 in the low |
+| `colorRam` | base64 | 1000 bytes | Color RAM: multicolor bit pair 11 (low nibble) |
+| `fliScreens` | base64 | left out | FLI and AFLI: 8 screens of 1000 bytes; screen n holds the colors of line n of every cell |
 
 ## Sound effects: `*.sound.json`
 

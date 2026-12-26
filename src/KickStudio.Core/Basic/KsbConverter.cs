@@ -235,7 +235,7 @@ public sealed partial class KsbConverter
                     .fill 36, 0
             rt_saved_end:
             """);
-        foreach (var part in _runtime.LowSource().Prepend(_partFiles.Routines(_game)).Prepend(_game.Interrupt()).Where(p => p.Length > 0))
+        foreach (var part in _runtime.LowSource().Prepend(_saves?.Routines(_game.HasInterrupt, _hasSaveGame) ?? string.Empty).Prepend(_partFiles.Routines(_game)).Prepend(_game.Interrupt()).Where(p => p.Length > 0))
         {
             start.Text(string.Empty);
             start.Source(part);
@@ -292,7 +292,7 @@ public sealed partial class KsbConverter
         output.Text("BasicUpstart2(start)");
         // The show and draw macros only show as a call in the code, so their size is added.
         new KsbLayout(always, _partFiles, start, (program, program.EstimatedSize), (support, support.EstimatedSize + _macroSizes.Values.Sum()), Variables(), _runtime.HasText, _game.Scroll).Write(output);
-        return output.ToOutput() with { Parts = _partFiles.Files, PartNames = [.. _parts.Select(p => p.Name.Name)] };
+        return output.ToOutput() with { SavesGames = _hasSaveGame, Parts = _partFiles.Files, PartNames = [.. _parts.Select(p => p.Name.Name)] };
     }
 
     private void WriteTexts(KsbCode code, int part)
@@ -696,6 +696,9 @@ public sealed partial class KsbConverter
             case KsbSave save:
                 WriteSave(save);
                 break;
+            case KsbSaveGame game:
+                WriteSaveGame(game);
+                break;
             case KsbClear clear:
                 _code.Add("ldx rt_stack", "txs");
                 if (clear.Restart)
@@ -776,7 +779,7 @@ public sealed partial class KsbConverter
                 var chosen = _names.BindWhole(color.Color);
                 if (chosen is KsbConstantValue { Value: < 0 or > 15 })
                 {
-                    _names.Warning("The colours are 0 to 15.", color.Color.Span);
+                    _names.Warning("The colors are 0 to 15.", color.Color.Span);
                 }
 
                 _generator.Byte(chosen);
@@ -1324,7 +1327,7 @@ public sealed partial class KsbConverter
     private readonly Dictionary<KsbInclude, KsbSpan> _shown = [];
 
     /// <summary>
-    /// Shows a bitmap at $e000. The VIC-II reads its colours from $d000, below its own registers, which is memory that nothing
+    /// Shows a bitmap at $e000. The VIC-II reads its colors from $d000, below its own registers, which is memory that nothing
     /// else can use. While they are copied there, no interrupt can happen, and the RESTORE key only leads to an RTI.
     /// </summary>
     private static IEnumerable<string> ShowHigh(string id, KsbPicture picture)
@@ -1360,7 +1363,7 @@ public sealed partial class KsbConverter
             "        lda CIA2_PORT_A",
             "        and #%11111100          // VIC bank 3",
             "        sta CIA2_PORT_A",
-            "        lda #$48                // colours at $d000, bitmap at $e000",
+            "        lda #$48                // colors at $d000, bitmap at $e000",
             "        sta VIC_MEMORY",
             $"        lda #{(multicolor ? "$18" : "$08")}",
             "        sta VIC_CONTROL2",
@@ -1532,7 +1535,7 @@ public sealed partial class KsbConverter
                 Set($"{charset}_MC1", "VIC_BG_COLOR1");
                 Set($"{charset}_MC2", "VIC_BG_COLOR2");
                 Set($"{charset}_BG3", "VIC_BG_COLOR3");
-                Set("1", "$0286               // PRINT writes in white, which multicolour charsets show without gaps");
+                Set("1", "$0286               // PRINT writes in white, which multicolor charsets show without gaps");
             }
 
             if (_game.Flags)

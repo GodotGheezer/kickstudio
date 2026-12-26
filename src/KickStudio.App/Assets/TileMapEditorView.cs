@@ -31,14 +31,14 @@ public sealed class TileMapEditorView : UserControl, IAssetEditor
     private readonly NumericUpDown _tileCount = Number(1, TileMap.MaxTiles, 120);
     private readonly NumericUpDown _mapW = Number(1, TileMap.MaxMapSide, 125);
     private readonly NumericUpDown _mapH = Number(1, TileMap.MaxMapSide, 125);
-    private readonly ComboBox _colorMode = new() { ItemsSource = new[] { "Charset colours", "Colour per cell" }, Width = 150 };
+    private readonly ComboBox _colorMode = new() { ItemsSource = new[] { "Charset colors", "Color per cell" }, Width = 150 };
     private readonly ComboBox _layout = new() { ItemsSource = new[] { "Table per cell", "Tile by tile" }, Width = 150 };
     private readonly ComboBox _order = new() { ItemsSource = new[] { "Rows", "Columns" }, Width = 100 };
     private readonly TextBox _address = new() { Width = 90, PlaceholderText = "any" };
     private readonly ComboBox _zoom = new() { ItemsSource = new[] { "1x", "2x", "3x", "4x" }, SelectedIndex = 1, Width = 70 };
     private readonly CheckBox _grid = new() { Content = "Grid", IsChecked = true };
-    private readonly ComboBox _cellColour = ColourBox();
-    private readonly Control _cellColourPanel;
+    private readonly ComboBox _cellColor = ColorBox();
+    private readonly Control _cellColorPanel;
     private readonly ComboBox _ecmBackground = new() { ItemsSource = new[] { "0 ($d021)", "1 ($d022)", "2 ($d023)", "3 ($d024)" }, SelectedIndex = 0, Width = 110 };
     private readonly Control _ecmPanel;
     private readonly RadioButton _paintTool = new() { Content = "Paint", IsChecked = true, GroupName = "maptool" };
@@ -68,10 +68,10 @@ public sealed class TileMapEditorView : UserControl, IAssetEditor
         _romFont = romFont;
         _listCharsets = listCharsets;
         _map = File.Exists(path) ? TileMap.Load(path) : TileMap.CreateDefault();
-        _cellColourPanel = Labelled("Colour", _cellColour);
-        _ecmPanel = Labelled("Background", _ecmBackground);
+        _cellColorPanel = Labeled("Color", _cellColor);
+        _ecmPanel = Labeled("Background", _ecmBackground);
         ToolTip.SetTip(_ecmPanel, "ECM: chars placed now use this background (screen code + 64 per step).");
-        _cellColour.SelectedIndex = 1;
+        _cellColor.SelectedIndex = 1;
         Content = BuildLayout();
         Wire();
         ReloadCharset();
@@ -118,16 +118,16 @@ public sealed class TileMapEditorView : UserControl, IAssetEditor
             panel.Children.Add(c);
         }
 
-        Add(top, Labelled("Charset", _charset));
-        Add(top, Labelled("Tile", _tileW));
-        Add(top, Labelled("x", _tileH));
-        Add(top, Labelled("Tiles", _tileCount));
-        Add(top, Labelled("Map", _mapW));
-        Add(top, Labelled("x", _mapH));
-        Add(top, Labelled("Colours", _colorMode));
-        Add(top, Labelled("Tile table", _layout));
-        Add(top, Labelled("Map bytes by", _order));
-        Add(top, Labelled("Address", _address));
+        Add(top, Labeled("Charset", _charset));
+        Add(top, Labeled("Tile", _tileW));
+        Add(top, Labeled("x", _tileH));
+        Add(top, Labeled("Tiles", _tileCount));
+        Add(top, Labeled("Map", _mapW));
+        Add(top, Labeled("x", _mapH));
+        Add(top, Labeled("Colors", _colorMode));
+        Add(top, Labeled("Tile table", _layout));
+        Add(top, Labeled("Map bytes by", _order));
+        Add(top, Labeled("Address", _address));
         ToolTip.SetTip(_layout, "Table per cell: one table per tile cell, indexed by tile number (fast with lda table,x). Tile by tile: each tile's cells together.");
         ToolTip.SetTip(_order, "Columns suits sideways scrollers: each map column is together in memory.");
 
@@ -147,7 +147,7 @@ public sealed class TileMapEditorView : UserControl, IAssetEditor
         Action("Clear tile", "Fill the selected tile with spaces", () => Edit(m => Array.Fill(m.Tiles[_selectedTile].Chars, (byte)32)));
         Action("Clear map", "Fill the whole map with tile 0", () => Edit(m => Array.Clear(m.Map)));
         actions.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(12, 0, 12, 4), Children = { _paintTool, _fillTool } });
-        actions.Children.Add(Labelled("Zoom", _zoom));
+        actions.Children.Add(Labeled("Zoom", _zoom));
         _grid.Margin = new Thickness(12, 0, 0, 4);
         actions.Children.Add(_grid);
 
@@ -173,7 +173,7 @@ public sealed class TileMapEditorView : UserControl, IAssetEditor
         var left = new StackPanel { Margin = new Thickness(8, 4), Spacing = 4 };
         left.Children.Add(new TextBlock { Text = "1. Pick a char", FontWeight = FontWeight.SemiBold });
         left.Children.Add(new Border { Child = _chars, HorizontalAlignment = HorizontalAlignment.Left });
-        left.Children.Add(_cellColourPanel);
+        left.Children.Add(_cellColorPanel);
         left.Children.Add(_ecmPanel);
         left.Children.Add(_tileTitle);
         left.Children.Add(new Border { Child = _tileCanvas, HorizontalAlignment = HorizontalAlignment.Left, Background = Brushes.Black });
@@ -211,14 +211,14 @@ public sealed class TileMapEditorView : UserControl, IAssetEditor
     private static NumericUpDown Number(int min, int max, double width) =>
         new() { Minimum = min, Maximum = max, Increment = 1, FormatString = "0", Width = width };
 
-    private static Control Labelled(string label, Control control) => new StackPanel
+    private static Control Labeled(string label, Control control) => new StackPanel
     {
         Orientation = Orientation.Horizontal,
         Spacing = 6,
         Children = { new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center }, control },
     };
 
-    private static ComboBox ColourBox()
+    private static ComboBox ColorBox()
     {
         var box = new ComboBox { Width = 190 };
         for (var i = 0; i < 16; i++)
@@ -239,13 +239,13 @@ public sealed class TileMapEditorView : UserControl, IAssetEditor
     }
 
     /// <summary>
-    /// With a multicolour charset, colour RAM 8-15 makes a multicolour cell in colour 0-7, so label those entries that way.
+    /// With a multicolor charset, color RAM 8-15 makes a multicolor cell in color 0-7, so label those entries that way.
     /// </summary>
-    private void LabelColours(bool multicolor)
+    private void LabelColors(bool multicolor)
     {
         for (var i = 0; i < 16; i++)
         {
-            if (_cellColour.Items[i] is StackPanel { Children: [Border swatch, TextBlock text] })
+            if (_cellColor.Items[i] is StackPanel { Children: [Border swatch, TextBlock text] })
             {
                 var shown = multicolor && i >= 8 ? i - 8 : i;
                 swatch.Background = CharDrawing.Brush((byte)shown);
@@ -255,8 +255,8 @@ public sealed class TileMapEditorView : UserControl, IAssetEditor
             }
         }
 
-        ToolTip.SetTip(_cellColour, multicolor
-            ? "Multicolour charset: 0-7 are hires cells in that colour; 8-15 are multicolour cells whose own colour is 0-7 (the other colours come from $d021-$d023)."
+        ToolTip.SetTip(_cellColor, multicolor
+            ? "Multicolor charset: 0-7 are hires cells in that color; 8-15 are multicolor cells whose own color is 0-7 (the other colors come from $d021-$d023)."
             : null);
     }
 
@@ -300,12 +300,12 @@ public sealed class TileMapEditorView : UserControl, IAssetEditor
         _mapW.ValueChanged += (_, _) => ApplyMapSize();
         _mapH.ValueChanged += (_, _) => ApplyMapSize();
         _colorMode.SelectionChanged += (_, _) => SetEnum(_colorMode, (int)_map.ColorMode, m => SetColorMode((TileColorMode)_colorMode.SelectedIndex));
-        _cellColour.SelectionChanged += (_, _) =>
+        _cellColor.SelectionChanged += (_, _) =>
         {
             if (!_updating && _map.ColorMode == TileColorMode.Charset)
             {
                 Edit(_ => SetColorMode(TileColorMode.Cell));
-                _info.Text = "Colours is now \"Colour per cell\": cells you click get this colour.";
+                _info.Text = "Colors is now \"Color per cell\": cells you click get this color.";
             }
         };
         _layout.SelectionChanged += (_, _) => SetEnum(_layout, (int)_map.Layout, m => m.Layout = (TileLayout)_layout.SelectedIndex);
@@ -337,7 +337,7 @@ public sealed class TileMapEditorView : UserControl, IAssetEditor
         }
     }
 
-    /// <summary>Switching to per-cell colours starts each cell from the colour it shows now, so nothing changes on screen.</summary>
+    /// <summary>Switching to per-cell colors starts each cell from the color it shows now, so nothing changes on screen.</summary>
     private void SetColorMode(TileColorMode mode)
     {
         if (mode == TileColorMode.Cell && _map.ColorMode == TileColorMode.Charset)
@@ -439,7 +439,7 @@ public sealed class TileMapEditorView : UserControl, IAssetEditor
             _chars.InvalidateVisual();
             if (_map.ColorMode == TileColorMode.Cell)
             {
-                _cellColour.SelectedIndex = tile.Colors[k] & 15;
+                _cellColor.SelectedIndex = tile.Colors[k] & 15;
             }
 
             UpdateInfo(null);
@@ -459,8 +459,8 @@ public sealed class TileMapEditorView : UserControl, IAssetEditor
     {
         var tile = _map.Tiles[tileIndex];
         var code = (byte)(_set.Mode == CharSetMode.Ecm ? (_chars.Selected & 63) | (Math.Max(0, _ecmBackground.SelectedIndex) << 6) : _chars.Selected);
-        var colour = (byte)Math.Max(0, _cellColour.SelectedIndex);
-        var changed = tile.Chars[cell] != code || (_map.ColorMode == TileColorMode.Cell && tile.Colors[cell] != colour);
+        var color = (byte)Math.Max(0, _cellColor.SelectedIndex);
+        var changed = tile.Chars[cell] != code || (_map.ColorMode == TileColorMode.Cell && tile.Colors[cell] != color);
         if (!changed)
         {
             return;
@@ -469,7 +469,7 @@ public sealed class TileMapEditorView : UserControl, IAssetEditor
         tile.Chars[cell] = code;
         if (_map.ColorMode == TileColorMode.Cell)
         {
-            tile.Colors[cell] = colour;
+            tile.Colors[cell] = color;
         }
 
         _strokeChanged = true;
@@ -564,10 +564,10 @@ public sealed class TileMapEditorView : UserControl, IAssetEditor
 
     internal void SelectCharForTest(int code) => _chars.Selected = code;
 
-    internal void SetCellColourForTest(int colour) => _cellColour.SelectedIndex = colour;
+    internal void SetCellColorForTest(int color) => _cellColor.SelectedIndex = color;
 
-    internal string ColourLabelForTest(int colour) =>
-        _cellColour.Items[colour] is StackPanel { Children: [_, TextBlock text] } ? text.Text ?? string.Empty : string.Empty;
+    internal string ColorLabelForTest(int color) =>
+        _cellColor.Items[color] is StackPanel { Children: [_, TextBlock text] } ? text.Text ?? string.Empty : string.Empty;
 
     internal void PaintTileCellForTest(int x, int y)
     {
@@ -614,7 +614,7 @@ public sealed class TileMapEditorView : UserControl, IAssetEditor
         _chars.Set = _set;
         _chars.Selected = Math.Min(_chars.Selected, _set.Count - 1);
         _ecmPanel.IsVisible = _set.Mode == CharSetMode.Ecm;
-        LabelColours(_set.Mode == CharSetMode.Multicolor);
+        LabelColors(_set.Mode == CharSetMode.Multicolor);
         _chars.InvalidateVisual();
         if (path is not null && !File.Exists(path))
         {

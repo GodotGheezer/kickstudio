@@ -246,6 +246,9 @@ internal sealed partial class KsbParser
             case "LOAD" when Accept("PART"):
                 Add(new KsbLoadPart(span, ReadAssetName("the name of a part")));
                 break;
+            case "LOAD" or "SAVE" when Accept("GAME"):
+                Add(new KsbSaveGame(span with { EndColumn = _tokens[_next - 1].EndColumn }, token.Text == "LOAD", ReadList(ReadSaved)));
+                break;
             case "LOAD":
                 var loaded = ReadList(ReadExpression);
                 Add(loaded.Count <= 3 ? new KsbLoad(span, loaded[0], loaded.ElementAtOrDefault(1), loaded.ElementAtOrDefault(2))
@@ -798,6 +801,19 @@ internal sealed partial class KsbParser
         var indexes = ReadList(ReadExpression);
         Expect(")");
         return new KsbCall(SpanTo(name), name.Text, indexes);
+    }
+
+    /// <summary>A variable, or an array with empty parentheses.</summary>
+    private (KsbTarget Name, bool IsArray) ReadSaved()
+    {
+        var name = ReadName("a variable");
+        var isArray = Accept("(");
+        if (isArray && !Accept(")"))
+        {
+            throw new KsbSyntaxException($"A saved game has whole arrays. Write {name.Text}().", SpanOf(Current));
+        }
+
+        return (new KsbTarget(SpanTo(name), name.Text), isArray);
     }
 
     private KsbToken ReadName(string what)

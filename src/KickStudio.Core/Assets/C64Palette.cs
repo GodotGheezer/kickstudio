@@ -1,6 +1,6 @@
 namespace KickStudio.Core.Assets;
 
-/// <summary>The 16 C64 colours (the "Colodore" palette, close to a real PAL machine) as 0xRRGGBB.</summary>
+/// <summary>The 16 C64 colors (the "Colodore" palette, close to a real PAL machine) as 0xRRGGBB.</summary>
 public static class C64Palette
 {
     public static readonly IReadOnlyList<uint> Rgb =
@@ -12,6 +12,6 @@ public static class C64Palette
     public static readonly IReadOnlyList<string> Names =
     [
         "Black", "White", "Red", "Cyan", "Purple", "Green", "Blue", "Yellow",
-        "Orange", "Brown", "Light red", "Dark grey", "Grey", "Light green", "Light blue", "Light grey",
+        "Orange", "Brown", "Light red", "Dark gray", "Gray", "Light green", "Light blue", "Light gray",
     ];
 }

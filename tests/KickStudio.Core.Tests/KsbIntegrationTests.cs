@@ -112,6 +112,7 @@ public sealed class KsbIntegrationTests : IDisposable
     [InlineData(OutputFormat.D64, CartridgeType.Normal8K)]
     [InlineData(OutputFormat.Crt, CartridgeType.Normal8K)]
     [InlineData(OutputFormat.Crt, CartridgeType.MagicDesk)]
+    [InlineData(OutputFormat.Crt, CartridgeType.EasyFlash)]
     public async Task DecimalsTextAndFilesWork(OutputFormat format, CartridgeType cartridge)
     {
         var vice = Environment.GetEnvironmentVariable("VICE_PATH");
@@ -160,7 +161,7 @@ public sealed class KsbIntegrationTests : IDisposable
 
     [Theory]
     [InlineData(CartridgeType.Normal8K, "Choose Magic Desk")]
-    [InlineData(CartridgeType.EasyFlash, "can't be a cartridge of the type EasyFlash")]
+    [InlineData(CartridgeType.Ocean, "can't be a cartridge of the type Ocean")]
     [InlineData(CartridgeType.MagicDesk, null)]
     public async Task BigProgramsNeedAMagicDeskCartridge(CartridgeType type, string? message)
     {

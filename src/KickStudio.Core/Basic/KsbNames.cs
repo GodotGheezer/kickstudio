@@ -174,6 +174,53 @@ internal sealed partial class KsbNames
         return value is KsbVariableValue or KsbItemValue && value != Unknowable ? value : null;
     }
 
+    /// <summary>A variable of SAVE GAME or LOAD GAME, or null after an error.</summary>
+    /// <param name="target">Its name.</param>
+    /// <param name="isArray">True for a whole array.</param>
+    /// <param name="load">True when it gets a value.</param>
+    public KsbVariable? BindSaved(KsbTarget target, bool isArray, bool load)
+    {
+        var name = target.Name;
+        if (_constants.ContainsKey(name))
+        {
+            Error($"{name} is a constant, so there is nothing to save.", target.Span);
+            return null;
+        }
+
+        if (name.EndsWith('$'))
+        {
+            Error($"A saved game can't have text. Put the characters of {name} in an array of BYTE with ASC, and save that.", target.Span);
+            return null;
+        }
+
+        if (name is "TI" or "ST" && !_variables.ContainsKey(name))
+        {
+            Error($"{name} belongs to the C64. Put it in a variable, and save that.", target.Span);
+            return null;
+        }
+
+        if (isArray && !_variables.ContainsKey(name))
+        {
+            Error($"{name}() needs a DIM that says how big it is.", target.Span);
+            return null;
+        }
+
+        var variable = Find(name, target.Span);
+        if (isArray != variable.Sizes is not null)
+        {
+            Error(isArray ? $"{name} is not an array. Leave out the parentheses." : $"{name} is an array. Write {name}() to save all of it.", target.Span);
+            return null;
+        }
+
+        if (load)
+        {
+            _neverSet.Remove(name);
+            _wereSet.Add(name);
+        }
+
+        return variable;
+    }
+
     private readonly HashSet<string> _wereSet = new(StringComparer.Ordinal);
 
     /// <summary>Warns about names that nothing gives a value, which are often spelled wrong.</summary>

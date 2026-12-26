@@ -208,7 +208,7 @@ public sealed class DebugInfoTests
     [InlineData("    // comment", false)]
     [InlineData("start:", false)]
     [InlineData("    }", false)]
-    public void RecognisesCallLines(string text, bool expected) => Assert.Equal(expected, DebugInfo.LooksLikeCall(text));
+    public void RecognizesCallLines(string text, bool expected) => Assert.Equal(expected, DebugInfo.LooksLikeCall(text));
 
     [Fact]
     public void ReadsLabelsBreaksAndWatches()

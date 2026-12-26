@@ -34,7 +34,7 @@ public static class SoundGenerator
     // Decay and release times from the SID data sheet, from full level to silence.
     private static readonly int[] DecayMs = [6, 24, 48, 72, 114, 168, 204, 240, 300, 750, 1500, 2400, 3000, 9000, 15000, 24000];
 
-    // Intervals that sound good in arpeggios; variations move a note to a neighbour in this list.
+    // Intervals that sound good in arpeggios; variations move a note to a neighbor in this list.
     private static readonly int[] ChordNotes = [0, 3, 4, 5, 7, 9, 12, 15, 16, 19, 24];
 
     private static readonly int[][] Chords = [[0, 4, 7], [0, 3, 7], [0, 4, 7, 12], [0, 5, 9], [0, 7, 12], [0, 4, 9]];
@@ -124,7 +124,7 @@ public static class SoundGenerator
         MutateTone(copy, random);
         for (var more = 0; more < 10 && (Tone(ins) == tone || (more == 0 && Chance(random, 50))); more++)
         {
-            MutateTone(copy, random);   // a second change half the time, and when two cancelled each other out
+            MutateTone(copy, random);   // a second change half the time, and when two canceled each other out
         }
 
         copy.Normalize();
@@ -748,7 +748,7 @@ public static class SoundGenerator
                 loop = Math.Min(loop > at ? loop - 1 : loop, notes.Count - 1);
                 break;
             case 3:
-                // Other intervals: a chord note moves to a neighbour, and a sweep gets steeper or shallower.
+                // Other intervals: a chord note moves to a neighbor, and a sweep gets steeper or shallower.
                 if (notes.Count <= 5)
                 {
                     var moved = notes[at].Step;

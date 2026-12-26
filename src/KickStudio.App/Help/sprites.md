@@ -4,8 +4,8 @@ Open or create a sprite sheet with **File > New Sprite Sheet**. A sheet (`*.spri
 
 ## Painting
 
-- Pick a pen: **Erase**, **Sprite** (the sprite's own colour), **MC 1** or **MC 2**. Left click paints with the pen; right click erases.
-- **Hires** sprites are 24x21 pixels in one colour. **Multicolour** sprites are 12x21 double-wide pixels in up to three colours: the sprite colour plus the two shared colours MC 1 ($d025) and MC 2 ($d026).
+- Pick a pen: **Erase**, **Sprite** (the sprite's own color), **MC 1** or **MC 2**. Left click paints with the pen; right click erases.
+- **Hires** sprites are 24x21 pixels in one color. **Multicolor** sprites are 12x21 double-wide pixels in up to three colors: the sprite color plus the two shared colors MC 1 ($d025) and MC 2 ($d026).
 - **Background** only changes how the editor shows the sprite ($d021 in your game).
 - **Flip ↔**, **Flip ↕** and the four **Shift** buttons move the pixels. **Clear** empties the sprite.
 - Ctrl+Z undoes, Ctrl+Y redoes.
@@ -14,11 +14,11 @@ The sprite list on the left names each sprite (type a name and press Enter). **N
 
 ## Importing a picture
 
-**Import PNG** (under the sprite list) cuts a picture (PNG, GIF, BMP or JPG) into 24x21 pieces, left to right and top to bottom, and adds each as a sprite after the others. Draw multicolour sprites at their on-screen size (each pixel two wide).
+**Import PNG** (under the sprite list) cuts a picture (PNG, GIF, BMP or JPG) into 24x21 pieces, left to right and top to bottom, and adds each as a sprite after the others. Draw multicolor sprites at their on-screen size (each pixel two wide).
 
-- Transparent pixels are background. A picture without transparency uses its top-left pixel's colour as the background.
-- Every pixel is matched to the nearest C64 colour. Each sprite becomes hires or multicolour, whichever matches the picture better, and gets its own colour.
-- A sheet with no multicolour sprites yet takes the two shared colours ($d025, $d026) from the picture; otherwise it keeps them.
+- Transparent pixels are background. A picture without transparency uses its top-left pixel's color as the background.
+- Every pixel is matched to the nearest C64 color. Each sprite becomes hires or multicolor, whichever matches the picture better, and gets its own color.
+- A sheet with no multicolor sprites yet takes the two shared colors ($d025, $d026) from the picture; otherwise it keeps them.
 - Empty pieces are skipped. Ctrl+Z undoes the import.
 
 ## Preview and animations
@@ -32,14 +32,14 @@ An animation is a named list of sprite numbers, such as `0 1 2 1`, with a speed 
 An object combines hardware sprites into one picture you paint as a whole:
 
 - **Panels**: a grid of up to 4x4 sprites, such as 2x2 for 48x42 pixels.
-- **Stacked layers**: up to 4 sprites drawn over each other at the same place, such as a hires outline over a multicolour body. Pick a kind when you make one: Hires, Multicolour, Hires over multicolour, Hires over hires, or Multicolour over multicolour.
+- **Stacked layers**: up to 4 sprites drawn over each other at the same place, such as a hires outline over a multicolor body. Pick a kind when you make one: Hires, Multicolor, Hires over multicolor, Hires over hires, or Multicolor over multicolor.
 
 Set **Columns**, **Rows** and the kind, then click **New** in the Objects panel. KickStudio makes new sprites for every cell of every layer.
 
 In the layer panel:
 
 - Click a layer to paint on it. Layer 1 is the front.
-- **Add** a hires or multicolour layer (it goes behind the others), **Remove** a layer and its sprites, and move layers to the front or back.
+- **Add** a hires or multicolor layer (it goes behind the others), **Remove** a layer and its sprites, and move layers to the front or back.
 - **Layer X offset** and **Layer Y offset** move a layer against the others, in hires pixels.
 - **Show**, **Dim** or **Hide** the other layers while you paint.
 
@@ -58,12 +58,12 @@ For `assets/hero.sprites.json` with sprites named `stand` and `walk1`, an animat
 | `HERO_COUNT` | Number of sprites |
 | `HERO_POINTER` | Sprite pointer value of the first sprite: `(hero & $3fff) / 64` |
 | `HERO_STAND_POINTER` | Pointer of each sprite (`HERO_POINTER + n`) |
-| `HERO_STAND_COLOR`, `HERO_STAND_MULTICOLOR` | Each sprite's colour, and 1 if it is multicolour |
-| `HERO_MC1`, `HERO_MC2`, `HERO_BG` | Shared colours for $d025, $d026 and the background |
+| `HERO_STAND_COLOR`, `HERO_STAND_MULTICOLOR` | Each sprite's color, and 1 if it is multicolor |
+| `HERO_MC1`, `HERO_MC2`, `HERO_BG` | Shared colors for $d025, $d026 and the background |
 | `hero_walk_frames`, `HERO_WALK_LENGTH` | An animation's pointer values, and how many there are |
 | `HERO_SHIP_SPRITES`, `HERO_SHIP_WIDTH`, `HERO_SHIP_HEIGHT` | An object's sprite count and size in pixels |
 | `HERO_SHIP_MULTICOLOR` | $d01c bits for the object when its parts use sprites 0 up |
-| `hero_ship_pointers`, `hero_ship_x`, `hero_ship_y`, `hero_ship_colors` | Per part: pointer, pixel offset from the object's corner, and colour |
+| `hero_ship_pointers`, `hero_ship_x`, `hero_ship_y`, `hero_ship_colors` | Per part: pointer, pixel offset from the object's corner, and color |
 
 Show a sprite:
 
@@ -127,7 +127,7 @@ frame:  jsr sound_play
         rts
 ```
 
-Each frame, below the text area, it sorts the sprites by y, shows the first 8, then calls your routine. Raster interrupts move each hardware sprite further down as soon as the sprite 8 places before it in y order has finished. So at most 8 sprites can share a band of 23 lines; a sprite that doesn't fit is left out for that frame. Set `mpx_y` to `MPX_HIDE` to hide a sprite, add `MPX_MULTICOLOR` to its colour for multicolour, and set `mpx_screen` to the high byte of the shown screen when it isn't $0400. `examples/sprite-swarm` shows 24 balls with it.
+Each frame, below the text area, it sorts the sprites by y, shows the first 8, then calls your routine. Raster interrupts move each hardware sprite further down as soon as the sprite 8 places before it in y order has finished. So at most 8 sprites can share a band of 23 lines; a sprite that doesn't fit is left out for that frame. Set `mpx_y` to `MPX_HIDE` to hide a sprite, add `MPX_MULTICOLOR` to its color for multicolor, and set `mpx_screen` to the high byte of the shown screen when it isn't $0400. `examples/sprite-swarm` shows 24 balls with it.
 
 With all 24 sprites on screen the sort can take about 90 lines, so your once-a-frame routine may only start near the top of the next frame. Registers that must change in the border, such as `$d011`, `$d016` and `$d018` for a scroll or a screen switch, go in a second routine that runs first, at line `MPX_BOTTOM`, before the sort:
 

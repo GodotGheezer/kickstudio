@@ -16,8 +16,8 @@ public enum RomCharset
 }
 
 /// <summary>
-/// A <c>.screen.json</c> asset: a PETSCII screen (normally 40x25) of screen codes and colour RAM values,
-/// plus border and background colours.
+/// A <c>.screen.json</c> asset: a PETSCII screen (normally 40x25) of screen codes and color RAM values,
+/// plus border and background colors.
 /// </summary>
 public sealed partial class PetsciiScreen
 {
@@ -40,7 +40,7 @@ public sealed partial class PetsciiScreen
     /// <summary>$d021. A custom charset's own background is ignored in favour of this.</summary>
     public byte BackgroundColor { get; set; } = 6;
 
-    /// <summary>Where the screen and colour data go, such as "$4000". Empty means wherever assets.asm is imported.</summary>
+    /// <summary>Where the screen and color data go, such as "$4000". Empty means wherever assets.asm is imported.</summary>
     public string? Address { get; set; }
 
     public int Width { get; set; } = DefaultWidth;
@@ -51,7 +51,7 @@ public sealed partial class PetsciiScreen
     [JsonConverter(typeof(ByteArrayAsNumbersConverter))]
     public byte[] Chars { get; set; } = [];
 
-    /// <summary>Colour RAM values (0-15), row by row.</summary>
+    /// <summary>Color RAM values (0-15), row by row.</summary>
     [JsonConverter(typeof(ByteArrayAsNumbersConverter))]
     public byte[] Colors { get; set; } = [];
 
@@ -68,8 +68,8 @@ public sealed partial class PetsciiScreen
 
     public byte GetColor(int x, int y) => Colors[(y * Width) + x];
 
-    /// <summary>Sets a cell. A null char or colour leaves that part alone. Returns whether anything changed.</summary>
-    public bool Set(int x, int y, byte? code, byte? colour)
+    /// <summary>Sets a cell. A null char or color leaves that part alone. Returns whether anything changed.</summary>
+    public bool Set(int x, int y, byte? code, byte? color)
     {
         if (!Contains(x, y))
         {
@@ -84,7 +84,7 @@ public sealed partial class PetsciiScreen
             changed = true;
         }
 
-        if (colour is { } k && Colors[i] != (k & 15))
+        if (color is { } k && Colors[i] != (k & 15))
         {
             Colors[i] = (byte)(k & 15);
             changed = true;
@@ -93,10 +93,10 @@ public sealed partial class PetsciiScreen
         return changed;
     }
 
-    public void Clear(byte code = 32, byte colour = 14)
+    public void Clear(byte code = 32, byte color = 14)
     {
         Array.Fill(Chars, code);
-        Array.Fill(Colors, (byte)(colour & 15));
+        Array.Fill(Colors, (byte)(color & 15));
     }
 
     /// <summary>Changes the size, keeping the top-left part. New cells are spaces in light blue.</summary>
@@ -123,8 +123,8 @@ public sealed partial class PetsciiScreen
         Height = height;
     }
 
-    /// <summary>Flood fills the 4-connected area with the same char and colour as (x, y). Null parts are kept.</summary>
-    public int Fill(int x, int y, byte? code, byte? colour)
+    /// <summary>Flood fills the 4-connected area with the same char and color as (x, y). Null parts are kept.</summary>
+    public int Fill(int x, int y, byte? code, byte? color)
     {
         if (!Contains(x, y))
         {
@@ -132,8 +132,8 @@ public sealed partial class PetsciiScreen
         }
 
         var targetChar = GetChar(x, y);
-        var targetColour = GetColor(x, y);
-        if ((code ?? targetChar) == targetChar && ((colour ?? targetColour) & 15) == targetColour)
+        var targetColor = GetColor(x, y);
+        if ((code ?? targetChar) == targetChar && ((color ?? targetColor) & 15) == targetColor)
         {
             return 0;
         }
@@ -144,12 +144,12 @@ public sealed partial class PetsciiScreen
         while (stack.Count > 0)
         {
             var (cx, cy) = stack.Pop();
-            if (!Contains(cx, cy) || GetChar(cx, cy) != targetChar || GetColor(cx, cy) != targetColour)
+            if (!Contains(cx, cy) || GetChar(cx, cy) != targetChar || GetColor(cx, cy) != targetColor)
             {
                 continue;
             }
 
-            Set(cx, cy, code, colour);
+            Set(cx, cy, code, color);
             filled++;
             stack.Push((cx + 1, cy));
             stack.Push((cx - 1, cy));
@@ -161,7 +161,7 @@ public sealed partial class PetsciiScreen
     }
 
     /// <summary>Draws a straight line of cells from (x0, y0) to (x1, y1).</summary>
-    public void Line(int x0, int y0, int x1, int y1, byte? code, byte? colour)
+    public void Line(int x0, int y0, int x1, int y1, byte? code, byte? color)
     {
         var dx = Math.Abs(x1 - x0);
         var dy = -Math.Abs(y1 - y0);
@@ -170,7 +170,7 @@ public sealed partial class PetsciiScreen
         var err = dx + dy;
         while (true)
         {
-            Set(x0, y0, code, colour);
+            Set(x0, y0, code, color);
             if (x0 == x1 && y0 == y1)
             {
                 return;
@@ -192,7 +192,7 @@ public sealed partial class PetsciiScreen
     }
 
     /// <summary>Draws a rectangle between two corners, outlined or filled.</summary>
-    public void Box(int x0, int y0, int x1, int y1, byte? code, byte? colour, bool filled)
+    public void Box(int x0, int y0, int x1, int y1, byte? code, byte? color, bool filled)
     {
         var (left, right) = (Math.Min(x0, x1), Math.Max(x0, x1));
         var (top, bottom) = (Math.Min(y0, y1), Math.Max(y0, y1));
@@ -202,7 +202,7 @@ public sealed partial class PetsciiScreen
             {
                 if (filled || y == top || y == bottom || x == left || x == right)
                 {
-                    Set(x, y, code, colour);
+                    Set(x, y, code, color);
                 }
             }
         }
@@ -278,15 +278,15 @@ public sealed partial class PetsciiScreen
         _ => null,
     };
 
-    /// <summary>Total bytes the export takes: screen codes plus colour RAM.</summary>
+    /// <summary>Total bytes the export takes: screen codes plus color RAM.</summary>
     [JsonIgnore]
     public int ByteCount => Width * Height * 2;
 
     // ----- Import -----
 
     /// <summary>
-    /// Reads a Marq's PETSCII editor ".c" export (border, background, then screen codes and colours), or raw bytes:
-    /// 1000 screen codes, optionally followed by 1000 colours (a 2000-byte dump), as a 40x25 screen.
+    /// Reads a Marq's PETSCII editor ".c" export (border, background, then screen codes and colors), or raw bytes:
+    /// 1000 screen codes, optionally followed by 1000 colors (a 2000-byte dump), as a 40x25 screen.
     /// </summary>
     public static PetsciiScreen Import(string path)
     {
@@ -320,7 +320,7 @@ public sealed partial class PetsciiScreen
         return screen;
     }
 
-    /// <summary>Parses the first frame of a PETSCII editor .c file: { border, background, 1000 chars, 1000 colours }.</summary>
+    /// <summary>Parses the first frame of a PETSCII editor .c file: { border, background, 1000 chars, 1000 colors }.</summary>
     public static PetsciiScreen FromPetsciiC(string text)
     {
         var open = text.IndexOf('{');
@@ -338,7 +338,7 @@ public sealed partial class PetsciiScreen
             .ToList();
         if (numbers.Count < 2002)
         {
-            throw new InvalidDataException($"A PETSCII .c screen has 2002 numbers (border, background, 1000 chars, 1000 colours); this one has {numbers.Count}.");
+            throw new InvalidDataException($"A PETSCII .c screen has 2002 numbers (border, background, 1000 chars, 1000 colors); this one has {numbers.Count}.");
         }
 
         var screen = CreateDefault();

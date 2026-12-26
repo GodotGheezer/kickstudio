@@ -40,7 +40,7 @@ CI runs `dotnet build -c Release` and `dotnet test -c Release` on Windows and Li
 
 ## Pull requests
 
-- Keep each pull request to one change, with tests for new behaviour.
+- Keep each pull request to one change, with tests for new behavior.
 - When a change affects what users see, update its help page in the same pull request. If it changes what an asset exports, update [Generated labels](src/KickStudio.App/Help/labels.md) too.
 - When a change affects a file format, update [docs/formats.md](docs/formats.md) and keep older files loading.
 - After editing `src/KickStudio.Core/Resources/KickStudioBuildServer.java`, rebuild its class file as [its README](src/KickStudio.Core/Resources/README.md) explains.
@@ -49,6 +49,6 @@ CI runs `dotnet build -c Release` and `dotnet test -c Release` on Windows and Li
 
 See [Releases](README.md#releases) in the README.
 
-## Licence
+## License
 
 KickStudio is GPL-3.0-or-later. Code that it puts into games is also covered by the [Generated Code Exception](LICENSE-EXCEPTION.txt). By contributing you agree that your contribution is licensed the same way, including the exception.

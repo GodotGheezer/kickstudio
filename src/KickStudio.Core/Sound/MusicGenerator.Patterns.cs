@@ -70,7 +70,7 @@ public static partial class MusicGenerator
         CheckRoom(song);
     }
 
-    /// <summary>Changes a few notes of a pattern: moves some to a neighbour in the scale, and adds, drops or shifts others.</summary>
+    /// <summary>Changes a few notes of a pattern: moves some to a neighbor in the scale, and adds, drops or shifts others.</summary>
     /// <returns>False if the pattern has no notes to vary.</returns>
     public static bool VaryPattern(Song song, PatternPlace place, int? key, Random random)
     {
@@ -126,7 +126,7 @@ public static partial class MusicGenerator
 
                     break;
                 case >= 3:
-                    row.Note = Neighbour(row.Note + entry.Transpose, tonic, scale, random) - entry.Transpose;
+                    row.Note = Neighbor(row.Note + entry.Transpose, tonic, scale, random) - entry.Transpose;
                     row.Note = Math.Clamp(row.Note, 0, SoundTables.Notes - 1);
                     break;
             }
@@ -171,7 +171,7 @@ public static partial class MusicGenerator
     }
 
     /// <summary>The nearest note above or below in the scale.</summary>
-    private static int Neighbour(int note, int key, TuneScale scale, Random r)
+    private static int Neighbor(int note, int key, TuneScale scale, Random r)
     {
         var direction = Chance(r, 50) ? 1 : -1;
         var next = note + direction;

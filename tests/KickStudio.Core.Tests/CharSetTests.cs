@@ -19,7 +19,7 @@ public sealed class CharSetTests
     }
 
     [Fact]
-    public void MulticolourOnlyForCharsWithColourBit3()
+    public void MulticolorOnlyForCharsWithColorBit3()
     {
         var set = new CharSet { Mode = CharSetMode.Multicolor };
         set.Colors[0] = 5;
@@ -30,8 +30,8 @@ public sealed class CharSetTests
         set.SetPixel(1, 0, 0, 3);
         set.SetPixel(1, 1, 0, 1);
         Assert.Equal(0b11_01_00_00, set.Data[8]);
-        Assert.Equal((byte)5, set.ColourOf(1, 3));
-        Assert.Equal(set.MultiColor1, set.ColourOf(1, 1));
+        Assert.Equal((byte)5, set.ColorOf(1, 3));
+        Assert.Equal(set.MultiColor1, set.ColorOf(1, 1));
     }
 
     [Fact]
@@ -39,7 +39,7 @@ public sealed class CharSetTests
     {
         var set = new CharSet { Mode = CharSetMode.Ecm, BackgroundColor = 0, MultiColor1 = 1, MultiColor2 = 2, Background3 = 3 };
         Assert.Equal(64, set.MaxChars);
-        Assert.Equal((byte)3, set.ColourOf(0, 0, ecmBackground: 3));
+        Assert.Equal((byte)3, set.ColorOf(0, 0, ecmBackground: 3));
     }
 
     [Fact]
@@ -169,7 +169,7 @@ public sealed class CharSetTests
 public sealed class CharSetJsonTests
 {
     [Fact]
-    public void ColoursAreReadableNumbersAndBase64StillLoads()
+    public void ColorsAreReadableNumbersAndBase64StillLoads()
     {
         var set = new CharSet();
         set.Resize(2);

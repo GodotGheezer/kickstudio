@@ -172,7 +172,7 @@ public static class AssetPipeline
                 imports.Add(asmName);
                 if (charsetPath is not null && set is null)
                 {
-                    diagnostics.Add(new Diagnostic(DiagnosticSeverity.Warning, $"{relative} uses charset {map.Charset}, which was not found; tile colours default to light blue.", path, 1, 1, 1, 1));
+                    diagnostics.Add(new Diagnostic(DiagnosticSeverity.Warning, $"{relative} uses charset {map.Charset}, which was not found; tile colors default to light blue.", path, 1, 1, 1, 1));
                 }
             }
             catch (Exception ex) when (ex is IOException or System.Text.Json.JsonException or InvalidDataException or UnauthorizedAccessException)

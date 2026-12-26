@@ -29,7 +29,7 @@ internal sealed class KsbRuntime
         .label rt_stack = $20       // the stack pointer to end the program with
         .label rt_sign = $21
 
-        // The ROM's decimal maths: the current number, and the first one of a calculation.
+        // The ROM's decimal math: the current number, and the first one of a calculation.
         .label FAC_EXPONENT = $61
         .label FAC_DIGITS = $62
         .label FAC_SIGN = $66

@@ -76,7 +76,7 @@ public static class OutputPackager
                 var cartName = string.IsNullOrWhiteSpace(target.CartridgeName) ? name : target.CartridgeName;
                 var type = project.Manifest.GetCartridgeType();
                 var crt = project.IsConverted
-                    ? CartridgeImage.FromBinary(type, Basic.KsbCartridge.ToRom(type, prg, [.. project.Parts.Select(p => File.ReadAllBytes(Path.Combine(project.OutputDirectory, p.FileName)))]), cartName)
+                    ? CartridgeImage.FromBinary(type, Basic.KsbCartridge.ToRom(type, prg, [.. project.Parts.Select(p => File.ReadAllBytes(Path.Combine(project.OutputDirectory, p.FileName)))], project.SavesGames), cartName)
                     : RawImage(project) is { } raw
                     ? CartridgeImage.FromBinary(type, raw, cartName)
                     : CartridgeImage.FromProgram(type, prg, cartName);

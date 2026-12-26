@@ -35,7 +35,7 @@ public sealed class ObjectCanvas : Control
 
     public OtherLayers Others { get; set; } = OtherLayers.Show;
 
-    /// <summary>The pen as a role: 0 erase, 1 sprite colour, 2 multicolour 1, 3 multicolour 2.</summary>
+    /// <summary>The pen as a role: 0 erase, 1 sprite color, 2 multicolor 1, 3 multicolor 2.</summary>
     public int PenRole { get; set; } = 1;
 
     public bool Interactive { get; set; } = true;
@@ -150,7 +150,7 @@ public sealed class ObjectCanvas : Control
             var brushes = new IBrush[4];
             for (var v = 1; v < 4; v++)
             {
-                brushes[v] = SpriteCanvas.BrushFor(SpriteSheet.ColourOf(Sheet, sprite, v));
+                brushes[v] = SpriteCanvas.BrushFor(SpriteSheet.ColorOf(Sheet, sprite, v));
             }
 
             for (var y = 0; y < Sprite.Height; y++)
@@ -277,7 +277,7 @@ public sealed class ObjectCanvas : Control
         var value = SpriteEditorView.PenValue(role, sprite.Multicolor);
         if (!sprite.Multicolor && role >= 2)
         {
-            return false; // multicolour pens do nothing on a hires layer
+            return false; // multicolor pens do nothing on a hires layer
         }
 
         if (sprite.GetPixel(hit.X, hit.Y) == value)

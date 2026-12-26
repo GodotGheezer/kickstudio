@@ -22,7 +22,7 @@ If it is in lower case, capitals stand for shifted letters, as in listings made 
 
 ## Keys a PC doesn't have
 
-Write colours, cursor keys and graphics in braces inside a string:
+Write colors, cursor keys and graphics in braces inside a string:
 
 ```
 10 PRINT "{clr}{yellow}HELLO{3 down}{red}WORLD"
@@ -33,7 +33,7 @@ Write colours, cursor keys and graphics in braces inside a string:
 | `{clr}`, `{home}` | Clear the screen, move to the top left |
 | `{up}`, `{down}`, `{left}`, `{right}` | Move the cursor |
 | `{rvs on}`, `{rvs off}` | Reversed text |
-| `{black}`, `{white}`, `{red}`, `{cyan}`, `{purple}`, `{green}`, `{blue}`, `{yellow}`, `{orange}`, `{brown}`, `{pink}`, `{dark gray}`, `{gray}`, `{light green}`, `{light blue}`, `{light gray}` | Text colour |
+| `{black}`, `{white}`, `{red}`, `{cyan}`, `{purple}`, `{green}`, `{blue}`, `{yellow}`, `{orange}`, `{brown}`, `{pink}`, `{dark gray}`, `{gray}`, `{light green}`, `{light blue}`, `{light gray}` | Text color |
 | `{shift-a}`, `{cbm-a}` | The graphics on a key with Shift or the Commodore key |
 | `{5 down}` or `{down*5}` | The same key several times |
 | `{147}` or `{$93}` | Any PETSCII code |

@@ -12,7 +12,7 @@ internal static class SoundUi
     public static NumericUpDown Number(int min, int max, double width = 90) =>
         new() { Minimum = min, Maximum = max, Increment = 1, FormatString = "0", Width = Math.Max(width, 115) };
 
-    public static Control Labelled(string label, Control control, string? tip = null)
+    public static Control Labeled(string label, Control control, string? tip = null)
     {
         var panel = new StackPanel
         {
@@ -87,10 +87,10 @@ public sealed class InstrumentPanel : UserControl
         {
             Children =
             {
-                SoundUi.Labelled("Attack", _attack, "How fast the note rises to full volume (0 = 2 ms, 15 = 8 s)."),
-                SoundUi.Labelled("Decay", _decay, "How fast it then falls to the sustain level (0 = 6 ms, 15 = 24 s)."),
-                SoundUi.Labelled("Sustain", _sustain, "The level held while the gate is on (0 = silent, 15 = full)."),
-                SoundUi.Labelled("Release", _release, "How fast it fades after the gate goes off (0 = 6 ms, 15 = 24 s)."),
+                SoundUi.Labeled("Attack", _attack, "How fast the note rises to full volume (0 = 2 ms, 15 = 8 s)."),
+                SoundUi.Labeled("Decay", _decay, "How fast it then falls to the sustain level (0 = 6 ms, 15 = 24 s)."),
+                SoundUi.Labeled("Sustain", _sustain, "The level held while the gate is on (0 = silent, 15 = full)."),
+                SoundUi.Labeled("Release", _release, "How fast it fades after the gate goes off (0 = 6 ms, 15 = 24 s)."),
                 _envelopeInfo,
             },
         };
@@ -104,7 +104,7 @@ public sealed class InstrumentPanel : UserControl
                     Children =
                     {
                         SoundUi.Button("Add step", "Add a frame to the wave program", () => Apply(i => i.Wave.Add((i.Wave.LastOrDefault() ?? new WaveStep()).Clone()), rebuild: true)),
-                        SoundUi.Labelled("Loop to step", _loop, "After the last step the program jumps back to this step. 0 stays on the last step."),
+                        SoundUi.Labeled("Loop to step", _loop, "After the last step the program jumps back to this step. 0 stays on the last step."),
                     },
                 },
             },
@@ -114,7 +114,7 @@ public sealed class InstrumentPanel : UserControl
             Margin = new Thickness(8),
             Children =
             {
-                new WrapPanel { Children = { SoundUi.Labelled("Name", _name), _preset } },
+                new WrapPanel { Children = { SoundUi.Labeled("Name", _name), _preset } },
                 SoundUi.Heading("Envelope (ADSR)"),
                 envelope,
                 SoundUi.Heading("Wave program (one step per frame)"),
@@ -125,10 +125,10 @@ public sealed class InstrumentPanel : UserControl
                 {
                     Children =
                     {
-                        SoundUi.Labelled("Start", _pwStart, "0-4095. 2048 is a square wave; near 0 or 4095 is thin."),
-                        SoundUi.Labelled("Sweep", _pwSpeed, "Added every frame, bouncing between low and high. 0 keeps the width still."),
-                        SoundUi.Labelled("Low", _pwLow),
-                        SoundUi.Labelled("High", _pwHigh),
+                        SoundUi.Labeled("Start", _pwStart, "0-4095. 2048 is a square wave; near 0 or 4095 is thin."),
+                        SoundUi.Labeled("Sweep", _pwSpeed, "Added every frame, bouncing between low and high. 0 keeps the width still."),
+                        SoundUi.Labeled("Low", _pwLow),
+                        SoundUi.Labeled("High", _pwHigh),
                     },
                 },
                 SoundUi.Heading("Filter (one filter for all three voices)"),
@@ -136,10 +136,10 @@ public sealed class InstrumentPanel : UserControl
                 {
                     Children =
                     {
-                        SoundUi.Labelled("Type", _filter, "The SID has one filter. The latest note with a filtered instrument sets it for every filtered voice."),
-                        SoundUi.Labelled("Resonance", _resonance),
-                        SoundUi.Labelled("Cutoff", _cutoff, "0-255 ($d416). Low values let only low frequencies through a low pass."),
-                        SoundUi.Labelled("Sweep", _cutoffSpeed, "Added to the cutoff every frame, stopping at 0 and 255."),
+                        SoundUi.Labeled("Type", _filter, "The SID has one filter. The latest note with a filtered instrument sets it for every filtered voice."),
+                        SoundUi.Labeled("Resonance", _resonance),
+                        SoundUi.Labeled("Cutoff", _cutoff, "0-255 ($d416). Low values let only low frequencies through a low pass."),
+                        SoundUi.Labeled("Sweep", _cutoffSpeed, "Added to the cutoff every frame, stopping at 0 and 255."),
                     },
                 },
                 SoundUi.Heading("Vibrato"),
@@ -147,9 +147,9 @@ public sealed class InstrumentPanel : UserControl
                 {
                     Children =
                     {
-                        SoundUi.Labelled("Delay", _vibDelay, "Frames before the vibrato starts."),
-                        SoundUi.Labelled("Speed", _vibSpeed, "Frames per half wave: smaller is faster."),
-                        SoundUi.Labelled("Depth", _vibDepth, "Pitch change per frame. 0 turns vibrato off."),
+                        SoundUi.Labeled("Delay", _vibDelay, "Frames before the vibrato starts."),
+                        SoundUi.Labeled("Speed", _vibSpeed, "Frames per half wave: smaller is faster."),
+                        SoundUi.Labeled("Depth", _vibDepth, "Pitch change per frame. 0 turns vibrato off."),
                     },
                 },
             },

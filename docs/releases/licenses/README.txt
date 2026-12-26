@@ -1,10 +1,10 @@
-Licences of the software in this package
+Licenses of the software in this package
 ========================================
 
 KickStudio itself is under the GNU GPL, version 3 or later (LICENSE.txt), with an exception for the
-code it puts into your games (LICENSE-EXCEPTION.txt). It includes the software below, under these licences. The full texts are in this folder.
+code it puts into your games (LICENSE-EXCEPTION.txt). It includes the software below, under these licenses. The full texts are in this folder.
 
-Software                                Licence        File
+Software                                License        File
 --------------------------------------  -------------  ----------------------------------------
 Avalonia 12.2.1                         MIT            avalonia.txt
 AvaloniaEdit 12.0.0                     MIT            avaloniaedit.txt
@@ -26,4 +26,4 @@ Eclipse Temurin 21 (Java)               GPL 2 with     the "legal" folder and NO
                                           Classpath      the Java runtime (jre folder; on macOS
                                           Exception      KickStudio.app/Contents/Resources/jre)
 
-Kick Assembler and VICE are not in this package. They have their own licences.
+Kick Assembler and VICE are not in this package. They have their own licenses.

@@ -1,5 +1,6 @@
 using System.Globalization;
 using KickStudio.Core.Assets;
+using KickStudio.Core.Projects;
 
 namespace KickStudio.Core.Basic;
 
@@ -10,6 +11,7 @@ public enum KsbPartStorage
     None,
     Disk,
     MagicDesk,
+    EasyFlash,
 }
 
 /// <summary>A file with something a program loads while it runs.</summary>
@@ -113,7 +115,7 @@ internal sealed class KsbParts
     private static int Alignment(KsbInclude include) => include.IsCharset ? 0x800 : 64;
 
     /// <summary>What has to be done at the start, before the variables are cleared.</summary>
-    public string Start() => Any && _storage != KsbPartStorage.MagicDesk ? """
+    public string Start() => Any && _storage == KsbPartStorage.Disk ? """
                 lda $ba                 // the parts are on the drive the program came from
                 cmp #8
                 bcs !+
@@ -196,7 +198,7 @@ internal sealed class KsbParts
             rt_part_first: .byte {{string.Join(", ", first.Select(f => f.ToString(CultureInfo.InvariantCulture)))}}
 
             """;
-        return string.Join('\n', (common + (_storage == KsbPartStorage.MagicDesk ? FromCartridge : FromDisk())).ReplaceLineEndings("\n").Split('\n').Where(l => l.Length > 0));
+        return string.Join('\n', (common + (_storage == KsbPartStorage.Disk ? FromDisk() : FromCartridge(game))).ReplaceLineEndings("\n").Split('\n').Where(l => l.Length > 0));
     }
 
     private bool HasCode => Sections.Any(s => s.Code is not null);
@@ -259,11 +261,13 @@ internal sealed class KsbParts
     }
 
     // The cartridge only shows while CPU_PORT is $37. What is written then still goes to the RAM below it, and the interrupt
-    // brings that RAM back for itself.
-    private static string FromCartridge => $$"""
+    // brings that RAM back for itself. That isn't enough for the second half of an EasyFlash bank, so the interrupt turns that
+    // cartridge off, and rt_cartridge tells it to turn it on again.
+    private string FromCartridge(KsbGame game) => $$"""
         rt_part_load_file:
                 lda #$37                // the cartridge is at $8000
                 sta CPU_PORT
+        {{(IsEasyFlash ? game.HasInterrupt ? "        lda #$87\n        sta rt_cartridge\n        sta $de02" : "        lda #$87\n        sta $de02" : "")}}
                 lda #0
                 sta $de00    // its first bank has the list of files
                 lda #<PART_DIRECTORY
@@ -310,7 +314,7 @@ internal sealed class KsbParts
                 dec rt_b + 1
                 inc rt_ptr + 1
                 lda rt_ptr + 1
-                cmp #$a0
+                cmp #${{(IsEasyFlash ? "c0" : "a0")}}
                 bne !page-
                 lda #$80                // the next bank
                 sta rt_ptr + 1
@@ -324,12 +328,18 @@ internal sealed class KsbParts
                 sta (rt_a), y
                 iny
                 bne !rest-
-        !:      lda #$80                // the cartridge is off
-                sta $de00
+        !:
+        {{(!IsEasyFlash ? "        lda #$80                // the cartridge is off\n        sta $de00"
+            : (game.HasInterrupt ? "        lda #0\n        sta rt_cartridge\n" : "") + "        lda #$04                // the cartridge is off\n        sta $de02")}}
                 lda #$36
                 sta CPU_PORT
                 rts
-        """.Replace("PART_DIRECTORY", KsbGenerator.Hex(0x8000 + KsbCartridge.DirectoryOffset), StringComparison.Ordinal);
+        """.Replace("PART_DIRECTORY", KsbGenerator.Hex(0x8000 + KsbCartridge.DirectoryOffset(IsEasyFlash ? CartridgeType.EasyFlash : CartridgeType.MagicDesk)), StringComparison.Ordinal);
+
+    private bool IsEasyFlash => _storage == KsbPartStorage.EasyFlash;
+
+    /// <summary>True when the interrupt has to turn the cartridge off while a part loads.</summary>
+    public bool CanInterruptCartridge => Any && IsEasyFlash;
 
     /// <summary>Writes the segments with what is in the parts, for the end of the program.</summary>
     public void Write(KsbCode output)

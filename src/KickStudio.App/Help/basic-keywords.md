@@ -1,0 +1,601 @@
+# KickStudio BASIC keywords
+
+Every word of KickStudio BASIC, with what goes behind it, what it does exactly, and an example. For the rules of the language, such as types, blocks and parts, see [KickStudio BASIC](kickstudio-basic.md).
+
+In the descriptions, small words such as `number` stand for something you fill in. Square brackets mean that you can leave a piece out: `DRAW map [, row]`. Wherever a number goes, a calculation can go too, unless the description says that it has to be fixed. A fixed number is one that KickStudio knows when it builds the program, such as `40`, a `CONST`, or `SIZE * 2`.
+
+The keywords are in groups: [variables](#variables-and-values), [decisions and loops](#decisions-and-loops), [jumps](#jumps-and-subroutines), [the screen and the keyboard](#screen-and-keyboard), [data](#fixed-data), [numbers](#functions-for-numbers), [text](#functions-for-text), [memory](#memory-and-machine-code), [files](#files), [saved games](#saved-games), [graphics](#graphics), [sprites](#sprites), [sound](#sound), [time and controls](#time-and-controls) and [parts](#parts).
+
+## Variables and values
+
+### DIM
+
+`DIM name [(size, ...)] [AS type], ...`
+
+Makes variables and arrays before the program starts, so it doesn't matter where the line stands. The type is `BYTE`, `WORD` or `INTEGER`. A type counts for all names in front of it that have none: in `DIM X, Y AS BYTE, S AS WORD`, both `X` and `Y` are a `BYTE`. Without a type, a variable is a decimal number.
+
+The size of an array is its highest index and has to be fixed. The first item has the index 0, so `DIM A(4)` has five items. An array can have several dimensions, such as `DIM ROOM(9, 9) AS BYTE`.
+
+```
+DIM X, Y AS BYTE, SCORE AS WORD
+DIM ENEMY_X(7) AS BYTE, NAMES$(3)
+ENEMY_X(0) = 120 : NAMES$(3) = "ANNA"
+```
+
+`DIM SPRITE(23)` is something else: it gives the program more than 8 sprites. See [SPRITE](#sprite).
+
+### BYTE, WORD, INTEGER and AS
+
+The types for `DIM`. A `BYTE` holds 0 to 255, a `WORD` 0 to 65535 and an `INTEGER` -32768 to 32767. A `BYTE` is the fastest and takes one byte of memory. The other two take two bytes, and a decimal number five.
+
+A number that is too big starts again from the other end: 255 plus 1 in a `BYTE` is 0. KickStudio warns when a fixed number doesn't fit.
+
+### CONST
+
+`CONST name = value, ...`
+
+Gives a fixed number or text a name. The program can't change it, and it takes no memory of its own, so it is as fast as writing the number. A later constant can use one from above.
+
+```
+CONST WIDTH = 40, ROWS = 25, SIZE = WIDTH * ROWS
+CONST TITLE$ = "MY GAME"
+PRINT TITLE$; SIZE
+```
+
+### LET
+
+`[LET] variable = value`
+
+Puts a value in a variable or an item of an array. The word `LET` changes nothing, so most programs leave it out. A decimal number that goes into a `BYTE`, `WORD` or `INTEGER` is rounded down, and text only goes into a name that ends with `$`.
+
+### CLR
+
+Sets all numbers to zero and all texts to empty, closes all files, and begins again with the first `DATA`. It also forgets every `GOSUB` that is still open, so don't use it in a subroutine that has to come back.
+
+### AND, OR and NOT
+
+Between comparisons, they mean what they say:
+
+```
+X = 15 : LIVES = 3 : TIME = 60
+IF X > 10 AND X < 20 THEN PRINT "INSIDE"
+IF NOT (LIVES = 0 OR TIME = 0) THEN GOSUB play
+END
+play:
+  RETURN
+```
+
+The right side is skipped when the left side decides the result. Between numbers, they work on each bit, as in BASIC V2: `12 AND 10` is 8, `12 OR 10` is 14 and `NOT 0` is -1. That is handy for registers: `POKE $D015, PEEK($D015) OR 4` turns bit 2 on.
+
+`AND` comes before `OR`, and both come after comparisons. Use parentheses when you aren't sure.
+
+### Comparisons and calculations
+
+`=`, `<>`, `<`, `>`, `<=` and `>=` compare two numbers or two texts. The result is a number too: -1 for true and 0 for false. So `X = X - (KEY$ = "D")` adds one while `KEY$` is a D.
+
+`^` or `↑` is a power and comes first, then the minus sign of a number, then `*` and `/`, then `+` and `-`, then comparisons. See [Whole numbers](kickstudio-basic.md#whole-numbers) for how division and big numbers work without decimals.
+
+## Decisions and loops
+
+### IF, THEN, ELSE, END IF and ENDIF
+
+`IF condition THEN statements [ELSE statements]`
+
+On one line, everything up to the end of the line belongs to the `IF`, also what comes behind a colon. `IF X = 5 THEN play` doesn't work: write `THEN GOTO play`.
+
+With nothing behind `THEN`, the lines up to `END IF` belong to it. `ELSE IF` tests something else when the conditions before it were false. `ENDIF` is the same as `END IF`.
+
+```
+DIM KEYS AS BYTE
+IF KEYS = 0 THEN
+  PRINT "THE DOOR IS LOCKED."
+ELSE IF KEYS = 1 THEN
+  PRINT "THE DOOR OPENS."
+ELSE
+  PRINT "WHICH KEY?"
+END IF
+```
+
+The condition can also be a number. Zero is false, and everything else is true.
+
+### FOR, TO, STEP and NEXT
+
+`FOR variable = first TO last [STEP step]` ... `NEXT [variable]`
+
+Runs the lines up to `NEXT` once for each value from the first to the last. `STEP` says how much is added each time. It is 1 when you leave it out, and can be below zero to count down. As in BASIC V2, the lines run at least once, even when the first value is past the last.
+
+The last value and the step are worked out once, when the loop begins. With a `BYTE`, `WORD` or `INTEGER` the step has to be a fixed whole number. A decimal variable can use any step, but is much slower.
+
+```
+DIM I AS BYTE
+FOR I = 0 TO 255 : POKE 1024 + I, I : NEXT
+FOR I = 10 TO 0 STEP -2 : PRINT I; : NEXT
+```
+
+After the loop, a variable with a type keeps the last value the loop used, here 0. A decimal one is a step further, as in BASIC V2. To leave a loop early, use `GOTO` to a label behind it.
+
+### WHILE and WEND
+
+`WHILE condition` ... `WEND`
+
+Runs the lines between them again and again, as long as the condition is true. It is tested before each time, so the lines may not run at all.
+
+```
+DIM X AS BYTE
+WHILE X < 5
+  X = X + 1
+WEND
+```
+
+## Jumps and subroutines
+
+A label is a name with a colon at the start of a line, such as `play:`. A line number works too.
+
+### GOTO
+
+`GOTO label`
+
+Goes on at a label. Use it for the main loop of a game, and to leave a loop.
+
+### GOSUB and RETURN
+
+`GOSUB label` ... `RETURN`
+
+Goes to a label, and `RETURN` comes back to what follows the `GOSUB`. A subroutine can call others, about 100 deep. All variables belong to the whole program, so pass values in variables.
+
+```
+DIM PLACE AS BYTE
+PLACE = 5 : GOSUB star
+PLACE = 9 : GOSUB star
+END
+
+star:
+  PRINT TAB(PLACE); "*"
+  RETURN
+```
+
+Put `END` or a `GOTO` before the subroutines, or the program runs into them.
+
+### ON
+
+`ON number GOTO label, ...` or `ON number GOSUB label, ...`
+
+Goes to the first label when the number is 1, to the second when it is 2, and so on. When the number is 0, or there aren't that many labels, the program goes on with the next statement.
+
+```
+DIM CHOICE AS BYTE
+CHOICE = 2
+ON CHOICE GOSUB start, options
+END
+start: PRINT "START" : RETURN
+options: PRINT "OPTIONS" : RETURN
+```
+
+### ON RASTER
+
+`ON RASTER line GOSUB label`, `ON RASTER OFF [label]`
+
+Runs a subroutine each time the picture gets to a line, 16 to 249, while the rest of the program goes on. `OFF` stops one of them, or all without a label. What the subroutine can do and what to look out for is under [Raster lines](kickstudio-basic.md#raster-lines).
+
+### END and STOP
+
+Both end the program. The normal screen and memory come back, and the C64 is at `READY`. A program that gets to its last line ends too. `END` also closes blocks: `END IF`, `END PART` and `END ASM`.
+
+### RUN
+
+Starts the program again from the beginning, with all variables empty. Unlike in BASIC V2, no line number can follow.
+
+## Screen and keyboard
+
+### PRINT
+
+`PRINT [item [; or ,] item ...]`
+
+Writes texts and numbers at the cursor. `?` is short for it.
+
+- A semicolon puts the next item right behind the one before. A comma moves to the next of the four columns, which are 10 characters wide.
+- At the end of the line, `PRINT` goes to the next row, unless the statement ends with a semicolon or a comma.
+- A number gets a space or a minus sign in front and a space behind it. `STR$` and `MID$` can take the first space away.
+- When the bottom of the screen is full, everything moves up.
+
+Colors, cursor keys and `{clr}`, which clears the screen, go in braces inside a text. The [BASIC V2](basic-v2.md#keys-a-pc-doesnt-have) page has the list.
+
+```
+DIM LIVES AS BYTE
+LIVES = 3
+PRINT "{clr}{yellow}LIVES:"; LIVES
+PRINT "NAME", "SCORE"
+PRINT "NO NEW LINE";
+```
+
+### PRINT AT
+
+`PRINT AT column, row; item ...`
+
+Puts the cursor at a place first. The column goes from 0 to 39 and the row from 0 to 24. End with a semicolon when you print in the last row, or the screen moves up.
+
+### TAB and SPC
+
+`TAB(column)` and `SPC(count)` only work inside `PRINT`. `TAB` moves to a column, 0 to 39, unless the cursor is past it already. `SPC` moves a number of characters to the right. Neither wipes out what is there.
+
+### INPUT
+
+`INPUT ["question";] variable, ...`
+
+Shows the question and a question mark, and waits until the player types something and presses RETURN. With several variables, commas separate the answers. If some are missing, `??` asks for the rest, and `?EXTRA IGNORED` tells when there were too many.
+
+Letters where a number has to be give `?REDO FROM START`, and the question comes again. When the player only presses RETURN, the variables keep what they had, so you can put a value in first that counts then.
+
+```
+NAME$ = "PLAYER"
+INPUT "YOUR NAME"; NAME$
+PRINT "HELLO, "; NAME$
+```
+
+The game stops while `INPUT` waits. Use `GET` to go on meanwhile.
+
+### GET
+
+`GET variable, ...`
+
+Takes one key from the keyboard, without waiting. A text variable is empty when no key was pressed. A number variable is 0 then, and also for every key that isn't a digit.
+
+```
+again:
+  GET K$ : IF K$ = "" THEN GOTO again
+PRINT "YOU PRESSED "; K$
+```
+
+### POS
+
+`POS(0)` is the column of the cursor, 0 to 39. The number in the parentheses doesn't matter.
+
+### BORDER and BACKGROUND
+
+`BORDER color`, `BACKGROUND color`
+
+Set the color of the border and of the screen behind the characters. The colors are 0 black, 1 white, 2 red, 3 cyan, 4 purple, 5 green, 6 blue, 7 yellow, 8 orange, 9 brown, 10 pink, 11 dark gray, 12 gray, 13 light green, 14 light blue and 15 light gray.
+
+## Fixed data
+
+### DATA, READ and RESTORE
+
+`DATA item, ...`, `READ variable, ...`, `RESTORE [label]`
+
+`DATA` has numbers and texts that belong to the program. `READ` puts the next ones in variables, in the order in which they stand in the program, whatever lines are between them. A text needs quotes only if it has a comma, a colon or spaces at its ends. `DATA` lines do nothing by themselves, so they can stand anywhere.
+
+`RESTORE` begins with the first `DATA` again, or with the first one after a label. Reading past the last item ends the program with `?OUT OF DATA`.
+
+```
+DIM I AS BYTE, SPEED AS BYTE
+RESTORE level_2
+FOR I = 1 TO 3 : READ SPEED, NAME$ : PRINT NAME$; SPEED : NEXT
+END
+level_1: DATA 1, SNAIL, 2, MOUSE, 2, CAT
+level_2: DATA 3, DOG, 4, HORSE, 6, FALCON
+```
+
+When all items are whole numbers, they take one or two bytes each. One decimal number or text makes all of them bigger and `READ` slower.
+
+## Functions for numbers
+
+| Function | Gives |
+| --- | --- |
+| `ABS(n)` | The number without its sign: `ABS(-5)` is 5 |
+| `SGN(n)` | 1 for a number above zero, 0 for zero and -1 for one below |
+| `INT(n)` | The number rounded down: `INT(2.9)` is 2 and `INT(-2.1)` is -3 |
+| `SQR(n)` | The square root. A number below zero ends the program with `?ILLEGAL QUANTITY` |
+| `SIN(n)`, `COS(n)`, `TAN(n)` | Sine, cosine and tangent. The angle is in radians: multiply degrees by `π / 180` |
+| `ATN(n)` | The angle that has this tangent, in radians |
+| `EXP(n)`, `LOG(n)` | e to the power of `n`, and the natural logarithm |
+
+`ABS`, `SGN` and `INT` of a whole number are fast. The others use the C64's decimal numbers, and each takes about as long as in BASIC V2, up to 1/50 of a second. For a wave in a game, work the values out once and put them in an array:
+
+```
+DIM I AS BYTE, WAVE(63) AS BYTE
+FOR I = 0 TO 63 : WAVE(I) = 100 + 40 * SIN(I * π / 32) : NEXT
+```
+
+### RANDOM
+
+`RANDOM(n)` is a random whole number from 0 to `n` - 1. `RANDOM(6) + 1` rolls a die. It is fast, so it is the one for games.
+
+### RND
+
+`RND(1)` is a random decimal number from 0 up to, but not including, 1. `RND(0)` takes it from the C64's clocks, and a number below zero begins a series that is the same every time.
+
+### DEF FN
+
+`DEF FNname(parameter) = calculation`
+
+Gives a calculation a name. The parameter stands for the number in the parentheses, and doesn't change a variable of the same name. The function works in the whole program and can use other functions, but not itself. It works with numbers only.
+
+```
+DEF FNHALF(X) = X / 2
+PRINT FNHALF(9)
+```
+
+## Functions for text
+
+A text has up to 255 characters. `+` joins texts, and comparing them goes by the alphabet: `"ANNA" < "BEN"` is true.
+
+| Function | Gives |
+| --- | --- |
+| `LEN(text)` | The number of characters |
+| `LEFT$(text, count)` | The first characters |
+| `RIGHT$(text, count)` | The last characters |
+| `MID$(text, first [, count])` | Characters from the middle. The first character of a text is number 1. Without a count, all up to the end |
+| `CHR$(code)` | The character with a PETSCII code, 0 to 255. `CHR$(13)` is a new line |
+| `ASC(text)` | The code of the first character, or 0 for an empty text |
+| `STR$(number)` | The number as text, with a space in front when it isn't below zero |
+| `VAL(text)` | The number that the text begins with, or 0 |
+
+```
+A$ = "COMMODORE 64"
+PRINT LEFT$(A$, 9), RIGHT$(A$, 2), MID$(A$, 5, 3)
+S$ = STR$(1200) : PRINT "SCORE:" + MID$(S$, 2)
+```
+
+When you ask for more characters than there are, you get those that are there.
+
+### FRE
+
+`FRE(0)` is the memory that is free for text, in bytes. Texts that nothing uses any more are cleared away by themselves when the memory is full, which can take a moment.
+
+## Memory and machine code
+
+### PEEK
+
+`PEEK(address)` is the byte at an address, 0 to 65535. BASIC's ROM is switched off while the program runs, so $a000 to $bfff is memory of the program.
+
+### POKE
+
+`POKE address, value`
+
+Puts a byte, 0 to 255, at an address. A fixed address is as fast as in assembly code. For a bigger number, the lowest 8 bits count.
+
+```
+POKE 53280, 0 : POKE $D021, 0
+POKE 1024, PEEK(1024) + 1
+```
+
+### WAIT
+
+`WAIT address, mask [, flip]`
+
+Stops the program until `PEEK(address) AND mask` isn't zero. With `flip`, a fixed number, those bits wait for 0 instead of 1. `WAIT 53265, 128` waits until the picture is below the screen, and `WAIT 198, 1` for a key.
+
+### SYS
+
+`SYS address`
+
+Calls machine code, which comes back with an `RTS`. The registers aren't passed in 780 to 783, as in BASIC V2. Use variables, which have names in assembly code, or an `ASM` block.
+
+### ASM and END ASM
+
+Everything between them goes to Kick Assembler. Each needs a line of its own. [Assembly code](kickstudio-basic.md#assembly-code) has the names of the variables.
+
+```
+DIM LINE AS BYTE
+ASM
+    lda VIC_RASTER
+    sta var_line
+END ASM
+```
+
+## Files
+
+A file has a number from 1 to 127 that you choose, and all commands use that number. Device 8 is the disk drive, 4 the printer.
+
+### OPEN and CLOSE
+
+`OPEN file, device, channel, name`, `CLOSE file`
+
+`OPEN` begins to use a file. For a disk file, take 2 to 14 as the channel. Behind the name goes `,S,W` to write a new file of texts and numbers, or nothing to read one. `@0:` in front of the name replaces a file that is there. `OPEN 15, 8, 15` opens the drive's command channel, which also tells what went wrong.
+
+Always `CLOSE` a file that you write, or its end is lost.
+
+```
+OPEN 1, 8, 2, "@0:SCORES,S,W"
+FOR I = 1 TO 3 : PRINT#1, I * 100 : NEXT
+CLOSE 1
+
+OPEN 15, 8, 15 : INPUT#15, CODE, MESSAGE$ : CLOSE 15
+IF CODE > 1 THEN PRINT MESSAGE$
+```
+
+### PRINT#, INPUT# and GET#
+
+`PRINT#file, item ...` writes what `PRINT` would show. Write each value with a `PRINT#` of its own, so that `INPUT#` can read them one by one. `INPUT#file, variable, ...` reads a line, or values that commas separate. `GET#file, variable` reads one character, which is the way to read any kind of file.
+
+### CMD
+
+`CMD file` sends what `PRINT` writes to a file, such as the printer. The next `PRINT#` to that file ends it.
+
+### ST
+
+`ST` tells how the last command with a file went: 0 is fine, 64 is the end of the file, and 128 means that the device isn't there. Test it after each `GET#` or `INPUT#`. After [SAVE GAME and LOAD GAME](#save-game-and-load-game), it tells whether they worked.
+
+### LOAD
+
+- `LOAD name, 8, 1` loads a file with data to the address it was saved from, such as a charset, and goes on with the next statement.
+- `LOAD name, 8` loads another program in place of this one and runs it. Its variables begin empty.
+
+`LOAD PART` and `LOAD GAME` are commands of their own.
+
+### SAVE
+
+`SAVE name, device, first, last`
+
+Writes the memory from one address up to and including another to a file, for `LOAD name, 8, 1`. It doesn't save the program, as BASIC V2 does.
+
+## Saved games
+
+### SAVE GAME and LOAD GAME
+
+`SAVE GAME variable, ...`, `LOAD GAME variable, ...`
+
+Keep a few variables in the cartridge itself, for high scores or a game to go on with later. The project's output has to be a **CRT** with the type **EasyFlash**. The variables can be numbers of every type. `SCORES()` with empty parentheses is a whole array.
+
+```
+DIM LEVEL AS BYTE, SCORES(9) AS WORD
+LEVEL = 1
+LOAD GAME LEVEL, SCORES()
+IF ST = 0 THEN PRINT "WELCOME BACK TO LEVEL"; LEVEL
+
+LEVEL = LEVEL + 1
+SAVE GAME LEVEL, SCORES()
+IF ST <> 0 THEN PRINT "NOT SAVED"
+```
+
+- `ST` is 0 when it worked. After `LOAD GAME`, 64 means that there is no saved game yet, and the variables keep what they had. After `SAVE GAME`, 128 means that the cartridge couldn't be written.
+- There is one saved game. To have several, save arrays with one item for each.
+- Every `SAVE GAME` and `LOAD GAME` in the program needs the same variables in the same order. When a new version of your program has others, or other sizes, it doesn't load the old ones. Neither does it when the project's output name changes.
+- Text can't be saved. Put its characters in an array of `BYTE` with `ASC`, and make a text from them again with `CHR$`.
+- Up to 8,186 bytes can be saved. A `BYTE` takes 1, a `WORD` or `INTEGER` 2 and a decimal number 5.
+
+See [Saving on an EasyFlash](kickstudio-basic.md#saving-on-an-easyflash) for when to save and how long the cartridge lasts.
+
+## Graphics
+
+### SHOW
+
+`SHOW name`
+
+Shows a PETSCII screen or a bitmap from the project, with its colors. The screen is dark for a moment until the picture is complete. After a PETSCII screen, `PRINT` can write on it. Sprites are hidden while a bitmap shows.
+
+### DRAW
+
+`DRAW map [, row]`
+
+Clears the screen and draws a tile map. The row, 0 to 24, says where it begins. It is 0 when you leave it out. From then on the screen uses the map's charset.
+
+### SCROLL
+
+`SCROLL x [, y]`
+
+Moves the map from the last `DRAW`, so that its pixel `x`, `y` is in the top left corner. The numbers are the camera's place in the map, not a distance, so the same numbers again change nothing. See [Maps that scroll](kickstudio-basic.md#maps-that-scroll).
+
+### TILE
+
+`TILE(column, row)` is the number of the tile at a place, and `TILE(column, row) = number` puts another one there. The column and row count characters, not tiles or pixels: a place on the screen, or in the whole map if it scrolls. See [Changing a map](kickstudio-basic.md#changing-a-map).
+
+### FLAGS
+
+`FLAGS(column, row)` gives the flags that the tile at a place has in the [tile map editor](tilemaps.md), as the number 0 to 255. Test one of them with `AND`:
+
+```
+CONST WALL = 1
+DIM X AS WORD, Y AS WORD
+DRAW PLAYFIELD
+X = 100 : Y = 80
+IF FLAGS((X - 24) / 8, (Y - 50) / 8) AND WALL THEN BORDER 2
+```
+
+A sprite's place counts from 24 and 50, so `X` and `Y` lose those first.
+
+## Sprites
+
+### SPRITE
+
+`SPRITE number, picture, x, y`, `SPRITE number, animation(frame), x, y`, `SPRITE number OFF`, `SPRITE OFF`
+
+Shows a sprite from a sprite sheet, or moves it there. The number is 0 to 7, and where two overlap, the one with the lower number is in front. With `DIM SPRITE(23)` it goes up to 23, as [More than 8 sprites](kickstudio-basic.md#more-than-8-sprites) explains. The color and multicolor come from the sheet.
+
+The place is that of the top left corner. At `x` 24 and `y` 50, the sprite is in the corner of the screen. An `x` of 344 or a `y` of 250 is out of sight.
+
+An animation needs a frame. Frames begin at 0, and after the last one it goes on with the first, so a number that keeps growing plays the animation again and again. Divide it to slow it down:
+
+```
+DIM X AS WORD, T AS BYTE
+walk:
+  VSYNC
+  T = T + 1 : X = 24 + T
+  SPRITE 0, SPRITES.ALIEN_FLY(T / 8), X, 150
+  GOTO walk
+```
+
+`OFF` hides one sprite, or all without a number. The next `SPRITE` shows it again.
+
+### HIT
+
+`HIT(number)` is true when a sprite touches any other one, dot by dot. It tells what happened between the last two `VSYNC`s. `HIT(a, b)` is true when two of them touch, and goes by the boxes around their pictures.
+
+### HITBG
+
+`HITBG(number)` is true when a sprite touches the picture behind it. In multicolor pictures, the first of the three extra colors doesn't count, which is how the C64 does it. It doesn't work with more than 8 sprites.
+
+## Sound
+
+### MUSIC
+
+`MUSIC tune`, `MUSIC OFF`
+
+Starts a tune from its beginning. It plays by itself while the program goes on. `OFF` stops it. Held sounds go on.
+
+### SOUND
+
+`SOUND effect`, `SOUND effect ON`, `SOUND effect OFF`
+
+Plays a sound effect. The music gives up a voice for it meanwhile. `ON` keeps the effect sounding until `OFF`, for an engine or an alarm. See [Sounds that last](kickstudio-basic.md#sounds-that-last).
+
+## Time and controls
+
+### VSYNC
+
+Waits until the picture is done and a new one begins, 50 times a second on PAL and 60 on NTSC. One `VSYNC` in the main loop makes a game run at the same speed all the time, and its movements smooth. To wait a second, repeat it: `FOR I = 1 TO 50 : VSYNC : NEXT`.
+
+### JOY
+
+`JOY(port, direction)`
+
+True while the joystick is held in a direction: `UP`, `DOWN`, `LEFT`, `RIGHT` or `FIRE`. The port is 1 or 2 and has to be fixed. Most games use port 2, because port 1 shares its wires with the keyboard. Two directions can be true at once, for a move across.
+
+```
+DIM X AS WORD
+X = 100
+move:
+  VSYNC
+  IF JOY(2, LEFT) THEN X = X - 1
+  IF JOY(2, RIGHT) THEN X = X + 1
+  IF JOY(2, FIRE) THEN BORDER 1 ELSE BORDER 0
+  SPRITE 0, SPRITES.SHIP_BODY, X, 200
+  GOTO move
+```
+
+### TI and TI$
+
+`TI` is the time since the C64 was turned on, in sixtieths of a second. `TI$` is the same time as six digits: hours, minutes and seconds. `TI$ = "000000"` sets the clock back to zero, and `TI` with it.
+
+```
+TI$ = "000000"
+PRINT "PRESS FIRE"
+WHILE NOT JOY(2, FIRE) : WEND
+PRINT "THAT TOOK"; TI / 60; "SECONDS."
+```
+
+## Parts
+
+### PART
+
+`PART name = asset, ...`
+
+Puts assets in a file of their own that loads when the program needs it. `WOLF_*` stands for all assets whose names begin with `WOLF_`. `PART name` on a line of its own begins code that loads with the part, up to `END PART`. See [Parts that load while the program runs](kickstudio-basic.md#parts-that-load-while-the-program-runs).
+
+### LOAD PART
+
+`LOAD PART name`
+
+Loads a part in place of the one before it. Nothing happens when it is in memory already.
+
+## Notes in the program
+
+### REM
+
+`REM text` or `' text`
+
+Everything up to the end of the line is for people who read the program. It takes no memory and no time.
+
+## Words that don't work
+
+`LIST`, `NEW` and `CONT` need the program to be there as BASIC while it runs. `VERIFY` and `USR` aren't there either: an `ASM` block can do what `USR` did. None of them can be the name of a variable.

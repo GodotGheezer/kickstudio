@@ -13,7 +13,7 @@ namespace KickStudio.App.Assets;
 public enum ScreenTool
 {
     Draw,
-    Colour,
+    Color,
     Fill,
     Line,
     Box,
@@ -23,7 +23,7 @@ public enum ScreenTool
 }
 
 /// <summary>
-/// The PETSCII screen editor for one <c>.screen.json</c> file: draw chars and colours on a 40x25 screen,
+/// The PETSCII screen editor for one <c>.screen.json</c> file: draw chars and colors on a 40x25 screen,
 /// type text, draw lines and boxes, and copy and paste parts.
 /// </summary>
 public sealed class ScreenEditorView : UserControl, IAssetEditor
@@ -34,9 +34,9 @@ public sealed class ScreenEditorView : UserControl, IAssetEditor
 
     private static readonly (ScreenTool Tool, string Name, string Tip)[] Tools =
     [
-        (ScreenTool.Draw, "Draw", "Paint the char in the colour (D)"),
-        (ScreenTool.Colour, "Colour", "Paint only the colour, keeping the chars (C)"),
-        (ScreenTool.Fill, "Fill", "Flood fill an area of the same char and colour (F)"),
+        (ScreenTool.Draw, "Draw", "Paint the char in the color (D)"),
+        (ScreenTool.Color, "Color", "Paint only the color, keeping the chars (C)"),
+        (ScreenTool.Fill, "Fill", "Flood fill an area of the same char and color (F)"),
         (ScreenTool.Line, "Line", "Drag a straight line (L)"),
         (ScreenTool.Box, "Box", "Drag a rectangle outline (B)"),
         (ScreenTool.FilledBox, "Filled box", "Drag a filled rectangle"),
@@ -48,12 +48,12 @@ public sealed class ScreenEditorView : UserControl, IAssetEditor
     private readonly Func<IEnumerable<string>> _listCharsets;
     private readonly Func<bool, CharSet?> _romFont;
     private readonly CharGrid _chars = new();
-    private readonly CellImageControl _colours = new() { Zoom = 1, ShowGrid = false, CellWidth = 20, CellHeight = 20 };
+    private readonly CellImageControl _colors = new() { Zoom = 1, ShowGrid = false, CellWidth = 20, CellHeight = 20 };
     private readonly CellImageControl _canvas = new() { Zoom = 2, ShowGrid = false, TakesFocus = true };
     private readonly Border _border = new() { Padding = new Thickness(24), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
     private readonly ComboBox _charset = new() { Width = 220 };
-    private readonly ComboBox _borderColour = ColourBox();
-    private readonly ComboBox _backgroundColour = ColourBox();
+    private readonly ComboBox _borderColor = ColorBox();
+    private readonly ComboBox _backgroundColor = ColorBox();
     private readonly NumericUpDown _width = Number(1, PetsciiScreen.MaxSide, 110);
     private readonly NumericUpDown _height = Number(1, PetsciiScreen.MaxSide, 110);
     private readonly TextBox _address = new() { Width = 90, PlaceholderText = "any" };
@@ -68,10 +68,10 @@ public sealed class ScreenEditorView : UserControl, IAssetEditor
     private PetsciiScreen _screen;
     private CharSet _set = new();
     private PixelImage? _image;
-    private PixelImage? _colourImage;
+    private PixelImage? _colorImage;
     private PetsciiScreen? _clipboard;
     private ScreenTool _tool = ScreenTool.Draw;
-    private int _colour = 14;
+    private int _color = 14;
     private (int X, int Y)? _cursor;
     private (int X, int Y) _dragStart;
     private byte[]? _shapeChars;
@@ -108,7 +108,7 @@ public sealed class ScreenEditorView : UserControl, IAssetEditor
         Wire();
         ReloadCharset();
         LoadFields();
-        DrawColours();
+        DrawColors();
         Redraw();
         UpdateInfo(null);
     }
@@ -121,7 +121,7 @@ public sealed class ScreenEditorView : UserControl, IAssetEditor
 
     public ScreenTool Tool => _tool;
 
-    public int Colour => _colour;
+    public int Color => _color;
 
     public int SelectedChar => _chars.Selected;
 
@@ -154,12 +154,12 @@ public sealed class ScreenEditorView : UserControl, IAssetEditor
             panel.Children.Add(c);
         }
 
-        Add(top, Labelled("Charset", _charset));
-        Add(top, Labelled("Border", _borderColour));
-        Add(top, Labelled("Background", _backgroundColour));
-        Add(top, Labelled("Size", _width));
-        Add(top, Labelled("x", _height));
-        Add(top, Labelled("Address", _address));
+        Add(top, Labeled("Charset", _charset));
+        Add(top, Labeled("Border", _borderColor));
+        Add(top, Labeled("Background", _backgroundColor));
+        Add(top, Labeled("Size", _width));
+        Add(top, Labeled("x", _height));
+        Add(top, Labeled("Address", _address));
         ToolTip.SetTip(_charset, "The ROM fonts need no charset in memory. Lower case is the C64's second font: switch with $d018 = $17.");
         ToolTip.SetTip(_width, "40x25 is one C64 screen. Other sizes export the data but no show macro.");
 
@@ -176,13 +176,13 @@ public sealed class ScreenEditorView : UserControl, IAssetEditor
         Action("Redo", "Ctrl+Y", Redo);
         Action("Copy", "Ctrl+C: copy the selection (Select tool)", CopySelection);
         Action("Paste", "Ctrl+V: paste at the selection or text cursor", Paste);
-        Action("Clear", "Fill the screen with spaces in the current colour", () => Edit(s => s.Clear(32, (byte)_colour)));
+        Action("Clear", "Fill the screen with spaces in the current color", () => Edit(s => s.Clear(32, (byte)_color)));
         Action("◀", "Scroll the screen left (wraps around)", () => Edit(s => s.Scroll(-1, 0)));
         Action("▶", "Scroll the screen right", () => Edit(s => s.Scroll(1, 0)));
         Action("▲", "Scroll the screen up", () => Edit(s => s.Scroll(0, -1)));
         Action("▼", "Scroll the screen down", () => Edit(s => s.Scroll(0, 1)));
         Action("Import...", "Load a PETSCII editor .c file, or a raw 1000/2000-byte screen dump (.bin or .prg)", ImportAsync);
-        actions.Children.Add(Labelled("Zoom", _zoom));
+        actions.Children.Add(Labeled("Zoom", _zoom));
         _grid.Margin = new Thickness(12, 0, 0, 4);
         actions.Children.Add(_grid);
 
@@ -200,11 +200,11 @@ public sealed class ScreenEditorView : UserControl, IAssetEditor
         var left = new StackPanel { Margin = new Thickness(8, 4), Spacing = 4 };
         left.Children.Add(_penTitle);
         left.Children.Add(new Border { Child = _chars, HorizontalAlignment = HorizontalAlignment.Left });
-        left.Children.Add(new TextBlock { Text = "Colour", FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 6, 0, 0) });
-        left.Children.Add(new Border { Child = _colours, HorizontalAlignment = HorizontalAlignment.Left });
+        left.Children.Add(new TextBlock { Text = "Color", FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 6, 0, 0) });
+        left.Children.Add(new Border { Child = _colors, HorizontalAlignment = HorizontalAlignment.Left });
         left.Children.Add(new TextBlock
         {
-            Text = "Left click draws, right click picks the char and colour under the mouse. Keys 0-9 pick colours 0-9 when not typing.",
+            Text = "Left click draws, right click picks the char and color under the mouse. Keys 0-9 pick colors 0-9 when not typing.",
             TextWrapping = TextWrapping.Wrap,
             MaxWidth = 290,
             Opacity = 0.75,
@@ -237,14 +237,14 @@ public sealed class ScreenEditorView : UserControl, IAssetEditor
     private static NumericUpDown Number(int min, int max, double width) =>
         new() { Minimum = min, Maximum = max, Increment = 1, FormatString = "0", Width = width };
 
-    private static Control Labelled(string label, Control control) => new StackPanel
+    private static Control Labeled(string label, Control control) => new StackPanel
     {
         Orientation = Orientation.Horizontal,
         Spacing = 6,
         Children = { new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center }, control },
     };
 
-    private static ComboBox ColourBox()
+    private static ComboBox ColorBox()
     {
         var box = new ComboBox { Width = 150 };
         for (var i = 0; i < 16; i++)
@@ -269,7 +269,7 @@ public sealed class ScreenEditorView : UserControl, IAssetEditor
     private void Wire()
     {
         _chars.SelectedChanged += _ => UpdatePen();
-        _colours.CellPressed += (cell, _, _) => SetColour((cell.Y * 8) + cell.X);
+        _colors.CellPressed += (cell, _, _) => SetColor((cell.Y * 8) + cell.X);
         _canvas.CellPressed += OnCanvasCell;
         _canvas.Hover += UpdateInfo;
         _canvas.Released += EndStroke;
@@ -294,18 +294,18 @@ public sealed class ScreenEditorView : UserControl, IAssetEditor
                 });
             }
         };
-        _borderColour.SelectionChanged += (_, _) =>
+        _borderColor.SelectionChanged += (_, _) =>
         {
-            if (!_updating && _borderColour.SelectedIndex >= 0 && _borderColour.SelectedIndex != _screen.BorderColor)
+            if (!_updating && _borderColor.SelectedIndex >= 0 && _borderColor.SelectedIndex != _screen.BorderColor)
             {
-                Edit(s => s.BorderColor = (byte)_borderColour.SelectedIndex);
+                Edit(s => s.BorderColor = (byte)_borderColor.SelectedIndex);
             }
         };
-        _backgroundColour.SelectionChanged += (_, _) =>
+        _backgroundColor.SelectionChanged += (_, _) =>
         {
-            if (!_updating && _backgroundColour.SelectedIndex >= 0 && _backgroundColour.SelectedIndex != _screen.BackgroundColor)
+            if (!_updating && _backgroundColor.SelectedIndex >= 0 && _backgroundColor.SelectedIndex != _screen.BackgroundColor)
             {
-                Edit(s => s.BackgroundColor = (byte)_backgroundColour.SelectedIndex);
+                Edit(s => s.BackgroundColor = (byte)_backgroundColor.SelectedIndex);
             }
         };
         _width.ValueChanged += (_, _) => ApplySize();
@@ -358,11 +358,11 @@ public sealed class ScreenEditorView : UserControl, IAssetEditor
         UpdateInfo(null);
     }
 
-    internal void SetColour(int colour)
+    internal void SetColor(int color)
     {
-        _colour = Math.Clamp(colour, 0, 15);
-        _colours.Highlight = (_colour % 8, _colour / 8);
-        _colours.InvalidateVisual();
+        _color = Math.Clamp(color, 0, 15);
+        _colors.Highlight = (_color % 8, _color / 8);
+        _colors.InvalidateVisual();
         UpdatePen();
     }
 
@@ -399,7 +399,7 @@ public sealed class ScreenEditorView : UserControl, IAssetEditor
     /// <summary>The screen code the pen places: the selected char, plus 128 with RVS on.</summary>
     private byte PenChar => (byte)(_reverse.IsChecked == true ? _chars.Selected ^ 128 : _chars.Selected);
 
-    private byte? ToolChar => _tool == ScreenTool.Colour ? null : PenChar;
+    private byte? ToolChar => _tool == ScreenTool.Color ? null : PenChar;
 
     private void OnCanvasCell((int X, int Y) cell, bool right, bool start)
     {
@@ -412,14 +412,14 @@ public sealed class ScreenEditorView : UserControl, IAssetEditor
         switch (_tool)
         {
             case ScreenTool.Draw:
-            case ScreenTool.Colour:
+            case ScreenTool.Color:
                 if (start)
                 {
                     PushUndo();
                     _strokeChanged = false;
                 }
 
-                if (_screen.Set(cell.X, cell.Y, ToolChar, (byte)_colour))
+                if (_screen.Set(cell.X, cell.Y, ToolChar, (byte)_color))
                 {
                     _strokeChanged = true;
                     SetDirty(true);
@@ -434,7 +434,7 @@ public sealed class ScreenEditorView : UserControl, IAssetEditor
                 if (start)
                 {
                     PushUndo();
-                    _strokeChanged = _screen.Fill(cell.X, cell.Y, PenChar, (byte)_colour) > 0;
+                    _strokeChanged = _screen.Fill(cell.X, cell.Y, PenChar, (byte)_color) > 0;
                     if (_strokeChanged)
                     {
                         SetDirty(true);
@@ -491,11 +491,11 @@ public sealed class ScreenEditorView : UserControl, IAssetEditor
         _shapeColors.CopyTo(_screen.Colors, 0);
         if (_tool == ScreenTool.Line)
         {
-            _screen.Line(_dragStart.X, _dragStart.Y, end.X, end.Y, PenChar, (byte)_colour);
+            _screen.Line(_dragStart.X, _dragStart.Y, end.X, end.Y, PenChar, (byte)_color);
         }
         else
         {
-            _screen.Box(_dragStart.X, _dragStart.Y, end.X, end.Y, PenChar, (byte)_colour, _tool == ScreenTool.FilledBox);
+            _screen.Box(_dragStart.X, _dragStart.Y, end.X, end.Y, PenChar, (byte)_color, _tool == ScreenTool.FilledBox);
         }
 
         _strokeChanged = !_screen.Chars.AsSpan().SequenceEqual(_shapeChars) || !_screen.Colors.AsSpan().SequenceEqual(_shapeColors);
@@ -509,7 +509,7 @@ public sealed class ScreenEditorView : UserControl, IAssetEditor
         _reverse.IsChecked = false;
         _chars.Selected = Math.Min(code, _set.Count - 1);
         _chars.InvalidateVisual();
-        SetColour(_screen.GetColor(x, y));
+        SetColor(_screen.GetColor(x, y));
     }
 
     /// <summary>Drops the undo step of a press that changed nothing.</summary>
@@ -538,7 +538,7 @@ public sealed class ScreenEditorView : UserControl, IAssetEditor
         e.Handled = true;
     }
 
-    /// <summary>Types text at the cursor in the current colour, moving right and wrapping at the edge.</summary>
+    /// <summary>Types text at the cursor in the current color, moving right and wrapping at the edge.</summary>
     internal void TypeText(string text)
     {
         if (_cursor is null)
@@ -567,7 +567,7 @@ public sealed class ScreenEditorView : UserControl, IAssetEditor
                 code ^= 128;
             }
 
-            changed |= _screen.Set(at.X, at.Y, code, (byte)_colour);
+            changed |= _screen.Set(at.X, at.Y, code, (byte)_color);
             MoveCursor(1, 0, wrap: true);
         }
 
@@ -597,11 +597,11 @@ public sealed class ScreenEditorView : UserControl, IAssetEditor
                 case Key.Back:
                     PushUndo();
                     MoveCursor(-1, 0, wrap: true);
-                    FinishTyping(_cursor is { } b && _screen.Set(b.X, b.Y, 32, (byte)_colour));
+                    FinishTyping(_cursor is { } b && _screen.Set(b.X, b.Y, 32, (byte)_color));
                     break;
                 case Key.Delete:
                     PushUndo();
-                    FinishTyping(_screen.Set(at.X, at.Y, 32, (byte)_colour));
+                    FinishTyping(_screen.Set(at.X, at.Y, 32, (byte)_color));
                     break;
                 default:
                     return;
@@ -616,7 +616,7 @@ public sealed class ScreenEditorView : UserControl, IAssetEditor
         // Shortcuts when not typing.
         if (e.Key is >= Key.D0 and <= Key.D9)
         {
-            SetColour(e.Key - Key.D0 + (e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? 8 : 0));
+            SetColor(e.Key - Key.D0 + (e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? 8 : 0));
         }
         else if (e.Key == Key.R)
         {
@@ -637,7 +637,7 @@ public sealed class ScreenEditorView : UserControl, IAssetEditor
     private static ScreenTool? ToolForKey(Key key) => key switch
     {
         Key.D => ScreenTool.Draw,
-        Key.C => ScreenTool.Colour,
+        Key.C => ScreenTool.Color,
         Key.F => ScreenTool.Fill,
         Key.L => ScreenTool.Line,
         Key.B => ScreenTool.Box,
@@ -825,7 +825,7 @@ public sealed class ScreenEditorView : UserControl, IAssetEditor
         var path = _screen.CharsetPath(FilePath);
         var source = (path is null ? null : _loadCharset(path)) ?? _romFont(_screen.RomFont == RomCharset.Lower) ?? new CharSet();
 
-        // Share the char data, but draw with the screen's own background colour.
+        // Share the char data, but draw with the screen's own background color.
         _set = new CharSet
         {
             Mode = source.Mode,
@@ -881,25 +881,25 @@ public sealed class ScreenEditorView : UserControl, IAssetEditor
         }
     }
 
-    private void DrawColours()
+    private void DrawColors()
     {
-        _colourImage = new PixelImage(160, 40);
+        _colorImage = new PixelImage(160, 40);
         for (var i = 0; i < 16; i++)
         {
             for (var y = 0; y < 20; y++)
             {
                 for (var x = 0; x < 20; x++)
                 {
-                    _colourImage.Set((i % 8 * 20) + x, (i / 8 * 20) + y, (byte)i);
+                    _colorImage.Set((i % 8 * 20) + x, (i / 8 * 20) + y, (byte)i);
                 }
             }
         }
 
-        _colourImage.Flush();
-        _colours.Image = _colourImage;
-        _colours.Zoom = 1.75;
-        _colours.InvalidateMeasure();
-        SetColour(_colour);
+        _colorImage.Flush();
+        _colors.Image = _colorImage;
+        _colors.Zoom = 1.75;
+        _colors.InvalidateMeasure();
+        SetColor(_color);
     }
 
     // ----- State -----
@@ -907,8 +907,8 @@ public sealed class ScreenEditorView : UserControl, IAssetEditor
     private void LoadFields()
     {
         _updating = true;
-        _borderColour.SelectedIndex = _screen.BorderColor;
-        _backgroundColour.SelectedIndex = _screen.BackgroundColor;
+        _borderColor.SelectedIndex = _screen.BorderColor;
+        _backgroundColor.SelectedIndex = _screen.BackgroundColor;
         _width.Value = _screen.Width;
         _height.Value = _screen.Height;
         _address.Text = _screen.Address ?? string.Empty;
@@ -934,14 +934,14 @@ public sealed class ScreenEditorView : UserControl, IAssetEditor
             var offset = (c.Y * _screen.Width) + c.X;
             var code = _screen.GetChar(c.X, c.Y);
             where = string.Create(CultureInfo.InvariantCulture,
-                $"Column {c.X}, row {c.Y} (+{offset}, ${0x0400 + offset:X4}): char ${code:X2}, colour {_screen.GetColor(c.X, c.Y)} {C64Palette.Names[_screen.GetColor(c.X, c.Y)]}.   ");
+                $"Column {c.X}, row {c.Y} (+{offset}, ${0x0400 + offset:X4}): char ${code:X2}, color {_screen.GetColor(c.X, c.Y)} {C64Palette.Names[_screen.GetColor(c.X, c.Y)]}.   ");
         }
 
-        var multicolour = _set.Mode == CharSetMode.Multicolor
-            ? " Multicolour charset: colours 8-15 make a cell multicolour in colour 0-7."
+        var multicolor = _set.Mode == CharSetMode.Multicolor
+            ? " Multicolor charset: colors 8-15 make a cell multicolor in color 0-7."
             : string.Empty;
         _info.Text = string.Create(CultureInfo.InvariantCulture,
-            $"{where}{Tools.First(t => t.Tool == _tool).Tip}. Pen colour {_colour} {C64Palette.Names[_colour]}. {_screen.Width}x{_screen.Height}, {_screen.ByteCount} bytes.{multicolour}");
+            $"{where}{Tools.First(t => t.Tool == _tool).Tip}. Pen color {_color} {C64Palette.Names[_color]}. {_screen.Width}x{_screen.Height}, {_screen.ByteCount} bytes.{multicolor}");
     }
 
     private void Edit(Action<PetsciiScreen> change)

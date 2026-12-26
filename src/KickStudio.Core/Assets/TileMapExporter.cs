@@ -37,7 +37,7 @@ public static class TileMapExporter
             Line($"// the screen code of cell k of tile t is at {id}_tiles + t * {upper}_TILE_SIZE + k.");
         }
 
-        Line($"// {id}_tile_colors is laid out the same way with colour RAM values. {id}_tile_flags has one byte per tile.");
+        Line($"// {id}_tile_colors is laid out the same way with color RAM values. {id}_tile_flags has one byte per tile.");
         if (map.Order == MapOrder.RowMajor)
         {
             Line($"// {id}_map is {upper}_MAP_W x {upper}_MAP_H tile numbers, row by row: tile at (x, y) is {id}_map + y * {upper}_MAP_W + x.");
@@ -53,7 +53,7 @@ public static class TileMapExporter
         }
         else
         {
-            // Tiles, colours, flags, the map, and the draw macro's index tables.
+            // Tiles, colors, flags, the map, and the draw macro's index tables.
             var size = (map.Tiles.Count * ((2 * map.TileSize) + 2)) + map.Map.Length + ScreenColumns + (HasFlags(map) ? 256 : 0);
             sb.Append(AssetNames.AvoidReserved(size, $"{baseName} map"));
         }
@@ -150,7 +150,7 @@ public static class TileMapExporter
 
     /// <summary>
     /// The <c>name_draw(screen, colors)</c> macro: draws the top-left of the map (as much as fits on a 40x25 screen) with its
-    /// screen codes at <c>screen</c> and colours at <c>colors</c>. One loop per map row, unrolled over the tile's cells.
+    /// screen codes at <c>screen</c> and colors at <c>colors</c>. One loop per map row, unrolled over the tile's cells.
     /// </summary>
     private static void DrawMacro(StringBuilder sb, TileMap map, string id)
     {
@@ -166,7 +166,7 @@ public static class TileMapExporter
         var (columns, rows) = DrawSize(map);
         var width = columns * map.TileWidth;
         Line($"// {id}_draw(screen, colors) draws {columns}x{rows} tiles (the top-left of the map that fits a 40x25 screen) with the");
-        Line($"// screen codes at screen and the colours at colors, such as {id}_draw($0400, $d800). Start lower on the screen only");
+        Line($"// screen codes at screen and the colors at colors, such as {id}_draw($0400, $d800). Start lower on the screen only");
         var cellsShown = Enumerable.Range(0, rows * map.TileHeight).Count(r => r < ScreenRows) * map.TileWidth;
         var cycles = columns * ((cellsShown * 18) + (rows * 19));
         Line($"// if the map still fits: it writes {Math.Min(rows * map.TileHeight, ScreenRows)} rows. Uses A, X and Y. It takes about {cycles} cycles");

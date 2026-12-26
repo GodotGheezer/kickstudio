@@ -20,7 +20,7 @@ def bars(g,y0):
         lg.rectangle([130,y0+i*14,S-131,y0+i*14+13],fill=PAL[c])
     mask=Image.new('L',(S,S),0); ImageDraw.Draw(mask).rounded_rectangle([130,130,S-130,S-130],radius=110,fill=255)
     g._image.paste(layer,(0,0),Image.composite(layer.split()[3],Image.new('L',(S,S),0),mask))
-# A chunky pixel K, a cursor and raster bars on the C64 screen colours
+# A chunky pixel K, a cursor and raster bars on the C64 screen colors
 K=["XX..XX","XX.XX.","XXXX..","XXX...","XXXX..","XX.XX.","XX..XX"]
 im,g=base()
 px=58; ox=(S-6*px)//2-40; oy=230

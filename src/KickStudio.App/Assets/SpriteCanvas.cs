@@ -7,7 +7,7 @@ using KickStudio.Core.Assets;
 namespace KickStudio.App.Assets;
 
 /// <summary>
-/// Draws a sprite with real C64 colours and, when <see cref="Interactive"/>, lets you paint it:
+/// Draws a sprite with real C64 colors and, when <see cref="Interactive"/>, lets you paint it:
 /// left button paints with <see cref="Pen"/>, right button erases.
 /// </summary>
 public sealed class SpriteCanvas : Control
@@ -22,7 +22,7 @@ public sealed class SpriteCanvas : Control
 
     public Sprite? Sprite { get; set; }
 
-    /// <summary>The pixel value to paint: 0-1 in hires, 0-3 in multicolour.</summary>
+    /// <summary>The pixel value to paint: 0-1 in hires, 0-3 in multicolor.</summary>
     public int Pen { get; set; } = 1;
 
     public bool Interactive { get; set; } = true;
@@ -43,10 +43,10 @@ public sealed class SpriteCanvas : Control
     /// <summary>Raised with the pixel under the pointer, or null when it leaves.</summary>
     public event Action<(int X, int Y)?>? Hover;
 
-    public static IBrush BrushFor(byte colour) =>
-        new SolidColorBrush(Color.FromRgb((byte)(C64Palette.Rgb[colour & 15] >> 16), (byte)(C64Palette.Rgb[colour & 15] >> 8), (byte)C64Palette.Rgb[colour & 15]));
+    public static IBrush BrushFor(byte color) =>
+        new SolidColorBrush(Color.FromRgb((byte)(C64Palette.Rgb[color & 15] >> 16), (byte)(C64Palette.Rgb[color & 15] >> 8), (byte)C64Palette.Rgb[color & 15]));
 
-    public static byte ColourOf(SpriteSheet sheet, Sprite sprite, int value) => sprite.Multicolor
+    public static byte ColorOf(SpriteSheet sheet, Sprite sprite, int value) => sprite.Multicolor
         ? value switch { 1 => sheet.MultiColor1, 2 => sprite.Color, 3 => sheet.MultiColor2, _ => sheet.BackgroundColor }
         : value != 0 ? sprite.Color : sheet.BackgroundColor;
 
@@ -93,7 +93,7 @@ public sealed class SpriteCanvas : Control
         var brushes = new IBrush[4];
         for (var v = 0; v < 4; v++)
         {
-            brushes[v] = BrushFor(ColourOf(Sheet, Sprite, v));
+            brushes[v] = BrushFor(ColorOf(Sheet, Sprite, v));
         }
 
         for (var y = 0; y < Sprite.Height; y++)

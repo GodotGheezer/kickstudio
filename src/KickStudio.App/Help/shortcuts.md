@@ -28,9 +28,9 @@
 | Ctrl+Z, Ctrl+Y | All asset editors | Undo, redo |
 | Ctrl+C, Ctrl+V | Charset, tile map, screen | Copy and paste a char, tile or selection |
 | Right click | Sprite, charset | Erase |
-| Right click | Tile map, screen, bitmap | Pick the tile, char or colour under the mouse |
-| 0-9, Shift+0-7 | Screen, bitmap | Pick colours 0-15 |
-| D, C, F, L, B, T, S | Screen | Draw, colour, fill, line, box, text, select |
+| Right click | Tile map, screen, bitmap | Pick the tile, char or color under the mouse |
+| 0-9, Shift+0-7 | Screen, bitmap | Pick colors 0-15 |
+| D, C, F, L, B, T, S | Screen | Draw, color, fill, line, box, text, select |
 | R | Screen | Toggle RVS (inverse) |
 | Space, Esc | Sound effects | Play, silence |
 | F5, F6, Space, Esc or F8 | Tracker | Play from start, play from order step, play or stop, stop |

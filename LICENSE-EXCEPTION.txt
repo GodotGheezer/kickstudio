@@ -2,11 +2,11 @@ KickStudio Generated Code Exception, version 1.0
 ================================================
 
 This is an additional permission under section 7 of the GNU General Public
-License, version 3 ("GPLv3"). It adds to the licence of KickStudio
+License, version 3 ("GPLv3"). It adds to the license of KickStudio
 (GPL-3.0-or-later, see the LICENSE file) and takes nothing away from it.
 
 In short: code that KickStudio puts into your game does not put your game
-under the GPL. You may release your game under any licence, open or closed,
+under the GPL. You may release your game under any license, open or closed,
 free or paid.
 
 

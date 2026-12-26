@@ -44,7 +44,7 @@ internal sealed class KsbSprites(KsbGame game)
         {
             sb.AppendLine($"""
 
-                // Sets sprite X: x in rt_a, y and pointer in rt_b, colour in rt_r with bit 7 for multicolour. VSYNC shows it.
+                // Sets sprite X: x in rt_a, y and pointer in rt_b, color in rt_r with bit 7 for multicolor. VSYNC shows it.
                 rt_sprite:
                         cpx #{_count}
                         bcs !+
@@ -146,7 +146,7 @@ internal sealed class KsbSprites(KsbGame game)
 
                     lda #0
                     sta rt_t
-                    sta rt_r                // the bits for x above 255, and for multicolour
+                    sta rt_r                // the bits for x above 255, and for multicolor
                     sta rt_r + 1
                     lda rt_sprites_shown
                     eor #{SecondList}
@@ -166,7 +166,7 @@ internal sealed class KsbSprites(KsbGame game)
                     sta rt_t + 1
                     lda rt_sprite_color, y
                     sta rt_list_color, x
-                    asl                     // the carry is set for multicolour
+                    asl                     // the carry is set for multicolor
                     txa
                     and #7
                     tay

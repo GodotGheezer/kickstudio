@@ -12,22 +12,22 @@ public sealed class Sprite
 
     public string Name { get; set; } = "sprite";
 
-    /// <summary>Multicolour mode: 12x21 double-wide pixels with four values per pixel.</summary>
+    /// <summary>Multicolor mode: 12x21 double-wide pixels with four values per pixel.</summary>
     public bool Multicolor { get; set; }
 
-    /// <summary>The sprite's own colour ($d027-$d02e), 0-15.</summary>
+    /// <summary>The sprite's own color ($d027-$d02e), 0-15.</summary>
     public byte Color { get; set; } = 1;
 
     /// <summary>The 63 data bytes, stored as base64 in JSON.</summary>
     public byte[] Data { get; set; } = new byte[DataSize];
 
-    /// <summary>Pixel columns: 24 in hires, 12 in multicolour.</summary>
+    /// <summary>Pixel columns: 24 in hires, 12 in multicolor.</summary>
     [JsonIgnore]
     public int PixelWidth => Multicolor ? Width / 2 : Width;
 
     /// <summary>
-    /// The value of a pixel. Hires: 0 transparent, 1 sprite colour.
-    /// Multicolour (bit pairs): 0 transparent, 1 shared colour 1 ($d025), 2 sprite colour, 3 shared colour 2 ($d026).
+    /// The value of a pixel. Hires: 0 transparent, 1 sprite color.
+    /// Multicolor (bit pairs): 0 transparent, 1 shared color 1 ($d025), 2 sprite color, 3 shared color 2 ($d026).
     /// </summary>
     public int GetPixel(int x, int y)
     {
@@ -62,7 +62,7 @@ public sealed class Sprite
 
     public void Clear() => Array.Clear(Data);
 
-    /// <summary>Mirrors the sprite left to right, keeping multicolour pixel pairs intact.</summary>
+    /// <summary>Mirrors the sprite left to right, keeping multicolor pixel pairs intact.</summary>
     public void FlipHorizontal()
     {
         var copy = Clone();
@@ -135,7 +135,7 @@ public sealed class SpriteLayer
 
 /// <summary>
 /// A big object made of several sprites: panels side by side and below each other (such as 2x2 for 48x42 pixels), and
-/// stacked layers on top of each other (such as a hires outline over a multicolour body for more colours).
+/// stacked layers on top of each other (such as a hires outline over a multicolor body for more colors).
 /// Layers are listed front first: give them the lowest hardware sprite numbers, because lower sprites are drawn in front.
 /// </summary>
 public sealed class SpriteObject
@@ -168,7 +168,7 @@ public sealed class SpriteObject
 
     /// <summary>
     /// The sprite and its pixel under a hires point (object coordinates) on a layer, or null outside it.
-    /// Multicolour sprites return their double-wide pixel column.
+    /// Multicolor sprites return their double-wide pixel column.
     /// </summary>
     public (int Sprite, int X, int Y)? Locate(SpriteSheet sheet, int layer, int x, int y)
     {
@@ -196,8 +196,8 @@ public sealed class SpriteObject
         return (index, sheet.Sprites[index].Multicolor ? px / 2 : px, y % Sprite.Height);
     }
 
-    /// <summary>The C64 colour seen at a hires point: the front-most layer with a set pixel, or null for background.</summary>
-    public byte? ColourAt(SpriteSheet sheet, int x, int y, int onlyLayer = -1)
+    /// <summary>The C64 color seen at a hires point: the front-most layer with a set pixel, or null for background.</summary>
+    public byte? ColorAt(SpriteSheet sheet, int x, int y, int onlyLayer = -1)
     {
         for (var layer = 0; layer < Layers.Count; layer++)
         {
@@ -212,7 +212,7 @@ public sealed class SpriteObject
                 var value = sprite.GetPixel(hit.X, hit.Y);
                 if (value != 0)
                 {
-                    return SpriteSheet.ColourOf(sheet, sprite, value);
+                    return SpriteSheet.ColorOf(sheet, sprite, value);
                 }
             }
         }
@@ -230,7 +230,7 @@ public sealed class SpriteObject
     }
 }
 
-/// <summary>A <c>.sprites.json</c> asset: sprites that share the background and the two multicolour registers.</summary>
+/// <summary>A <c>.sprites.json</c> asset: sprites that share the background and the two multicolor registers.</summary>
 public sealed class SpriteSheet
 {
     public const string Extension = ".sprites.json";
@@ -256,8 +256,8 @@ public sealed class SpriteSheet
     /// <summary>Objects made of several sprites (panels and stacked layers).</summary>
     public List<SpriteObject> Objects { get; set; } = [];
 
-    /// <summary>The C64 colour of a pixel value (0 is the background).</summary>
-    public static byte ColourOf(SpriteSheet sheet, Sprite sprite, int value) => sprite.Multicolor
+    /// <summary>The C64 color of a pixel value (0 is the background).</summary>
+    public static byte ColorOf(SpriteSheet sheet, Sprite sprite, int value) => sprite.Multicolor
         ? value switch { 1 => sheet.MultiColor1, 2 => sprite.Color, 3 => sheet.MultiColor2, _ => sheet.BackgroundColor }
         : value != 0 ? sprite.Color : sheet.BackgroundColor;
 

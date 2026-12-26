@@ -21,11 +21,11 @@ public sealed class SpriteEditorView : UserControl, IAssetEditor
     private readonly SpriteCanvas _animPreview = new() { Interactive = false, ShowGrid = false, Width = 96, Height = 84 };
     private readonly ListBox _spriteList = new();
     private readonly TextBox _nameBox = new() { PlaceholderText = "Sprite name" };
-    private readonly CheckBox _multicolor = new() { Content = "Multicolour" };
-    private readonly ComboBox _spriteColour = ColourBox();
-    private readonly ComboBox _mc1 = ColourBox();
-    private readonly ComboBox _mc2 = ColourBox();
-    private readonly ComboBox _background = ColourBox();
+    private readonly CheckBox _multicolor = new() { Content = "Multicolor" };
+    private readonly ComboBox _spriteColor = ColorBox();
+    private readonly ComboBox _mc1 = ColorBox();
+    private readonly ComboBox _mc2 = ColorBox();
+    private readonly ComboBox _background = ColorBox();
     private readonly TextBox _address = new() { Width = 90, PlaceholderText = "any" };
     private readonly RadioButton[] _pens = new RadioButton[4];
     private readonly Border[] _penSwatches = new Border[4];
@@ -60,10 +60,10 @@ public sealed class SpriteEditorView : UserControl, IAssetEditor
     internal static readonly (string Name, bool[] Multicolor)[] ObjectKinds =
     [
         ("Hires", [false]),
-        ("Multicolour", [true]),
-        ("Hires over multicolour (stacked)", [false, true]),
+        ("Multicolor", [true]),
+        ("Hires over multicolor (stacked)", [false, true]),
         ("Hires over hires (stacked)", [false, false]),
-        ("Multicolour over multicolour (stacked)", [true, true]),
+        ("Multicolor over multicolor (stacked)", [true, true]),
     ];
 
     public SpriteEditorView(string path)
@@ -131,11 +131,11 @@ public sealed class SpriteEditorView : UserControl, IAssetEditor
 
         AddTool(_multicolor);
         AddTool(penPanel);
-        AddTool(Labelled("Sprite colour", _spriteColour));
-        AddTool(Labelled("MC 1 ($d025)", _mc1));
-        AddTool(Labelled("MC 2 ($d026)", _mc2));
-        AddTool(Labelled("Background", _background));
-        AddTool(Labelled("Address", _address));
+        AddTool(Labeled("Sprite color", _spriteColor));
+        AddTool(Labeled("MC 1 ($d025)", _mc1));
+        AddTool(Labeled("MC 2 ($d026)", _mc2));
+        AddTool(Labeled("Background", _background));
+        AddTool(Labeled("Address", _address));
 
         var actions = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(8, 0, 8, 4) };
         void AddAction(string text, string tip, Action action)
@@ -170,7 +170,7 @@ public sealed class SpriteEditorView : UserControl, IAssetEditor
         AddListButton("Delete", "Delete this sprite", DeleteSprite);
         AddListButton("▲", "Move up", () => MoveSprite(-1));
         AddListButton("▼", "Move down", () => MoveSprite(1));
-        AddListButton("Import PNG...", "Cut a picture into 24x21 sprites and add them after the others (transparent or top-left colour = background)", ImportPictureAsync);
+        AddListButton("Import PNG...", "Cut a picture into 24x21 sprites and add them after the others (transparent or top-left color = background)", ImportPictureAsync);
 
         var left = new DockPanel { Width = 190, Margin = new Thickness(8, 4) };
         DockPanel.SetDock(_nameBox, Dock.Top);
@@ -205,7 +205,7 @@ public sealed class SpriteEditorView : UserControl, IAssetEditor
         right.Children.Add(_animList);
         right.Children.Add(_animName);
         right.Children.Add(_animFrames);
-        right.Children.Add(Labelled("Frames per second", _animFps));
+        right.Children.Add(Labeled("Frames per second", _animFps));
         right.Children.Add(animButtons);
         right.Children.Add(new Border { Child = _animPreview, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 4) });
 
@@ -233,10 +233,10 @@ public sealed class SpriteEditorView : UserControl, IAssetEditor
         panel.Children.Add(new TextBlock { Text = "Objects (panels and stacked sprites)", FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 8, 0, 0) });
         panel.Children.Add(_objectList);
         panel.Children.Add(_objectName);
-        panel.Children.Add(Labelled("Columns", _objColumns));
-        panel.Children.Add(Labelled("Rows", _objRows));
+        panel.Children.Add(Labeled("Columns", _objColumns));
+        panel.Children.Add(Labeled("Rows", _objRows));
         panel.Children.Add(_objKind);
-        ToolTip.SetTip(_objKind, "Stacked layers put sprites on top of each other for more colours: a hires outline over a multicolour body is the classic. Add more layers (up to 4) with + Hires and + Multi below. Each layer costs Columns x Rows of the 8 hardware sprites.");
+        ToolTip.SetTip(_objKind, "Stacked layers put sprites on top of each other for more colors: a hires outline over a multicolor body is the classic. Add more layers (up to 4) with + Hires and + Multi below. Each layer costs Columns x Rows of the 8 hardware sprites.");
         var buttons = new WrapPanel();
         void Add(string text, string tip, Action action)
         {
@@ -253,8 +253,8 @@ public sealed class SpriteEditorView : UserControl, IAssetEditor
 
         _layerPanel.Children.Add(_layer);
         _layerPanel.Children.Add(_others);
-        _layerPanel.Children.Add(Labelled("Layer X offset", _layerX));
-        _layerPanel.Children.Add(Labelled("Layer Y offset", _layerY));
+        _layerPanel.Children.Add(Labeled("Layer X offset", _layerX));
+        _layerPanel.Children.Add(Labeled("Layer Y offset", _layerY));
         var layerButtons = new WrapPanel();
         void AddLayerButton(string text, string tip, Action action)
         {
@@ -265,7 +265,7 @@ public sealed class SpriteEditorView : UserControl, IAssetEditor
         }
 
         AddLayerButton("+ Hires", "Add a hires layer behind the others (up to 4 layers)", () => AddLayer(multicolor: false));
-        AddLayerButton("+ Multi", "Add a multicolour layer behind the others (up to 4 layers)", () => AddLayer(multicolor: true));
+        AddLayerButton("+ Multi", "Add a multicolor layer behind the others (up to 4 layers)", () => AddLayer(multicolor: true));
         AddLayerButton("Remove", "Remove this layer and its sprites", RemoveLayer);
         AddLayerButton("Forward", "Move this layer one step to the front", () => MoveLayer(-1));
         AddLayerButton("Back", "Move this layer one step to the back", () => MoveLayer(1));
@@ -276,14 +276,14 @@ public sealed class SpriteEditorView : UserControl, IAssetEditor
         return panel;
     }
 
-    private static Control Labelled(string label, Control control) => new StackPanel
+    private static Control Labeled(string label, Control control) => new StackPanel
     {
         Orientation = Orientation.Horizontal,
         Spacing = 6,
         Children = { new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center }, control },
     };
 
-    private static ComboBox ColourBox()
+    private static ComboBox ColorBox()
     {
         var box = new ComboBox { Width = 140 };
         for (var i = 0; i < 16; i++)
@@ -384,17 +384,17 @@ public sealed class SpriteEditorView : UserControl, IAssetEditor
             pen.IsCheckedChanged += (_, _) => ApplyPen();
         }
 
-        _spriteColour.SelectionChanged += (_, _) => SetColour(_spriteColour, c => CurrentSprite.Color != c, c =>
+        _spriteColor.SelectionChanged += (_, _) => SetColor(_spriteColor, c => CurrentSprite.Color != c, c =>
         {
-            // With an object open the colour goes to the whole active layer.
+            // With an object open the color goes to the whole active layer.
             foreach (var i in CurrentObject is { } obj ? LayerSprites(obj, ActiveLayer).ToList() : [SelectedIndex])
             {
                 _sheet.Sprites[i].Color = c;
             }
         });
-        _mc1.SelectionChanged += (_, _) => SetColour(_mc1, c => _sheet.MultiColor1 != c, c => _sheet.MultiColor1 = c);
-        _mc2.SelectionChanged += (_, _) => SetColour(_mc2, c => _sheet.MultiColor2 != c, c => _sheet.MultiColor2 = c);
-        _background.SelectionChanged += (_, _) => SetColour(_background, c => _sheet.BackgroundColor != c, c => _sheet.BackgroundColor = c);
+        _mc1.SelectionChanged += (_, _) => SetColor(_mc1, c => _sheet.MultiColor1 != c, c => _sheet.MultiColor1 = c);
+        _mc2.SelectionChanged += (_, _) => SetColor(_mc2, c => _sheet.MultiColor2 != c, c => _sheet.MultiColor2 = c);
+        _background.SelectionChanged += (_, _) => SetColor(_background, c => _sheet.BackgroundColor != c, c => _sheet.BackgroundColor = c);
         _address.LostFocus += (_, _) => ApplyAddress();
 
         _animList.SelectionChanged += (_, _) =>
@@ -426,8 +426,8 @@ public sealed class SpriteEditorView : UserControl, IAssetEditor
     }
 
     /// <summary>
-    /// The pen buttons are roles (erase, sprite colour, MC 1, MC 2); the pixel value depends on the mode:
-    /// in multicolour the sprite colour is bit pair 10, MC 1 is 01 and MC 2 is 11.
+    /// The pen buttons are roles (erase, sprite color, MC 1, MC 2); the pixel value depends on the mode:
+    /// in multicolor the sprite color is bit pair 10, MC 1 is 01 and MC 2 is 11.
     /// </summary>
     internal static int PenValue(int role, bool multicolor) => multicolor
         ? role switch { 1 => 2, 2 => 1, 3 => 3, _ => 0 }
@@ -440,18 +440,18 @@ public sealed class SpriteEditorView : UserControl, IAssetEditor
         _objectCanvas.PenRole = Math.Max(0, role);
     }
 
-    private void SetColour(ComboBox box, Func<byte, bool> differs, Action<byte> set)
+    private void SetColor(ComboBox box, Func<byte, bool> differs, Action<byte> set)
     {
         if (_updating || box.SelectedIndex < 0)
         {
             return;
         }
 
-        var colour = (byte)box.SelectedIndex;
-        if (differs(colour))
+        var color = (byte)box.SelectedIndex;
+        if (differs(color))
         {
             PushUndo();
-            set(colour);
+            set(color);
             SetDirty(true);
             RefreshVisuals();
         }
@@ -476,7 +476,7 @@ public sealed class SpriteEditorView : UserControl, IAssetEditor
         _preview.Sprite = sprite;
         _nameBox.Text = sprite.Name;
         _multicolor.IsChecked = sprite.Multicolor;
-        _spriteColour.SelectedIndex = sprite.Color & 15;
+        _spriteColor.SelectedIndex = sprite.Color & 15;
         _updating = false;
         var multicolorPens = CurrentObject is { } obj ? LayerSprites(obj, ActiveLayer).Any(i => _sheet.Sprites[i].Multicolor) : sprite.Multicolor;
         _pens[2].IsEnabled = multicolorPens;
@@ -556,7 +556,7 @@ public sealed class SpriteEditorView : UserControl, IAssetEditor
         PushUndo();
         var first = _sheet.Sprites.Count;
 
-        // A sheet without multicolour art yet takes its shared colours from the picture; otherwise it keeps them.
+        // A sheet without multicolor art yet takes its shared colors from the picture; otherwise it keeps them.
         var pick = !_sheet.Sprites.Any(s => s.Multicolor && s.Data.Any(b => b != 0));
         var added = PictureImporter.AddSprites(_sheet, pixels, width, height, name, pick);
         if (added == 0)
@@ -570,7 +570,7 @@ public sealed class SpriteEditorView : UserControl, IAssetEditor
         LoadSheetFields();
         RefreshSpriteList(first);
         _info.Text = string.Create(CultureInfo.InvariantCulture,
-            $"Added {added} sprite(s) from {name}: each is hires or multicolour, whichever matches better.{(pick ? " Shared colours were taken from the picture." : string.Empty)}");
+            $"Added {added} sprite(s) from {name}: each is hires or multicolor, whichever matches better.{(pick ? " Shared colors were taken from the picture." : string.Empty)}");
     }
 
     private void AddSprite()
@@ -909,7 +909,7 @@ public sealed class SpriteEditorView : UserControl, IAssetEditor
         _layer.ItemsSource = obj.Layers.Select((l, i) =>
         {
             var first = LayerSprites(obj, i).Cast<int?>().FirstOrDefault();
-            var mode = first is { } f && _sheet.Sprites[f].Multicolor ? "multicolour" : "hires";
+            var mode = first is { } f && _sheet.Sprites[f].Multicolor ? "multicolor" : "hires";
             return $"Layer {i + 1}{(i == 0 && obj.Layers.Count > 1 ? " (front)" : "")}: {mode}";
         }).ToList();
         _layer.SelectedIndex = _objectCanvas.ActiveLayer;
@@ -920,7 +920,7 @@ public sealed class SpriteEditorView : UserControl, IAssetEditor
         ShowLayer();
     }
 
-    /// <summary>Selects the active layer's first sprite in the sprite list, so its name, mode and colour can be edited there.</summary>
+    /// <summary>Selects the active layer's first sprite in the sprite list, so its name, mode and color can be edited there.</summary>
     private void ShowLayer()
     {
         if (CurrentObject is not { } obj)
@@ -946,7 +946,7 @@ public sealed class SpriteEditorView : UserControl, IAssetEditor
         _updating = true;
         _nameBox.Text = sprite.Name;
         _multicolor.IsChecked = sprite.Multicolor;
-        _spriteColour.SelectedIndex = sprite.Color & 15;
+        _spriteColor.SelectedIndex = sprite.Color & 15;
         _updating = false;
         var multicolorPens = LayerSprites(obj, _objectCanvas.ActiveLayer).Any(i => _sheet.Sprites[i].Multicolor);
         _pens[2].IsEnabled = _pens[3].IsEnabled = multicolorPens;

@@ -31,7 +31,7 @@ public sealed class PetsciiScreenTests
     }
 
     [Fact]
-    public void SetCanChangeOnlyTheColour()
+    public void SetCanChangeOnlyTheColor()
     {
         var screen = PetsciiScreen.CreateDefault();
         Assert.True(screen.Set(3, 2, null, 2));
@@ -58,7 +58,7 @@ public sealed class PetsciiScreenTests
     }
 
     [Fact]
-    public void FillStopsAtADifferentCharOrColour()
+    public void FillStopsAtADifferentCharOrColor()
     {
         var screen = PetsciiScreen.CreateDefault();
         screen.Box(0, 0, 4, 4, 160, 2, filled: false);
@@ -131,7 +131,7 @@ public sealed class PetsciiScreenTests
         raw[0] = 0x00;
         raw[1] = 0x04;
         raw[2] = 81;
-        raw[1002] = 0xf5; // colour RAM reads back with junk in the top nibble
+        raw[1002] = 0xf5; // color RAM reads back with junk in the top nibble
         var screen = PetsciiScreen.FromRaw(raw);
         Assert.Equal(81, screen.GetChar(0, 0));
         Assert.Equal(5, screen.GetColor(0, 0));

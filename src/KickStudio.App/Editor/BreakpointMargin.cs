@@ -80,11 +80,11 @@ public sealed class BreakpointMargin : AbstractMargin
             var number = visualLine.FirstDocumentLine.LineNumber;
             var top = visualLine.GetTextLineVisualYPosition(visualLine.TextLines[0], VisualYPosition.LineTop) - textView.VerticalOffset;
             var height = visualLine.TextLines[0].Height;
-            var centre = new Point(Size / 2, top + height / 2);
+            var center = new Point(Size / 2, top + height / 2);
             if (lines.Contains(number))
             {
                 var radius = Math.Min(Size, height) / 2 - 2;
-                context.DrawEllipse(BreakpointBrush, null, centre, radius, radius);
+                context.DrawEllipse(BreakpointBrush, null, center, radius, radius);
             }
 
             if (number == _currentLine)
@@ -93,13 +93,13 @@ public sealed class BreakpointMargin : AbstractMargin
                 var arrow = new StreamGeometry();
                 using (var g = arrow.Open())
                 {
-                    g.BeginFigure(new Point(2, centre.Y - half / 2), true);
-                    g.LineTo(new Point(Size / 2, centre.Y - half / 2));
-                    g.LineTo(new Point(Size / 2, centre.Y - half));
-                    g.LineTo(new Point(Size - 1, centre.Y));
-                    g.LineTo(new Point(Size / 2, centre.Y + half));
-                    g.LineTo(new Point(Size / 2, centre.Y + half / 2));
-                    g.LineTo(new Point(2, centre.Y + half / 2));
+                    g.BeginFigure(new Point(2, center.Y - half / 2), true);
+                    g.LineTo(new Point(Size / 2, center.Y - half / 2));
+                    g.LineTo(new Point(Size / 2, center.Y - half));
+                    g.LineTo(new Point(Size - 1, center.Y));
+                    g.LineTo(new Point(Size / 2, center.Y + half));
+                    g.LineTo(new Point(Size / 2, center.Y + half / 2));
+                    g.LineTo(new Point(2, center.Y + half / 2));
                     g.EndFigure(true);
                 }
 
