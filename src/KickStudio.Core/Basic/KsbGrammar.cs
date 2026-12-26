@@ -37,6 +37,7 @@ public static class KsbGrammar
                 },
                 Match("constant.numeric.line-number.ksb", @"^\s*\d+"),
                 Match("entity.name.label.ksb", @"^\s*[A-Za-z_]\w*(?=:)"),
+                Match("keyword.control.ksb", @"(?i)(?<![\w])(?:LOAD|SAVE)\s+GAME(?![\w%$])"),
                 Match("keyword.control.ksb", Words(KsbParser.StatementWords)),
                 Match("storage.type.ksb", Words(KsbParser.TypeWords)),
                 Match("keyword.operator.word.ksb", Words(KsbParser.OperatorWords)),

@@ -64,7 +64,7 @@ public sealed class KsbBuilder(IProjectBuilder assembler) : IProjectBuilder
         await File.WriteAllTextAsync(generated, output.Text, cancellationToken).ConfigureAwait(false);
 
         var result = await assembler.BuildAsync(
-            project.WithGeneratedEntry(generated, output.Parts),
+            project.WithGeneratedEntry(generated, output.Parts, output.SavesGames),
             mode,
             replacements?.Where(r => !DebugInfo.SamePath(r.Key, path)).ToDictionary(),
             onOutputLine,

@@ -84,6 +84,10 @@ internal sealed record KsbLoad(KsbSpan Span, KsbExpression Name, KsbExpression? 
 
 internal sealed record KsbSave(KsbSpan Span, KsbExpression Name, KsbExpression Device, KsbExpression First, KsbExpression Last) : KsbStatement(Span);
 
+/// <summary>SAVE GAME, or LOAD GAME when <paramref name="Load"/> is true.</summary>
+/// <param name="Items">The variables, and for each whether it is a whole array.</param>
+internal sealed record KsbSaveGame(KsbSpan Span, bool Load, IReadOnlyList<(KsbTarget Name, bool IsArray)> Items) : KsbStatement(Span);
+
 /// <summary>CLR, or RUN when <paramref name="Restart"/> is true.</summary>
 internal sealed record KsbClear(KsbSpan Span, bool Restart) : KsbStatement(Span);
 

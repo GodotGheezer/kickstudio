@@ -235,7 +235,7 @@ public sealed partial class KsbConverter
                     .fill 36, 0
             rt_saved_end:
             """);
-        foreach (var part in _runtime.LowSource().Prepend(_partFiles.Routines(_game)).Prepend(_game.Interrupt()).Where(p => p.Length > 0))
+        foreach (var part in _runtime.LowSource().Prepend(_saves?.Routines(_game.HasInterrupt, _hasSaveGame) ?? string.Empty).Prepend(_partFiles.Routines(_game)).Prepend(_game.Interrupt()).Where(p => p.Length > 0))
         {
             start.Text(string.Empty);
             start.Source(part);
@@ -292,7 +292,7 @@ public sealed partial class KsbConverter
         output.Text("BasicUpstart2(start)");
         // The show and draw macros only show as a call in the code, so their size is added.
         new KsbLayout(always, _partFiles, start, (program, program.EstimatedSize), (support, support.EstimatedSize + _macroSizes.Values.Sum()), Variables(), _runtime.HasText, _game.Scroll).Write(output);
-        return output.ToOutput() with { Parts = _partFiles.Files, PartNames = [.. _parts.Select(p => p.Name.Name)] };
+        return output.ToOutput() with { SavesGames = _hasSaveGame, Parts = _partFiles.Files, PartNames = [.. _parts.Select(p => p.Name.Name)] };
     }
 
     private void WriteTexts(KsbCode code, int part)
@@ -695,6 +695,9 @@ public sealed partial class KsbConverter
                 break;
             case KsbSave save:
                 WriteSave(save);
+                break;
+            case KsbSaveGame game:
+                WriteSaveGame(game);
                 break;
             case KsbClear clear:
                 _code.Add("ldx rt_stack", "txs");

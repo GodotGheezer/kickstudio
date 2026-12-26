@@ -194,7 +194,7 @@ public static class KsbCartridge
 
     private const int EasyFlashStart = 0x3f00, EasyFlashNmi = 0x1e, EasyFlashEndLow = 0xa3, EasyFlashEndHigh = 0xa9;
 
-    private static byte[] ToEasyFlash(byte[] program, IReadOnlyList<byte[]> parts)
+    private static byte[] ToEasyFlash(byte[] program, IReadOnlyList<byte[]> parts, bool savesGames)
     {
         List<byte> rom = [.. Enumerable.Repeat((byte)0xff, EasyFlashBank), .. program];
         var end = BasicProgram.LoadAddress + program.Length;
@@ -206,6 +206,16 @@ public static class KsbCartridge
         byte[] vectors = [EasyFlashNmi, 0xff, 0x00, 0xff, EasyFlashNmi, 0xff];
         vectors.CopyTo(CollectionsMarshal.AsSpan(rom)[0x3ffa..]);
         AddParts(rom, parts, 0, EasyFlashBank);
+        if (savesGames)
+        {
+            KsbFlashDriver.CopyTo(CollectionsMarshal.AsSpan(rom));
+            var room = KsbSaves.FirstBank * EasyFlashBank;
+            if (rom.Count > room)
+            {
+                throw new InvalidDataException(string.Create(CultureInfo.InvariantCulture, $"The program and its parts take {rom.Count:N0} bytes of the cartridge. With SAVE GAME, an EasyFlash has room for {room:N0}."));
+            }
+        }
+
         return [.. rom];
     }
 
@@ -232,8 +242,9 @@ public static class KsbCartridge
     /// <param name="type">The type of cartridge.</param>
     /// <param name="prg">The program, as a .prg file.</param>
     /// <param name="parts">The files of the program's parts, which are .prg files too.</param>
+    /// <param name="savesGames">True when the program needs the last banks of an EasyFlash for saved games.</param>
     /// <exception cref="InvalidDataException">The program can't be a cartridge of this type.</exception>
-    public static byte[] ToRom(CartridgeType type, byte[] prg, IReadOnlyList<byte[]>? parts = null)
+    public static byte[] ToRom(CartridgeType type, byte[] prg, IReadOnlyList<byte[]>? parts = null, bool savesGames = false)
     {
         if (type is not (CartridgeType.Normal8K or CartridgeType.MagicDesk or CartridgeType.EasyFlash))
         {
@@ -243,7 +254,7 @@ public static class KsbCartridge
         var program = prg[2..];
         if (type == CartridgeType.EasyFlash)
         {
-            return ToEasyFlash(program, parts ?? []);
+            return ToEasyFlash(program, parts ?? [], savesGames);
         }
 
         var room = 0x2000 - Loader.Length;

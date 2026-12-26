@@ -529,7 +529,116 @@ public sealed class KsbPartsTests : IDisposable
         Assert.True(await Byte("var_n") + (await Byte("var_n") << 8) > 0);
     }, cartridge);
 
-    private async Task Debug(string program, OutputFormat format, IEnumerable<int> breakpoints, Func<DebugSession, Func<Task<PauseInfo>>, CancellationToken, Task> check, CartridgeType cartridge = CartridgeType.MagicDesk)
+    [Theory]
+    [InlineData("SAVE GAME A$", "A saved game can't have text. Put the characters of A$ in an array of BYTE with ASC, and save that.")]
+    [InlineData("DIM A(5) AS BYTE\nSAVE GAME A", "A is an array. Write A() to save all of it.")]
+    [InlineData("DIM A AS BYTE\nSAVE GAME A()", "A is not an array. Leave out the brackets.")]
+    [InlineData("SAVE GAME A()", "A() needs a DIM that says how big it is.")]
+    [InlineData("DIM A(5) AS BYTE\nSAVE GAME A(1)", "A saved game has whole arrays. Write A().")]
+    [InlineData("CONST A = 1\nSAVE GAME A", "A is a constant, so there is nothing to save.")]
+    [InlineData("SAVE GAME ST", "ST belongs to the C64. Put it in a variable, and save that.")]
+    [InlineData("X = 1 : SAVE GAME X, X", "X is in the list twice.")]
+    [InlineData("DIM A(8185) AS BYTE, B AS BYTE\nSAVE GAME A(), B", "This saves 8,187 bytes, and a saved game can have 8,186.")]
+    [InlineData("X = 1 : Y = 1 : SAVE GAME X, Y\nLOAD GAME Y, X", "Every SAVE GAME and LOAD GAME needs the same variables in the same order. Line 1 has X, Y.")]
+    public void MistakesInSavedGamesAreExplained(string program, string message)
+    {
+        _project.Manifest.Target.Format = OutputFormat.Crt;
+        _project.Manifest.Target.Cartridge = CartridgeType.EasyFlash;
+        Assert.Equal(message, Error(program));
+    }
+
+    [Theory]
+    [InlineData(OutputFormat.D64, CartridgeType.EasyFlash)]
+    [InlineData(OutputFormat.Crt, CartridgeType.MagicDesk)]
+    public void SavedGamesNeedAnEasyFlash(OutputFormat format, CartridgeType cartridge)
+    {
+        _project.Manifest.Target.Format = format;
+        _project.Manifest.Target.Cartridge = cartridge;
+        Assert.Equal("SAVE GAME needs an EasyFlash cartridge. In Build > Project Options, choose CRT with the type EasyFlash. On a disk, OPEN and PRINT# can write a file instead.", Error("X = 1 : SAVE GAME X"));
+    }
+
+    [Fact]
+    public void SavedGamesHaveTheLastBanksOfTheCartridge()
+    {
+        byte[] program = [1, 8, 9];
+        var part = new byte[0x6000 + 2];
+        Assert.Equal("eapi"u8.ToArray(), KsbCartridge.ToRom(CartridgeType.EasyFlash, program, [], savesGames: true)[0x3800..0x3804]);
+        Assert.Equal(0xff, KsbCartridge.ToRom(CartridgeType.EasyFlash, program)[0x3800]);
+        var many = Enumerable.Repeat(part, 37).ToList();
+        Assert.True(KsbCartridge.ToRom(CartridgeType.EasyFlash, program, many).Length > 56 * 0x4000);
+        Assert.Contains("With SAVE GAME, an EasyFlash has room for 917,504.", Assert.Throws<InvalidDataException>(() => KsbCartridge.ToRom(CartridgeType.EasyFlash, program, many, savesGames: true)).Message);
+    }
+
+    /// <summary>
+    /// 40 saves of 4 KB fill both halves of the memory for them and need two or three erases. The variables are where the
+    /// cartridge shows up, and an interrupt looks at them all the time.
+    /// </summary>
+    /// <param name="ownDriver">True to use KickStudio's driver for the flash. VICE has its own, and puts that in its place.</param>
+    /// <param name="used">True when the memory for the saves still has something of another game.</param>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task GamesCanBeSavedOnAnEasyFlash(bool ownDriver, bool used) => await Debug("""
+        DIM GAP(2000) AS BYTE, Z(35000) AS BYTE, N AS WORD, I AS WORD, J AS WORD, BAD AS WORD, SEEN AS BYTE, FIRST AS BYTE, T AS BYTE
+        DIM LEVEL AS BYTE, SCORES(9) AS WORD, MAP(1500) AS WORD, LIVES AS INTEGER
+        FOR I = 34000 TO 34255 : Z(I) = 85 : NEXT
+        ON RASTER 60 GOSUB look
+        ON RASTER 140 GOSUB look
+        LEVEL = 77 : LOAD GAME LEVEL, SCORES(), MAP(), SPEED, LIVES
+        FIRST = ST : IF LEVEL <> 77 THEN BAD = 1000
+        FOR I = 1 TO 40
+          LEVEL = I : LIVES = -I : SPEED = I + 0.5 : SCORES(9) = I * 1000 : MAP(0) = I : MAP(1500) = I * 7
+          SAVE GAME LEVEL, SCORES(), MAP(), SPEED, LIVES
+          IF ST <> 0 THEN BAD = BAD OR 1
+          LEVEL = 0 : LIVES = 0 : SPEED = 0 : SCORES(9) = 0 : MAP(0) = 0 : MAP(1500) = 0
+          LOAD GAME LEVEL, SCORES(), MAP(), SPEED, LIVES
+          IF ST <> 0 THEN BAD = BAD OR 2
+          IF LEVEL <> I THEN BAD = BAD OR 4
+          IF LIVES + I <> 0 THEN BAD = BAD OR 8
+          IF SPEED <> I + 0.5 THEN BAD = BAD OR 16
+          IF SCORES(9) <> I * 1000 THEN BAD = BAD OR 32
+          IF MAP(0) <> I OR MAP(1500) <> I * 7 THEN BAD = BAD OR 64
+        NEXT
+        BORDER 0
+        END
+        look:
+          N = N + 1
+          IF Z(34000 + (N AND 255)) <> 85 THEN SEEN = SEEN + 1
+          IF PEEK(1) <> 54 THEN SEEN = SEEN + 1
+          RETURN
+        """, OutputFormat.Crt, [21], async (session, next, ct) =>
+    {
+        await next();
+        var labels = _project.Language.LoadDebugInfo(_project).Labels;
+        async Task<int> Word(string name, int offset = 0)
+        {
+            var address = labels.First(l => l.Name == name).Address + offset;
+            var bytes = await session.ReadMemoryAsync((ushort)address, (ushort)(address + 1), ct);
+            return bytes[0] | bytes[1] << 8;
+        }
+
+        Assert.InRange(labels.First(l => l.Name == "var_z").Address + 34000, 0xa000, 0xbf00);
+        Assert.Equal((0, 0, 64), (await Word("var_bad"), await Word("var_seen") & 0xff, await Word("var_first") & 0xff));
+        Assert.True(await Word("var_n") > 0);
+    }, CartridgeType.EasyFlash, image =>
+    {
+        var crt = File.ReadAllBytes(image).ToList();
+        if (ownDriver)
+        {
+            crt[crt.ToArray().AsSpan().IndexOf("\u0065apiKICK"u8)] = 0;
+        }
+
+        for (var bank = 56; used && bank < 64; bank++)
+        {
+            crt.AddRange([.. "CHIP"u8, 0, 0, 0x40, 0x10, 0, 2, 0, (byte)bank, 0x80, 0, 0x40, 0, .. Enumerable.Repeat((byte)0x55, 0x4000)]);
+        }
+
+        File.WriteAllBytes(image, [.. crt]);
+    });
+
+    private async Task Debug(string program, OutputFormat format, IEnumerable<int> breakpoints, Func<DebugSession, Func<Task<PauseInfo>>, CancellationToken, Task> check, CartridgeType cartridge = CartridgeType.MagicDesk, Action<string>? prepare = null)
     {
         var jar = Environment.GetEnvironmentVariable("KICKASS_JAR");
         var vice = Environment.GetEnvironmentVariable("VICE_PATH");
@@ -543,6 +652,7 @@ public sealed class KsbPartsTests : IDisposable
         var build = await new KsbBuilder(new KickAssemblerRunner(java!, jar!)).BuildAsync(_project, cancellationToken: ct);
         Assert.True(build.Success, string.Join('\n', build.Diagnostics) + build.Output);
         Assert.Empty(build.Diagnostics);
+        prepare?.Invoke(_project.RunImagePath);
         ViceSymbols.WriteLabelsOnly(_project.ViceSymbolsPath, _project.DebugLabelsPath);
 
         using var listener = new TcpListener(IPAddress.Loopback, 0);
