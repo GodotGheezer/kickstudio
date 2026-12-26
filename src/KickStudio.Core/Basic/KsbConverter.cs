@@ -760,6 +760,9 @@ public sealed partial class KsbConverter
             case KsbScrollTo scroll:
                 WriteScroll(scroll);
                 break;
+            case KsbPutTile tile:
+                WriteTile(tile);
+                break;
             case KsbVsync:
                 _game.Vsync = true;
                 _code.Add("jsr rt_vsync");
@@ -1305,6 +1308,7 @@ public sealed partial class KsbConverter
             "        sta VIC_CONTROL1",
             .. StopScrolling(),
             .. SetBitmap(picture.IsBitmap),
+            .. _game.Tiles ? ["        lda #0                  // no map for TILE", "        sta rt_tile_on"] : Array.Empty<string>(),
             .. picture.Colors is null ? [$"        {id}_show()", "        rts"] : ShowHigh(id, picture),
         ]);
         _macroSizes["show_" + id] = picture.CodeSize;
@@ -1368,10 +1372,16 @@ public sealed partial class KsbConverter
 
     private IEnumerable<string> StopScrolling() => _game.Scroll ? ["        jsr rt_scroll_off"] : [];
 
+    private bool _drawsMaps;
+
+    private bool _putsTiles;
+
     /// <summary>Whether SCROLL has something to do. That decides how maps are drawn, so it has to be known first.</summary>
     private void FindScrolling(KsbSource source)
     {
         var statements = All(source.Statements).ToList();
+        _drawsMaps = statements.OfType<KsbDraw>().Any();
+        _putsTiles = statements.OfType<KsbPutTile>().Any();
         if (statements.OfType<KsbScrollTo>().FirstOrDefault() is not { } first)
         {
             return;
@@ -1409,11 +1419,35 @@ public sealed partial class KsbConverter
         _code.Add("jsr rt_scroll_to_place");
     }
 
+    private void WriteTile(KsbPutTile tile)
+    {
+        if (!_drawsMaps)
+        {
+            _names.Warning("TILE changes a map from DRAW, and the program draws none, so it does nothing.", tile.Span);
+        }
+
+        _game.Tiles = true;
+        var number = _names.BindWhole(tile.Tile);
+        if (number is KsbConstantValue { Value: < 0 or > 255 })
+        {
+            _names.Error("The tiles of a map have the numbers 0 to 255.", tile.Tile.Span);
+            return;
+        }
+
+        _generator.Pass((_names.BindWhole(tile.Column), "rt_a", "rt_a + 1"), (_names.BindWhole(tile.Row), "rt_b", "rt_b + 1"), (number, "rt_tile_new", null));
+        _code.Add("jsr rt_tile_set");
+    }
+
     private void WriteDraw(KsbDraw draw)
     {
         if (Find(_assets.Maps, draw.Map, "map") is not { } map)
         {
             return;
+        }
+
+        if (_putsTiles)
+        {
+            map = map with { Color = map.TileColor };
         }
 
         var row = draw.Row is null ? 0 : _names.Constant(draw.Row, "The row to draw a map at has to be a fixed number.") ?? 0;
@@ -1450,6 +1484,8 @@ public sealed partial class KsbConverter
         _drawings[name] = Draw;
         _macroSizes[name] = scroll is null ? map.CodeSize : 0;
         _code.Add($"jsr {name}");
+        _game.TileCells = Math.Max(_game.TileCells, map.Tiles.TileSize);
+        _game.FixedMaps |= scroll is null;
         if (scroll is not null)
         {
             _game.ScrollColors |= scroll.HasColors;
@@ -1500,6 +1536,8 @@ public sealed partial class KsbConverter
                 Set(map.HasFlags ? $">{id}_char_flags" : "0", "rt_flag_table + 1");
             }
 
+            var tiles = _game.Tiles ? new KsbTiles(map, row, scroll is not null) : null;
+            lines.AddRange(tiles?.Draw() ?? []);
             lines.AddRange(SetBitmap(false));
             if (scroll is not null)
             {
@@ -1507,12 +1545,22 @@ public sealed partial class KsbConverter
                 lines.Add("        rts");
                 lines.Add(string.Empty);
                 lines.Add(scroll.Routines(_game.Flags));
+                if (tiles is not null)
+                {
+                    lines.Add(tiles.Routines());
+                }
+
                 return string.Join('\n', lines);
             }
 
             lines.Add($"        {id}_draw({KsbGenerator.Hex(KsbGame.Screen + (40 * row))}, {KsbGenerator.Hex(0xd800 + (40 * row))})");
             Set(charset is null ? "$1b" : $"$1b | ({charset}_ECM << 6)", "VIC_CONTROL1");
             lines.Add("        rts");
+            if (tiles is not null)
+            {
+                lines.Add(tiles.Routines());
+            }
+
             return string.Join('\n', lines);
         }
     }

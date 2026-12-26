@@ -44,6 +44,7 @@ public static partial class KsbCompletion
         ("SPRITE", "SPRITE number, sprite, x, y\nShows sprite 0 to 7, or up to 23 with DIM SPRITE(23). An animation takes a frame: SPRITE 1, SHEET.WALK(F), X, Y\nSPRITE number OFF hides it, and SPRITE OFF hides them all"),
         ("SQR", "SQR(n)\nThe square root"),
         ("STR$", "STR$(n)\nA number as text, as PRINT shows it"),
+        ("TILE", "TILE(column, row)\nThe number of the tile at a place on the screen, or in a map that scrolls\nTILE(column, row) = 3 puts tile 3 there"),
         ("VAL", "VAL(text)\nThe number that a text begins with"),
         ("VSYNC", "VSYNC\nWaits for the next frame: 50 a second on PAL, 60 on NTSC"),
     ];

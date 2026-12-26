@@ -418,6 +418,33 @@ public sealed class KsbPartsTests : IDisposable
         });
     }
 
+    [Fact]
+    public async Task AMapThatLoadsAgainHasItsOwnTiles() => await Debug("""
+        PART WOLF = WOLF_ROOM : PART PIGS = PIGS_ROOM
+        DIM A AS BYTE, B AS BYTE, C AS BYTE, D AS BYTE, E AS BYTE
+        DRAW WOLF_ROOM
+        A = TILE(4, 4) : B = 1 : IF A = 1 THEN B = 2
+        TILE(4, 4) = B
+        DRAW WOLF_ROOM : C = TILE(4, 4)
+        LOAD PART PIGS
+        TILE(4, 4) = B : D = TILE(4, 4)
+        DRAW WOLF_ROOM : E = TILE(4, 4)
+        BORDER 0
+        DRAW PIGS_ROOM
+        """, OutputFormat.D64, [10], async (session, next, ct) =>
+    {
+        await next();
+        async Task<int> Byte(string name)
+        {
+            var address = _project.Language.LoadDebugInfo(_project).Labels.First(l => l.Name == name).Address;
+            return (await session.ReadMemoryAsync(address, address, ct))[0];
+        }
+
+        var (a, b) = (await Byte("var_a"), await Byte("var_b"));
+        Assert.NotEqual(a, b);
+        Assert.Equal((b, 0, a), (await Byte("var_c"), await Byte("var_d"), await Byte("var_e")));
+    });
+
     private async Task Debug(string program, OutputFormat format, IEnumerable<int> breakpoints, Func<DebugSession, Func<Task<PauseInfo>>, CancellationToken, Task> check)
     {
         var jar = Environment.GetEnvironmentVariable("KICKASS_JAR");

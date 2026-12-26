@@ -203,6 +203,154 @@ public sealed class KsbScrollTests : IDisposable
         }
     }
 
+    [Fact]
+    public void TileReadsAndChangesTheMap()
+    {
+        Map(100, 10);
+        var result = Convert("DIM X AS WORD, T AS BYTE\nDRAW LEVEL, 2\nTILE(X, 3) = T + 1\nT = TILE(X, 3)");
+        Assert.Empty(result.Diagnostics);
+        Assert.Contains("jsr rt_tile_set", result.Output!.Text);
+        Assert.Contains("jsr rt_tile_get", result.Output.Text);
+        Assert.DoesNotContain("rt_tile_scroll", result.Output.Text);
+        Assert.Contains("rt_tile_scroll", Convert("DRAW LEVEL, 2\nSCROLL 4\nTILE(3, 3) = 1").Output!.Text);
+        Assert.DoesNotContain("rt_tile", Convert("DRAW LEVEL, 2").Output!.Text);
+        Assert.Equal("The tiles of a map have the numbers 0 to 255.", Assert.Single(Convert("DRAW LEVEL\nTILE(1, 1) = 256").Diagnostics).Message);
+        Assert.Equal("TILE takes two values, a column and a row, not 1.", Assert.Single(Convert("TILE(1) = 2").Diagnostics).Message);
+        Assert.Equal("TILE changes a map from DRAW, and the program draws none, so it does nothing.", Assert.Single(Convert("TILE(1, 1) = 2").Diagnostics).Message);
+    }
+
+    [Fact]
+    public void TheColoursOfAllTilesCountForTile()
+    {
+        var map = Map(100, 10);
+        map.Tiles[11].Colors[0] = 7;
+        map.Map = [.. map.Map.Select(t => (byte)Math.Min((int)t, 10))];
+        map.Save(Path.Combine(_dir, "assets", "level.map.json"));
+        Assert.DoesNotContain("rt_scroll_shadow", Convert("DRAW LEVEL\nSCROLL 4").Output!.Text);
+        Assert.Contains("rt_scroll_shadow", Convert("DRAW LEVEL\nSCROLL 4\nTILE(3, 3) = 11").Output!.Text);
+    }
+
+    /// <summary>Changes tiles all over the map while it moves, and compares the screen with what it has to show.</summary>
+    [Theory]
+    [InlineData(60, 10, 2, 2, 2, false, TileLayout.CellMajor, MapOrder.RowMajor, true)]
+    [InlineData(30, 5, 4, 4, 1, true, TileLayout.TileMajor, MapOrder.ColumnMajor, true)]
+    [InlineData(30, 25, 3, 3, 0, true, TileLayout.CellMajor, MapOrder.ColumnMajor, true)]
+    [InlineData(20, 40, 2, 1, 0, false, TileLayout.CellMajor, MapOrder.RowMajor, true)]
+    [InlineData(20, 9, 2, 2, 3, true, TileLayout.CellMajor, MapOrder.RowMajor, false)]
+    [InlineData(13, 9, 3, 3, 0, true, TileLayout.TileMajor, MapOrder.ColumnMajor, false)]
+    public async Task ChangedTilesShow(int width, int height, int tileWidth, int tileHeight, int row, bool colors, TileLayout layout, MapOrder order, bool scrolls)
+    {
+        var map = Map(width, height, tileWidth, tileHeight, colors, layout, order);
+        var (columns, rows) = (width * tileWidth, height * tileHeight);
+
+        // The places are around the picture, so many of them are on its edges, and some outside the map. Tile 12 isn't there.
+        File.WriteAllText(_project.EntryPath, $$"""
+            DIM X AS INTEGER, Y AS INTEGER, I AS BYTE, N AS BYTE, C AS WORD, R AS WORD, T AS BYTE, U AS BYTE
+            DATA 1, 0, 9, 3, 2, 9, 0, -2, 9, -3, -2, 9, 2, 1, 14
+            DRAW LEVEL, {{row}}
+            again:
+            RESTORE
+            FOR N = 1 TO 5
+              READ A, B, D
+              FOR I = 1 TO D
+                X = X + A : Y = Y + B
+                IF X < 0 THEN X = 0
+                IF Y < 0 THEN Y = 0
+                C = X / 8 + RANDOM(42) : R = Y / 8 + RANDOM(28)
+                {{(scrolls ? "IF I AND 1 THEN SCROLL X, Y" : "X = 0 : Y = 0")}}
+                T = RANDOM(13)
+                TILE(C, R) = T
+                U = TILE(C, R)
+                {{(scrolls ? "IF (I AND 1) = 0 THEN SCROLL X, Y" : "")}}
+                VSYNC
+                VSYNC
+                N = N
+              NEXT
+            NEXT
+            GOTO again
+            """);
+        await Play(20, 100, async (i, session, word) =>
+        {
+            var (x, y) = (await word("var_x"), await word("var_y"));
+            var (c, r, t) = (await word("var_c"), await word("var_r") - (scrolls ? 0 : row), await word("var_t") & 0xff);
+            var inside = c >= 0 && c < columns && r >= 0 && r < Math.Min(rows, scrolls ? rows : 25 - row);
+            if (inside && t < 12)
+            {
+                map.SetCell(c / tileWidth, r / tileHeight, (byte)t);
+            }
+
+            Assert.Equal(inside ? map.GetCell(c / tileWidth, r / tileHeight) : 0, await word("var_u") & 0xff);
+            x = Math.Clamp(x, 0, columns > 40 ? (columns * 8) - 304 : 0) / 8;
+            y = Math.Clamp(y, 0, rows > 25 ? (rows * 8) - 192 : 0) / 8;
+            var front = !scrolls || (await word("rt_scroll_front") & 0xff) == 0 ? KsbGameScreen : KsbScrollScreen;
+            var screen = await session.ReadMemoryAsync((ushort)front, (ushort)(front + 999), TestContext.Current.CancellationToken);
+            var colorRam = await session.ReadMemoryAsync(0xd800, 0xdbe7, TestContext.Current.CancellationToken);
+            for (var line = 0; line < 25; line++)
+            {
+                for (var column = 0; column < 39; column++)
+                {
+                    var (atX, atY) = (x + column, y + line - row);
+                    var place = (line * 40) + column;
+                    if (atX >= columns || atY < 0 || atY >= rows)
+                    {
+                        Assert.True(line - row >= 0 && line - row < rows || screen[place] == 32, $"step {i}: something is at {column}, {line}");
+                        continue;
+                    }
+
+                    var tile = map.Tiles[map.GetCell(atX / tileWidth, atY / tileHeight)];
+                    var cell = (atY % tileHeight * tileWidth) + (atX % tileWidth);
+                    Assert.True(tile.Chars[cell] == screen[place] && tile.Colors[cell] == (colorRam[place] & 15), $"step {i}: column {column}, line {line} at {x}, {y}, tile {t} at {c}, {r}");
+                }
+            }
+        });
+    }
+
+    /// <summary>Runs the project, and checks it each time it gets to a line.</summary>
+    private async Task Play(int line, int times, Func<int, DebugSession, Func<string, Task<int>>, Task> check)
+    {
+        var jar = Environment.GetEnvironmentVariable("KICKASS_JAR");
+        var vice = Environment.GetEnvironmentVariable("VICE_PATH");
+        var java = JavaLocator.Find();
+        Assert.SkipWhen(string.IsNullOrEmpty(jar) || java is null || string.IsNullOrEmpty(vice), "Set KICKASS_JAR and VICE_PATH to run this test.");
+        var ct = TestContext.Current.CancellationToken;
+        var build = await new KsbBuilder(new KickAssemblerRunner(java!, jar!)).BuildAsync(_project, cancellationToken: ct);
+        Assert.True(build.Success, string.Join('\n', build.Diagnostics) + build.Output);
+        Assert.Empty(build.Diagnostics);
+        ViceSymbols.WriteLabelsOnly(_project.ViceSymbolsPath, _project.DebugLabelsPath);
+        var info = _project.Language.LoadDebugInfo(_project);
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        listener.Stop();
+        using var process = ViceLauncher.Start(vice!, _project.RunImagePath, _project.DebugLabelsPath, port, ["-default", "-warp", "-sounddev", "dummy"]);
+        try
+        {
+            var pauses = System.Threading.Channels.Channel.CreateUnbounded<PauseInfo>();
+            await using var session = await DebugSession.AttachAsync(port, info, [new SourceLocation(_project.EntryPath, line)], process, cancellationToken: ct);
+            session.Paused += p => pauses.Writer.TryWrite(p);
+            for (var i = 0; i < times; i++)
+            {
+                await pauses.Reader.ReadAsync(ct).AsTask().WaitAsync(TimeSpan.FromSeconds(60), ct);
+                await check(i, session, async name =>
+                {
+                    var address = info.Labels.First(l => l.Name == name).Address;
+                    var bytes = await session.ReadMemoryAsync(address, (ushort)(address + 1), ct);
+                    return (short)(bytes[0] | (bytes[1] << 8));
+                });
+                await session.ContinueAsync(ct);
+            }
+
+            await session.StopAsync();
+        }
+        finally
+        {
+            if (!process.HasExited)
+            {
+                process.Kill(entireProcessTree: true);
+            }
+        }
+    }
+
     private const int KsbGameScreen = 0x0400;
 
     private const int KsbScrollScreen = 0x3c00;

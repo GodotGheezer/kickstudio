@@ -65,6 +65,9 @@ public sealed record KsbPicture(KsbInclude Include, bool IsBitmap, KsbInclude? C
 /// <param name="Color">The colour of every character in the map, or null when there are several.</param>
 public sealed record KsbMap(KsbInclude Include, KsbInclude? Charset, int Rows, bool HasFlags, int CodeSize, string? Problem, TileMap Tiles, int? Color)
 {
+    /// <summary>The colour of every character in all its tiles, also the ones that only TILE puts into the map, or null.</summary>
+    public int? TileColor { get; init; }
+
     /// <summary>The width of the whole map in characters.</summary>
     public int Columns => Tiles.MapWidth * Tiles.TileWidth;
 
@@ -208,7 +211,10 @@ public sealed class KsbAssets
                 KsbCode.SizeOf(assembly),
                 TileMapExporter.CanDraw(map) ? null : "is too big to draw at once. Store it by rows, or use fewer tiles",
                 map,
-                OnlyColor(map, map.CharsetPath(path)));
+                OnlyColor(map, map.CharsetPath(path), map.Map.Distinct()))
+            {
+                TileColor = OnlyColor(map, map.CharsetPath(path), Enumerable.Range(0, map.Tiles.Count).Select(t => (byte)t)),
+            };
         });
         Each(project, PetsciiScreen.Extension, path =>
         {
@@ -279,10 +285,10 @@ public sealed class KsbAssets
     }
 
     /// <summary>The colour that everything in a map has, or null.</summary>
-    private static int? OnlyColor(TileMap map, string? charsetPath)
+    private static int? OnlyColor(TileMap map, string? charsetPath, IEnumerable<byte> tiles)
     {
         var set = map.ColorMode == TileColorMode.Charset && File.Exists(charsetPath) ? CharSet.Load(charsetPath) : null;
-        var colors = map.Map.Distinct().SelectMany(t => Enumerable.Range(0, map.TileSize).Select(k => map.CellColor(t, k, set))).Distinct().Take(2).ToList();
+        var colors = tiles.SelectMany(t => Enumerable.Range(0, map.TileSize).Select(k => map.CellColor(t, k, set))).Distinct().Take(2).ToList();
         return colors.Count == 1 ? colors[0] : null;
     }
 

@@ -156,6 +156,11 @@ internal sealed class KsbParts
             stop.Add("        jsr rt_scroll_freeze    // the map may be in the part that goes");
         }
 
+        if (game.Tiles)
+        {
+            stop.AddRange(["        lda #0", "        sta rt_tile_on"]);
+        }
+
         if (game.Flags)
         {
             stop.AddRange(["        lda #0", "        sta rt_flag_table", "        sta rt_flag_table + 1"]);
