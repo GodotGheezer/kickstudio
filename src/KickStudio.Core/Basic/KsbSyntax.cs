@@ -114,6 +114,9 @@ internal sealed record KsbDraw(KsbSpan Span, KsbTarget Map, KsbExpression? Row) 
 /// <summary>SCROLL: which pixel of the map goes to the corner.</summary>
 internal sealed record KsbScrollTo(KsbSpan Span, KsbExpression X, KsbExpression? Y) : KsbStatement(Span);
 
+/// <summary>TILE(column, row) = tile, which changes the map.</summary>
+internal sealed record KsbPutTile(KsbSpan Span, KsbExpression Column, KsbExpression Row, KsbExpression Tile) : KsbStatement(Span);
+
 /// <param name="Tune">The tune to start, or null to stop the music.</param>
 internal sealed record KsbMusic(KsbSpan Span, KsbTarget? Tune) : KsbStatement(Span);
 

@@ -45,6 +45,15 @@ internal sealed class KsbGame
 
     public bool Flags { get; set; }
 
+    /// <summary>True when the program uses TILE.</summary>
+    public bool Tiles { get; set; }
+
+    /// <summary>True when the program draws a map that doesn't scroll.</summary>
+    public bool FixedMaps { get; set; }
+
+    /// <summary>The size of the biggest tile, in characters.</summary>
+    public int TileCells { get; set; } = 1;
+
     /// <summary>True when the program draws a map that SCROLL can move.</summary>
     public bool Scroll { get; set; }
 
@@ -395,6 +404,11 @@ internal sealed class KsbGame
                 """);
         }
 
+        if (Tiles)
+        {
+            sb.AppendLine(KsbTiles.Shared(FixedMaps, Scroll, ScrollColors));
+        }
+
         if (Flags)
         {
             var rows = Enumerable.Range(0, 25).Select(r => Screen + (40 * r)).ToList();
@@ -470,6 +484,11 @@ internal sealed class KsbGame
         }
 
         Add(ScrollColors, "rt_scroll_shadow", 1000);
+        foreach (var (name, size) in KsbTiles.Variables(TileCells))
+        {
+            Add(Tiles, name, size);
+        }
+
         foreach (var (name, size) in new KsbSprites(this).Variables())
         {
             Add(Sprites, name, size);

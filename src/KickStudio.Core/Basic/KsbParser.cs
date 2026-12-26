@@ -22,7 +22,7 @@ internal sealed partial class KsbParser
     public static readonly IReadOnlyList<string> Functions =
     [
         "ABS", "ASC", "ATN", "CHR$", "COS", "EXP", "FLAGS", "FRE", "HIT", "HITBG", "INT", "JOY", "LEFT$", "LEN", "LOG", "MID$", "PEEK", "POS",
-        "RANDOM", "RIGHT$", "RND", "SGN", "SIN", "SPC", "SQR", "STR$", "TAB", "TAN", "VAL",
+        "RANDOM", "RIGHT$", "RND", "SGN", "SIN", "SPC", "SQR", "STR$", "TAB", "TAN", "TILE", "VAL",
     ];
 
     /// <summary>V2 words that ASM blocks replace.</summary>
@@ -308,6 +308,14 @@ internal sealed partial class KsbParser
                 break;
             case "SCROLL":
                 Add(new KsbScrollTo(span, ReadExpression(), Accept(",") ? ReadExpression() : null));
+                break;
+            case "TILE":
+                Expect("(");
+                var tilePlace = ReadList(ReadExpression);
+                Expect(")");
+                Expect("=");
+                Add(tilePlace.Count == 2 ? new KsbPutTile(span, tilePlace[0], tilePlace[1], ReadExpression())
+                    : throw new KsbSyntaxException($"TILE takes two values, a column and a row, not {tilePlace.Count}.", span));
                 break;
             case "MUSIC":
                 Add(new KsbMusic(span, Accept("OFF") ? null : ReadAssetName("the name of a tune, or OFF")));
@@ -908,7 +916,7 @@ internal sealed partial class KsbParser
                 return new KsbCall(SpanTo(token), token.Text, arguments);
             }
 
-            var count = token.Text is "FLAGS" or "JOY" or "LEFT$" or "RIGHT$" or "MID$" ? 2 : 1;
+            var count = token.Text is "FLAGS" or "TILE" or "JOY" or "LEFT$" or "RIGHT$" or "MID$" ? 2 : 1;
             return arguments.Count == count || (token.Text == "MID$" && arguments.Count == 3) ? new KsbCall(SpanTo(token), token.Text, arguments)
                 : throw new KsbSyntaxException($"{token.Text} takes {(count == 1 ? "one value" : "two values")}, not {arguments.Count}.", SpanTo(token));
         }

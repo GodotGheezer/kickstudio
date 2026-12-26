@@ -169,6 +169,8 @@ play:
 | `DRAW name, row` | Clears the screen and draws a tile map, from the top row if you leave out `row` |
 | `SCROLL x, y` | Moves a map that is bigger than the screen. See [Maps that scroll](#maps-that-scroll) |
 | `FLAGS(column, row)` | The flags of the tile drawn at a place on the screen |
+| `TILE(column, row)` | The number of the tile there |
+| `TILE(column, row) = n` | Puts another tile there. See [Changing a map](#changing-a-map) |
 | `MUSIC name`, `MUSIC OFF` | Starts a tune, or stops the music |
 | `SOUND name` | Plays a sound effect |
 | `JOY(port, direction)` | True while the joystick is held. The direction is `UP`, `DOWN`, `LEFT`, `RIGHT` or `FIRE` |
@@ -235,11 +237,30 @@ walk:
 - A map that goes sideways can start at any row, and can end above the last one. The rows above and below it stay where they are, for a score or lives.
 - A map with more than 25 rows of characters goes up and down too. It takes the whole screen, so put a score there with sprites.
 - Pixel 0 of the picture is at sprite `x` 31. It is at sprite `y` 55 for a map that goes up and down, and at 51 + 8 times the map's first row for one that only goes sideways.
-- While a map scrolls, `FLAGS(column, row)` counts from the corner of the map instead of the screen. The tile below the pixel at `X`, `Y` of the map is `FLAGS(X / 8, Y / 8)`.
+- While a map scrolls, `FLAGS(column, row)` and `TILE(column, row)` count from the corner of the map instead of the screen. The tile below the pixel at `X`, `Y` of the map is `FLAGS(X / 8, Y / 8)`.
 - A map in which everything has the same colour runs smoothly at up to 4 pixels a frame. With several colours it is 2, because the C64 has to move the colours too. Slow game code lowers that.
 - `PRINT` only works on the rows that stay.
 - The rows that stay flicker while the program uses a disk file.
 - `SCROLL` takes 1 KB from the memory for sprites and charsets, which leaves 7 KB.
+
+### Changing a map
+
+`TILE(column, row) = n` puts tile `n` of the map's tile set in place of the tile that is there, such as a door that opens or a coin that is gone. The first tile is number 0.
+
+```
+CONST EMPTY = 0, COIN = 5
+DIM X AS WORD, Y AS WORD, COINS AS BYTE
+
+take_coin:
+  IF TILE(X / 8, Y / 8) = COIN THEN TILE(X / 8, Y / 8) = EMPTY : COINS = COINS + 1
+  RETURN
+```
+
+- The column and row are places of characters, as for `FLAGS`. Any place in a tile stands for the whole tile. In a map that scrolls they count from the corner of the map, and tiles that are out of sight can change too.
+- Nothing happens for a place outside the map, or a tile number the map doesn't have. `TILE(column, row)` is 0 outside the map.
+- `FLAGS` gives the flags of the new tile from then on.
+- The change stays in memory, so the next `DRAW` of the map shows it too. To begin a level again, put the old tiles back, or put the map in a [part](#parts-that-load-while-the-program-runs): it is as you drew it each time that part loads again.
+- A map that scrolls counts as one with several colours if any tile in its set has another colour, because `TILE` could bring it in.
 
 ## Parts that load while the program runs
 

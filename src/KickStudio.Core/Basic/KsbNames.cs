@@ -360,7 +360,7 @@ internal sealed partial class KsbNames
 
     private KsbValue BindCall(KsbCall call)
     {
-        if (call.Name is "JOY" or "HIT" or "HITBG" or "FLAGS" or "RANDOM")
+        if (call.Name is "JOY" or "HIT" or "HITBG" or "FLAGS" or "TILE" or "RANDOM")
         {
             return BindGameFunction(call);
         }
@@ -473,6 +473,15 @@ internal sealed partial class KsbNames
                         g.Byte(number);
                         g.Add("and #7", "tay", $"lda {register}", "and rt_bits, y");
                     }, TrueWhenZero: false);
+            case "TILE":
+                Game.Tiles = true;
+                var tileColumn = BindWhole(call.Arguments[0]);
+                var tileRow = BindWhole(call.Arguments[1]);
+                return new KsbRoutineValue([tileColumn, tileRow], g =>
+                {
+                    g.Pass((tileColumn, "rt_a", "rt_a + 1"), (tileRow, "rt_b", "rt_b + 1"));
+                    g.Add("jsr rt_tile_get");
+                }, 0, 255);
             case "FLAGS":
                 Game.Flags = true;
                 var column = BindWhole(call.Arguments[0]);
