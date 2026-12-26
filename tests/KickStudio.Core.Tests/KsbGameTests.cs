@@ -56,6 +56,8 @@ public sealed class KsbGameTests
     [InlineData("MUSIC GAME", "lda #SUBTUNE_GAME|jsr rt_music")]
     [InlineData("MUSIC OFF", "jsr rt_music_off")]
     [InlineData("SOUND SHOOT", "lda #SFX_SHOOT|jsr rt_sound")]
+    [InlineData("SOUND SHOOT ON", "lda #SFX_SHOOT|jsr rt_sound_on")]
+    [InlineData("SOUND SHOOT OFF", "lda #SFX_SHOOT|jsr rt_sound_off")]
     public void CommandsBecomeShortCode(string statement, string code) =>
         Assert.Equal(code.Split('|'), Code(statement).Where(l => l.Length > 0 && !l.StartsWith("//", StringComparison.Ordinal)));
 

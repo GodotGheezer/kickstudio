@@ -120,7 +120,8 @@ internal sealed record KsbPutTile(KsbSpan Span, KsbExpression Column, KsbExpress
 /// <param name="Tune">The tune to start, or null to stop the music.</param>
 internal sealed record KsbMusic(KsbSpan Span, KsbTarget? Tune) : KsbStatement(Span);
 
-internal sealed record KsbSound(KsbSpan Span, KsbTarget Effect) : KsbStatement(Span);
+/// <param name="On">True to hold the effect, false to let a held one go, or null to play it once.</param>
+internal sealed record KsbSound(KsbSpan Span, KsbTarget Effect, bool? On) : KsbStatement(Span);
 
 internal sealed record KsbVsync(KsbSpan Span) : KsbStatement(Span);
 

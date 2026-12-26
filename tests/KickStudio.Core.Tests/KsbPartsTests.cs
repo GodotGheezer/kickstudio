@@ -445,6 +445,34 @@ public sealed class KsbPartsTests : IDisposable
         Assert.Equal((b, 0, a), (await Byte("var_c"), await Byte("var_d"), await Byte("var_e")));
     });
 
+    [Fact]
+    public async Task ASoundCanBeHeld()
+    {
+        File.Copy(Path.Combine(ExampleProjectTests.FindExamples(), "alien-dodge", "assets", "effects.sound.json"), Path.Combine(_dir, "assets", "effects.sound.json"));
+        await Debug("""
+            DIM I AS BYTE
+            SOUND SHOOT ON : GOSUB later
+            I = I
+            SOUND SHOOT ON : GOSUB later
+            I = I
+            SOUND SHOOT OFF : GOSUB later
+            I = I
+            END
+            later:
+            FOR I = 1 TO 150 : VSYNC : NEXT
+            RETURN
+            """, OutputFormat.Prg, [3, 5, 7], async (session, next, ct) =>
+        {
+            var held = _project.Language.LoadDebugInfo(_project).Labels.First(l => l.Name == "kp_held").Address;
+            foreach (var expected in new[] { true, true, false })
+            {
+                await next();
+                Assert.Equal(expected, (await session.ReadMemoryAsync(held, (ushort)(held + 2), ct)).Any(b => b != 0));
+                await session.ContinueAsync(ct);
+            }
+        });
+    }
+
     private async Task Debug(string program, OutputFormat format, IEnumerable<int> breakpoints, Func<DebugSession, Func<Task<PauseInfo>>, CancellationToken, Task> check)
     {
         var jar = Environment.GetEnvironmentVariable("KICKASS_JAR");

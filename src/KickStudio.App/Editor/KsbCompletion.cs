@@ -40,7 +40,7 @@ public static partial class KsbCompletion
         ("SAVE", "SAVE name, 8, first, last\nSaves the memory from one address to another"),
         ("SCROLL", "SCROLL x, y\nMoves the map from DRAW, so that its pixel x, y is in the top left corner. The y is 0 without one"),
         ("SHOW", "SHOW picture\nShows a PETSCII screen or a bitmap"),
-        ("SOUND", "SOUND effect\nPlays a sound effect"),
+        ("SOUND", "SOUND effect\nPlays a sound effect. SOUND effect ON holds it until SOUND effect OFF"),
         ("SPRITE", "SPRITE number, sprite, x, y\nShows sprite 0 to 7, or up to 23 with DIM SPRITE(23). An animation takes a frame: SPRITE 1, SHEET.WALK(F), X, Y\nSPRITE number OFF hides it, and SPRITE OFF hides them all"),
         ("SQR", "SQR(n)\nThe square root"),
         ("STR$", "STR$(n)\nA number as text, as PRINT shows it"),
