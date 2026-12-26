@@ -6,7 +6,7 @@ namespace KickStudio.Core.Basic;
 /// Puts the parts of a converted program into memory. Sprites and charsets have to be in the first 16 KB, so they go to
 /// $2000. The code goes below them when it fits there. When it doesn't, the program or its routines, whichever fills that
 /// space best, stays there and the other goes after the assets. Bitmaps have fixed addresses, which everything else steps
-/// around.
+/// around. One at $e000 is loaded behind the program, and moved before that memory is used for something else.
 /// </summary>
 /// <param name="includes">The assets the program uses.</param>
 /// <param name="parts">Assets that take turns in memory.</param>
@@ -32,8 +32,8 @@ internal sealed class KsbLayout(IReadOnlyList<KsbInclude> includes, KsbParts par
 
     public void Write(KsbCode output)
     {
-        var reserved = includes.Concat(parts.Includes).SelectMany(i => i.Reserved).Concat(hasSecondScreen ? [(Start: KsbScroll.SecondScreen, End: 0x3fff)] : []).OrderBy(r => r.Start).ToList();
-        var bitmaps = includes.Where(i => i.Reserved.Count > 0).ToList();
+        var reserved = includes.Concat(parts.Includes).Where(i => !i.IsHigh).SelectMany(i => i.Reserved).Concat(hasSecondScreen ? [(Start: KsbScroll.SecondScreen, End: 0x3fff)] : []).OrderBy(r => r.Start).ToList();
+        var bitmaps = includes.Where(i => i.Reserved.Count > 0 && !i.IsHigh).ToList();
         var others = includes.Where(i => i.Reserved.Count == 0).ToList();
         var hasAssets = includes.Count > 0 || parts.Any;
         output.Text($"* = {KsbGenerator.Hex(CodeStart)} \"Program\"");
@@ -55,7 +55,7 @@ internal sealed class KsbLayout(IReadOnlyList<KsbInclude> includes, KsbParts par
                 """));
             foreach (var include in others.Where(i => i.VideoSize > 0))
             {
-                output.Text($"#import \"{include.File}\"");
+                output.Source(include.Import);
                 output.Text(string.Create(CultureInfo.InvariantCulture,
                     $".errorif {include.Label} + {include.VideoSize} > {KsbGenerator.Hex(VideoEnd)}, \"The sprites and charsets the program uses don't fit. They have to be between {KsbGenerator.Hex(VideoStart)} and {KsbGenerator.Hex(VideoEnd - 1)}, but {include.Label} ends at $\" + toHexString({include.Label} + {include.VideoSize - 1}) + \". They take {others.Sum(o => o.VideoSize)} bytes of {VideoEnd - VideoStart}.\""));
             }
@@ -80,7 +80,7 @@ internal sealed class KsbLayout(IReadOnlyList<KsbInclude> includes, KsbParts par
                     StepAround(include.Size, "More assets");
                 }
 
-                output.Text($"#import \"{include.File}\"");
+                output.Source(include.Import);
                 if (hasSecondScreen && include.IsFixed)
                 {
                     output.Text(string.Create(CultureInfo.InvariantCulture, $".errorif * > {KsbGenerator.Hex(VideoEnd)} && * - {include.Size} < $4000, \"{include.Label.ToUpperInvariant()} is where SCROLL has its second screen, {KsbGenerator.Hex(VideoEnd)} to $3fff. Give it another address, or take out the one it has.\""));
@@ -92,6 +92,17 @@ internal sealed class KsbLayout(IReadOnlyList<KsbInclude> includes, KsbParts par
         {
             StepAround(size, "Rest of the program");
             output.Append(code);
+        }
+
+        if (includes.FirstOrDefault(i => i.IsHigh) is { } moving)
+        {
+            output.Text(string.Empty);
+            StepAround(moving.Size, "The bitmap");
+            output.Text(".label before_bitmap = *");
+            output.Text($"* = * \"{moving.Label.ToUpperInvariant()}, which moves to {KsbGenerator.Hex(moving.Reserved[0].Start)}\"");
+            output.Source(moving.Import);
+            output.Text($".errorif * > {KsbGenerator.Hex(KsbConverter.EndOfMemory)}, \"The program is too big. {moving.Label.ToUpperInvariant()} loads behind it, and then ends at $\" + toHexString(* - 1) + \", but it has to end before {KsbGenerator.Hex(KsbConverter.EndOfMemory)}. Put the bitmap in a part.\"");
+            output.Text("* = before_bitmap \"After the program\" virtual");
         }
 
         if (parts.DataSize > 0)
@@ -111,7 +122,7 @@ internal sealed class KsbLayout(IReadOnlyList<KsbInclude> includes, KsbParts par
             output.Text(".label end_before_bitmaps = *");
             foreach (var bitmap in bitmaps)
             {
-                output.Text($"#import \"{bitmap.File}\"");
+                output.Source(bitmap.Import);
             }
         }
 

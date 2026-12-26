@@ -100,6 +100,11 @@ public sealed partial class KsbConverter
         }
 
         PlaceParts(source);
+        if (UsedIncludes(source).Except(_partFiles.Includes).Where(i => i.IsHigh).Take(2).ToList() is [var one, var two])
+        {
+            _names.Error($"{one.Label.ToUpperInvariant()} and {two.Label.ToUpperInvariant()} are both at {KsbGenerator.Hex(two.Reserved[0].Start)}. Give one of them another address, or put them in different parts.", _shown.GetValueOrDefault(two, new KsbSpan(1, 1, 1)));
+        }
+
         _names.WarnAboutUnset(string.Join('\n', AsmBlocks(source.Statements).SelectMany(b => b.Lines)));
     }
 
@@ -127,6 +132,33 @@ public sealed partial class KsbConverter
                     stx rt_stack
             """);
         start.Source(_partFiles.Start());
+        var always = UsedIncludes(source).Except(_partFiles.Includes).ToList();
+        if (always.Find(i => i.IsHigh) is { } high)
+        {
+            start.Source($$"""
+                        lda #<{{high.Label}}_bitmap    // to its place below the KERNAL's ROM
+                        ldy #>{{high.Label}}_bitmap
+                        sta rt_a
+                        sty rt_a + 1
+                        lda #0
+                        ldy #{{high.Reserved[0].Start >> 8}}
+                        sta rt_b
+                        sty rt_b + 1
+                        ldx #32
+                        tay
+                        lda #$36
+                        sta CPU_PORT
+                !:      lda (rt_a), y
+                        sta (rt_b), y
+                        iny
+                        bne !-
+                        inc rt_a + 1
+                        inc rt_b + 1
+                        dex
+                        bne !-
+                """);
+        }
+
         start.Source("""
             rt_restart:
                     lda #$36                // BASIC's ROM makes room for more memory
@@ -258,7 +290,7 @@ public sealed partial class KsbConverter
         output.Text(string.Empty);
         output.Text("BasicUpstart2(start)");
         // The show and draw macros only show as a call in the code, so their size is added.
-        new KsbLayout([.. UsedIncludes(source).Except(_partFiles.Includes)], _partFiles, start, (program, program.EstimatedSize), (support, support.EstimatedSize + _macroSizes.Values.Sum()), Variables(), _runtime.HasText, _game.Scroll).Write(output);
+        new KsbLayout(always, _partFiles, start, (program, program.EstimatedSize), (support, support.EstimatedSize + _macroSizes.Values.Sum()), Variables(), _runtime.HasText, _game.Scroll).Write(output);
         return output.ToOutput() with { Parts = _partFiles.Files, PartNames = [.. _parts.Select(p => p.Name.Name)] };
     }
 
@@ -1256,7 +1288,8 @@ public sealed partial class KsbConverter
 
         _game.Display = true;
         _game.Bitmaps |= picture.IsBitmap;
-        _used.Add(picture.Include);
+        _used.UnionWith(picture.Includes);
+        _shown.TryAdd(picture.Include, show.Picture.Span);
         if (picture.Charset is not null)
         {
             _used.Add(picture.Charset);
@@ -1272,11 +1305,62 @@ public sealed partial class KsbConverter
             "        sta VIC_CONTROL1",
             .. StopScrolling(),
             .. SetBitmap(picture.IsBitmap),
-            $"        {id}_show()",
-            "        rts",
+            .. picture.Colors is null ? [$"        {id}_show()", "        rts"] : ShowHigh(id, picture),
         ]);
         _macroSizes["show_" + id] = picture.CodeSize;
         _code.Add($"jsr show_{id}");
+    }
+
+    // The bitmaps that SHOW uses, for messages about them.
+    private readonly Dictionary<KsbInclude, KsbSpan> _shown = [];
+
+    /// <summary>
+    /// Shows a bitmap at $e000. The VIC-II reads its colours from $d000, below its own registers, which is memory that nothing
+    /// else can use. While they are copied there, no interrupt can happen, and the RESTORE key only leads to an RTI.
+    /// </summary>
+    private static IEnumerable<string> ShowHigh(string id, KsbPicture picture)
+    {
+        var bitmap = picture.Bitmap!;
+        var multicolor = bitmap.Mode == BitmapMode.Multicolor;
+        IEnumerable<string> Copy(string from, int to) =>
+        [
+            "        ldx #0",
+            "!:",
+            .. new[] { 0, 0x100, 0x200, C64Bitmap.Cells - 0x100 }.SelectMany(o => new[] { $"        lda {id}_{from} + {KsbGenerator.Hex(o)}, x", $"        sta {KsbGenerator.Hex(to + o)}, x" }),
+            "        inx",
+            "        bne !-",
+        ];
+        return
+        [
+            $"        lda #{bitmap.BorderColor}",
+            "        sta VIC_BORDER_COLOR",
+            $"        lda #{bitmap.BackgroundColor}",
+            "        sta VIC_BG_COLOR0",
+            .. Copy("colors", 0xd800),
+            "        sei",
+            $"        lda #<show_{id}_nmi",
+            "        sta $fffa",
+            $"        lda #>show_{id}_nmi",
+            "        sta $fffb",
+            "        lda #$34                // only memory",
+            "        sta CPU_PORT",
+            .. Copy("screen", 0xd000),
+            "        lda #$36",
+            "        sta CPU_PORT",
+            "        cli",
+            "        lda CIA2_PORT_A",
+            "        and #%11111100          // VIC bank 3",
+            "        sta CIA2_PORT_A",
+            "        lda #$48                // colours at $d000, bitmap at $e000",
+            "        sta VIC_MEMORY",
+            $"        lda #{(multicolor ? "$18" : "$08")}",
+            "        sta VIC_CONTROL2",
+            "        lda #$3b",
+            "        sta VIC_CONTROL1",
+            "        rts",
+            $"show_{id}_nmi:",
+            "        rti",
+        ];
     }
 
     /// <summary>Tells the interrupt whether a bitmap is on, if the program has any.</summary>
