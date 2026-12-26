@@ -12,8 +12,12 @@ public static partial class KsbCompletion
     private static readonly IReadOnlyList<(string Word, string Description)> Words =
     [
         ("ASC", "ASC(text)\nThe code of the first character"),
+        ("BEHIND", "SPRITE number BEHIND ON\nPuts a sprite behind the picture. OFF brings it back to the front"),
+        ("COLOR", "SPRITE number COLOR color\nGives a sprite a color of its own, 0 to 15. SPRITE number COLOR OFF goes back to the one from the sheet"),
+        ("COLORS", "SPRITE COLORS first, second\nSets the two colors that all multicolor sprites share"),
+        ("SIZE", "SPRITE number SIZE width, height\nThe size of a sprite: 1 is normal and 2 is double"),
         ("ATN", "ATN(n)\nThe angle that has this tangent"),
-        ("BACKGROUND", "BACKGROUND color\nSets the background color, 0 to 15"),
+        ("BACKGROUND", "BACKGROUND color\nSets the background color, 0 to 15\nBACKGROUND color, second, third, fourth also sets the colors that multicolor characters share"),
         ("BORDER", "BORDER color\nSets the border color, 0 to 15"),
         ("CHR$", "CHR$(n)\nThe character with this code"),
         ("CLOSE", "CLOSE file\nCloses a file"),
@@ -45,7 +49,7 @@ public static partial class KsbCompletion
         ("SCROLL", "SCROLL x, y\nMoves the map from DRAW, so that its pixel x, y is in the top left corner. The y is 0 without one"),
         ("SHOW", "SHOW picture\nShows a PETSCII screen or a bitmap"),
         ("SOUND", "SOUND effect\nPlays a sound effect. SOUND effect ON holds it until SOUND effect OFF"),
-        ("SPRITE", "SPRITE number, sprite, x, y\nShows sprite 0 to 7, or up to 23 with DIM SPRITE(23). An animation takes a frame: SPRITE 1, SHEET.WALK(F), X, Y\nSPRITE number OFF hides it, and SPRITE OFF hides them all"),
+        ("SPRITE", "SPRITE number, sprite, x, y\nShows sprite 0 to 7, or up to 23 with DIM SPRITE(23). An animation takes a frame: SPRITE 1, SHEET.WALK(F), X, Y\nSPRITE number OFF hides it, and SPRITE OFF hides them all\nSPRITE 1 COLOR 7, SPRITE 1 SIZE 2, 1 and SPRITE 1 BEHIND ON change how it looks. SPRITE COLORS 2, 7 sets the two colors that multicolor sprites share"),
         ("SQR", "SQR(n)\nThe square root"),
         ("STR$", "STR$(n)\nA number as text, as PRINT shows it"),
         ("TILE", "TILE(column, row)\nThe number of the tile at a place on the screen, or in a map that scrolls\nTILE(column, row) = 3 puts tile 3 there"),

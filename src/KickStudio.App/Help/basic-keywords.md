@@ -252,9 +252,27 @@ PRINT "YOU PRESSED "; K$
 
 ### BORDER and BACKGROUND
 
-`BORDER color`, `BACKGROUND color`
+`BORDER color`, `BACKGROUND color [, second [, third [, fourth]]]`
 
 Set the color of the border and of the screen behind the characters. The colors are 0 black, 1 white, 2 red, 3 cyan, 4 purple, 5 green, 6 blue, 7 yellow, 8 orange, 9 brown, 10 pink, 11 dark gray, 12 gray, 13 light green, 14 light blue and 15 light gray.
+
+`BACKGROUND` can set up to three more colors, which all characters on the screen share:
+
+| Value | Register | Used for |
+| --- | --- | --- |
+| `color` | `VIC_BG_COLOR0`, $d021 | The screen behind the characters |
+| `second` | `VIC_BG_COLOR1`, $d022 | **MC 1** in the charset editor, in multicolor characters |
+| `third` | `VIC_BG_COLOR2`, $d023 | **MC 2** in the charset editor, in multicolor characters |
+| `fourth` | `VIC_BG_COLOR3`, $d024 | The fourth background of ECM charsets, which use the second and third as backgrounds too |
+
+The ones you leave out stay as they are. `DRAW` sets all four to the colors of the map's charset, so change them after it. This makes a cave of the same tiles:
+
+```
+DRAW PLAYFIELD
+BACKGROUND 0, 11, 12
+```
+
+On a screen with neither multicolor nor ECM characters, only the first color shows.
 
 ## Fixed data
 
@@ -518,6 +536,65 @@ walk:
 ```
 
 `OFF` hides one sprite, or all without a number. The next `SPRITE` shows it again.
+
+The commands below change how sprites look. They work before and after a sprite is shown, and what they set stays until you change it, also when the sprite gets another picture or is hidden for a while. It belongs to the number, so when a number goes from a boss to a small enemy, set its size back. With more than 8 sprites, the changes show at the next `VSYNC`.
+
+### SPRITE COLOR
+
+`SPRITE number COLOR color`, `SPRITE number COLOR OFF`
+
+Gives one sprite a color of its own, 0 to 15, in place of the one from the sheet. `OFF` goes back to the color from the sheet. In a multicolor sprite, this is the color that each sprite has for itself; the other two are those of `SPRITE COLORS`. A ship that flashes white for 10 frames when something hits it:
+
+```
+DIM X AS WORD, FLASH AS BYTE
+X = 100
+play:
+  VSYNC
+  SPRITE 0, SPRITES.SHIP_BODY, X, 200
+  IF HIT(0) THEN FLASH = 10
+  IF FLASH > 0 THEN
+    FLASH = FLASH - 1
+    SPRITE 0 COLOR 1
+  ELSE
+    SPRITE 0 COLOR OFF
+  END IF
+  GOTO play
+```
+
+### SPRITE COLORS
+
+`SPRITE COLORS first, second`
+
+Sets the two colors that all multicolor sprites share, **MC 1** and **MC 2** in the sprite editor (`VIC_SPRITE_MC1` and `VIC_SPRITE_MC2`, $d025 and $d026). Without this command, each `SPRITE` with a sheet that has multicolor sprites sets them to the colors of that sheet, so a `POKE` to them doesn't last. After it, they are yours: they stay until the next `SPRITE COLORS`.
+
+```
+SPRITE 0, SPRITES.SHIP_BODY, 100, 100
+SPRITE COLORS 2, 7
+```
+
+### SPRITE SIZE
+
+`SPRITE number SIZE width, height`
+
+Each of the two is 1 for normal or 2 for double. `SIZE 2, 2` makes a sprite of 48 by 42 pixels out of the same picture, with dots twice as big. The top left corner stays where it is, so to grow around its middle, move the sprite 12 to the left and 10 up.
+
+```
+SPRITE 0, SPRITES.SHIP_BODY, 100, 100
+SPRITE 0 SIZE 2, 1
+```
+
+`HIT` goes by the new size. With more than 8 sprites, one of double height is in the way of others for 42 lines instead of 21, so fewer of them fit near each other.
+
+### SPRITE BEHIND
+
+`SPRITE number BEHIND ON`, `SPRITE number BEHIND OFF`
+
+`ON` puts a sprite behind the picture: it shows where the background color is, and letters and tiles cover it. `OFF` puts it in front again, where sprites are at the start. In multicolor characters, **MC 1** counts as background too, so a sprite behind the picture still covers it. Which sprite is in front of another only depends on their numbers.
+
+```
+SPRITE 0, SPRITES.SHIP_BODY, 100, 100
+SPRITE 0 BEHIND ON
+```
 
 ### HIT
 

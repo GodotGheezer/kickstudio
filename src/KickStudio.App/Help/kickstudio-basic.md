@@ -204,6 +204,10 @@ play:
 | `SPRITE n, name, x, y` | Shows sprite 0 to 7. For more, see [More than 8 sprites](#more-than-8-sprites). An `x` of 24 to 343 and a `y` of 50 to 249 is on the screen |
 | `SPRITE n, name(frame), x, y` | Shows a frame of an animation. Frames start at 0 and begin again after the last |
 | `SPRITE n OFF`, `SPRITE OFF` | Hides one sprite, or all |
+| `SPRITE n COLOR c`, `SPRITE n COLOR OFF` | Gives one sprite its own color, or the one from the sheet again |
+| `SPRITE COLORS c, d` | Sets the two colors that all multicolor sprites share |
+| `SPRITE n SIZE w, h` | Makes a sprite wider or taller: 1 is normal, 2 is double |
+| `SPRITE n BEHIND ON`, `SPRITE n BEHIND OFF` | Puts a sprite behind the picture, or in front of it again |
 | `HIT(n)` | True when sprite `n` touches another sprite |
 | `HIT(a, b)` | True when sprites `a` and `b` touch |
 | `HITBG(n)` | True when sprite `n` touches the picture behind it |
@@ -222,6 +226,7 @@ play:
 | `ON RASTER OFF label`, `ON RASTER OFF` | Stops one of them, or all |
 | `RANDOM(n)` | A random whole number from 0 to `n` - 1 |
 | `BORDER c`, `BACKGROUND c` | Sets a color, 0 to 15 |
+| `BACKGROUND c, d, e, f` | Also sets the colors that multicolor and ECM characters share. See [BORDER and BACKGROUND](basic-keywords.md#border-and-background) |
 | `PRINT AT column, row; ...` | Prints at a place on the screen, counted from 0. End with `;` to stay on that line |
 
 ### Names of assets
@@ -255,7 +260,7 @@ fall:
 
 - You can have fewer, such as `DIM SPRITE(11)` for 12.
 - At most 8 sprites can be next to each other. When there are more at about the same height, the lowest of them are left out. Two full rows of 8 need 36 lines from one `y` to the next.
-- The sprites show and move at `VSYNC`.
+- The sprites show and move at `VSYNC`, and `COLOR`, `SIZE` and `BEHIND` work for all of them. One of double height keeps its place for 42 lines instead of 21.
 - `HIT(n)` works like `HIT(a, b)` here, with boxes. `HITBG` doesn't work, but `FLAGS` tells what is on the map at a place.
 - Moving 24 sprites and sorting them takes most of a frame. For smooth movement, move half of them in one frame and the other half in the next.
 

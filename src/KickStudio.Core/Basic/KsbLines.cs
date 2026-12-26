@@ -77,13 +77,13 @@ internal sealed class KsbLines(KsbGame game)
         !next:
         """;
 
-    private static readonly string SpriteDue = $"""
+    private string SpriteDue => $"""
                 ldx rt_sprites_next
                 cpx rt_sprites_end
                 beq !set+
                 lda rt_list_y - 8, x    // the one whose hardware sprite it takes
                 clc
-                adc #21
+                adc {(game.Sizes ? "rt_list_height - 8, x" : "#21")}
                 bcs !set+
                 cmp #{KsbSprites.Bottom}
                 bcs !set+

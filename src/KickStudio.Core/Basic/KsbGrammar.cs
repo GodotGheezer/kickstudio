@@ -38,6 +38,21 @@ public static class KsbGrammar
                 Match("constant.numeric.line-number.ksb", @"^\s*\d+"),
                 Match("entity.name.label.ksb", @"^\s*[A-Za-z_]\w*(?=:)"),
                 Match("keyword.control.ksb", @"(?i)(?<![\w])(?:LOAD|SAVE)\s+GAME(?![\w%$])"),
+                new JsonObject
+                {
+                    ["match"] = @"(?i)(?<![\w])(SPRITE)\s+(COLORS)(?=\s+[\w$%(-])(?!\s+OFF\b)",
+                    ["captures"] = new JsonObject { ["1"] = Name("keyword.control.ksb"), ["2"] = Name("keyword.control.ksb") },
+                },
+                new JsonObject
+                {
+                    ["match"] = @"(?i)(?<![\w])(SPRITE)\s+([^,:'""]+?)\s+(COLOR|SIZE|BEHIND)(?=\s+[\w$%(-])",
+                    ["captures"] = new JsonObject
+                    {
+                        ["1"] = Name("keyword.control.ksb"),
+                        ["2"] = new JsonObject { ["patterns"] = new JsonArray { Match("constant.numeric.ksb", @"(?<!\w)\d+\b"), Match("variable.other.ksb", @"\b[A-Za-z_]\w*%?") } },
+                        ["3"] = Name("keyword.control.ksb"),
+                    },
+                },
                 Match("keyword.control.ksb", Words(KsbParser.StatementWords)),
                 Match("storage.type.ksb", Words(KsbParser.TypeWords)),
                 Match("keyword.operator.word.ksb", Words(KsbParser.OperatorWords)),
@@ -48,6 +63,8 @@ public static class KsbGrammar
             },
         }.ToJsonString();
     }
+
+    private static JsonObject Name(string name) => new() { ["name"] = name };
 
     private static JsonObject Match(string name, string pattern) => new() { ["name"] = name, ["match"] = pattern };
 }

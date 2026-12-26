@@ -83,9 +83,11 @@ public sealed class KsbSpritesTests : IDisposable
     }
 
     [Theory]
-    [InlineData(23)]
-    [InlineData(7)]
-    public async Task TouchingAndSortingWork(int last)
+    [InlineData(23, false)]
+    [InlineData(7, false)]
+    [InlineData(23, true)]
+    [InlineData(7, true)]
+    public async Task TouchingAndSortingWork(int last, bool looks)
     {
         var jar = Environment.GetEnvironmentVariable("KICKASS_JAR");
         var vice = Environment.GetEnvironmentVariable("VICE_PATH");
@@ -94,11 +96,11 @@ public sealed class KsbSpritesTests : IDisposable
         var ct = TestContext.Current.CancellationToken;
         File.WriteAllText(_project.EntryPath, $$"""
             DIM SPRITE({{last}})
-            DIM I AS BYTE, X({{last}}) AS WORD, Y({{last}}) AS BYTE, F({{last}}) AS BYTE, H({{last}}) AS BYTE, A AS BYTE
+            DIM I AS BYTE, X({{last}}) AS WORD, Y({{last}}) AS BYTE, F({{last}}) AS BYTE, H({{last}}) AS BYTE, A AS BYTE, S({{last}}) AS BYTE
             again:
             FOR I = 0 TO {{last}}
               X(I) = 200 + RANDOM(120) : Y(I) = 40 + RANDOM(215) : F(I) = RANDOM(2)
-              SPRITE I, SPRITES.ALIEN_FLY(F(I)), X(I), Y(I)
+              SPRITE I, SPRITES.ALIEN_FLY(F(I)), X(I), Y(I){{(looks ? " : S(I) = RANDOM(8) : SPRITE I SIZE 1 + (S(I) AND 1), 1 + (S(I) AND 2) / 2 : IF S(I) > 3 THEN SPRITE I BEHIND ON ELSE SPRITE I BEHIND OFF" : string.Empty)}}
             NEXT
             SPRITE 5 OFF
             SPRITE 2, SPRITES.SHIP_BODY, X(2), Y(2)
@@ -140,13 +142,30 @@ public sealed class KsbSpritesTests : IDisposable
                 var x = low.Zip(high).Select(b => b.First | (b.Second << 8)).ToList();
                 var y = await Read("var_y", count);
                 var frames = await Read("var_f", count);
+                var look = await Read("var_s", count);
                 var hits = await Read("var_h", count);
                 var expected = Enumerable.Range(0, count).Select(i =>
                 {
-                    var box = i == 2 ? ship : fly[frames[i] % fly.Count];
-                    return i != 5 && x[i] + box.Left < x[2] + ship.Right && x[2] + ship.Left < x[i] + box.Right && y[i] + box.Top < y[2] + ship.Bottom && y[2] + ship.Top < y[i] + box.Bottom;
+                    var one = Place(i == 2 ? ship : fly[frames[i] % fly.Count], i);
+                    var two = Place(ship, 2);
+                    return i != 5 && one.Left < two.Right && two.Left < one.Right && one.Top < two.Bottom && two.Top < one.Bottom;
                 }).ToList();
+                (int Left, int Top, int Right, int Bottom) Place((int Left, int Top, int Right, int Bottom) box, int i)
+                {
+                    var (wide, tall) = (1 + (look[i] & 1), 1 + ((look[i] >> 1) & 1));
+                    return (x[i] + (box.Left * wide), y[i] + (box.Top * tall), x[i] + (box.Right * wide), y[i] + (box.Bottom * tall));
+                }
+
                 Assert.Equal(expected, hits.Select(h => h != 0));
+                if (looks && last == 7)
+                {
+                    // The registers of the VIC-II, in the order of the bits in S.
+                    foreach (var (register, bit) in new[] { ((ushort)0xd01d, 1), ((ushort)0xd017, 2), ((ushort)0xd01b, 4) })
+                    {
+                        Assert.Equal(Enumerable.Range(0, 8).Sum(i => (look[i] & bit) != 0 ? 1 << i : 0), (await session.ReadMemoryAsync(register, register, ct))[0]);
+                    }
+                }
+
                 if (last > 7)
                 {
                     Assert.Equal(expected.Where((_, i) => i != 2).Any(e => e), (await Read("var_a"))[0] != 0);
@@ -154,7 +173,12 @@ public sealed class KsbSpritesTests : IDisposable
                     // The list that shows has every sprite that can be seen, from top to bottom.
                     var from = (await Read("rt_sprites_shown"))[0];
                     var to = (await Read("rt_sprites_end"))[0];
-                    Assert.Equal(y.Where((v, i) => i != 5 && v < 250).Order(), (await Read("rt_list_y", 64))[from..to]);
+                    Assert.Equal(y.Where((v, i) => i != 5 && v < 250).Order(), (await Read("rt_list_y", 32 + count))[from..to]);
+                    if (looks)
+                    {
+                        var shown = Enumerable.Range(0, count).Where(i => i != 5 && y[i] < 250).Select(i => (y[i], (look[i] & 2) != 0 ? 42 : 21)).Order();
+                        Assert.Equal(shown, (await Read("rt_list_y", 32 + count))[from..to].Zip(await Read("rt_list_height", 32 + count) is var heights ? heights[from..to] : []).Select(p => (p.First, (int)p.Second)).Order());
+                    }
                 }
 
                 await session.ContinueAsync(ct);

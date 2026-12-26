@@ -58,7 +58,7 @@ internal sealed class KsbSprites(KsbGame game)
                         lda rt_b + 1
                         sta rt_sprite_pointer, x
                         lda rt_r
-                        sta rt_sprite_color, x
+                {StoreColor(game)}
                 {(game.Boxes ? "        lda rt_box\n        sta rt_sprite_box, x" : "")}
                 !:      rts
                 rt_sprite_off:
@@ -111,6 +111,137 @@ internal sealed class KsbSprites(KsbGame game)
         return sb.ToString();
     }
 
+    /// <summary>Keeps the color from the sheet in A for sprite X, which can have one of its own.</summary>
+    public static string StoreColor(KsbGame game) =>
+        game.OwnColors ? "        sta rt_sprite_sheet_color, x\n        jsr rt_sprite_recolor" : "        sta rt_sprite_color, x";
+
+    /// <summary>The routines behind SPRITE COLOR, SIZE and BEHIND.</summary>
+    public string Looks()
+    {
+        var sb = new StringBuilder();
+        var check = game.IsShared ? $"        cpx #{_count}\n        bcs !out+" : string.Empty;
+        if (game.OwnColors)
+        {
+            sb.AppendLine($"""
+
+                // Gives sprite X a color of its own: the color in A with bit 7 set, or 0 for the one from the sheet.
+                rt_sprite_own_color:
+                {check}
+                        sta rt_sprite_own, x
+                rt_sprite_recolor:
+                        lda rt_sprite_own, x
+                        bpl !+
+                        and #15
+                        sta rt_t
+                        lda rt_sprite_sheet_color, x
+                        and #$80                // still multicolor or not
+                        ora rt_t
+                        sta rt_sprite_color, x
+                !out:   rts
+                !:      lda rt_sprite_sheet_color, x
+                        sta rt_sprite_color, x
+                        rts
+                """);
+        }
+
+        if (game.Behind)
+        {
+            sb.AppendLine($"""
+
+                // Puts sprite X behind the picture, with 4 in A, or in front of it with 0.
+                rt_sprite_behind:
+                {check}
+                        sta rt_t
+                        lda rt_sprite_look, x
+                        and #3
+                        ora rt_t
+                        jmp rt_sprite_new_look
+                {(game.IsShared ? "!out:   rts" : "")}
+                """);
+        }
+
+        if (game.Sizes)
+        {
+            sb.AppendLine($"""
+
+                // Makes sprite X double width with 2 in rt_a, and double height with 2 in rt_b.
+                rt_sprite_size:
+                {check}
+                        lda rt_sprite_look, x
+                        and #4
+                        ldy rt_a
+                        cpy #2
+                        bcc !+
+                        ora #1
+                !:      ldy rt_b
+                        cpy #2
+                        bcc !+
+                        ora #2
+                !:      jmp rt_sprite_new_look
+                {(game.IsShared ? "!out:   rts" : "")}
+                """);
+        }
+
+        if (game.Looks)
+        {
+            sb.AppendLine($"""
+                rt_sprite_new_look:
+                        sta rt_sprite_look, x
+                """);
+            foreach (var (name, _, bit) in game.IsShared ? [] : game.LookRegisters())
+            {
+                sb.AppendLine($"""
+                            lda rt_sprite_look, x
+                            and #{bit}
+                            cmp #{bit}              // the carry is set for yes
+                            lda rt_sprites_{name}
+                            ora rt_bits, x
+                            bcs !+
+                            eor rt_bits, x
+                    !:      sta rt_sprites_{name}
+                    """);
+            }
+
+            sb.AppendLine("        rts");
+        }
+
+        return sb.ToString();
+    }
+
+    /// <summary>For the sorted list: the bits of rt_sprite_look that are in use, each for the eight sprites that are shown together.</summary>
+    private string ListLooks()
+    {
+        var sb = new StringBuilder();
+        foreach (var (name, _, bit) in game.LookRegisters())
+        {
+            sb.AppendLine($"""
+                        lda rt_sprites_look
+                        and #{bit}
+                        cmp #{bit}              // the carry is set for yes
+                        lda rt_sprites_{name}
+                        ora rt_bits, y
+                        bcs !+
+                        eor rt_bits, y
+                !:      sta rt_sprites_{name}
+                        sta rt_list_{name}, x
+                """);
+            if (name == "tall")
+            {
+                sb.AppendLine("""
+                            lda #21
+                            bcc !+
+                            lda #42
+                    !:      sta rt_list_height, x
+                    """);
+            }
+        }
+
+        return sb.ToString();
+    }
+
+    private string ShowLooks(bool tall) => string.Concat(game.LookRegisters().Where(l => l.Name == "tall" == tall)
+        .Select(l => $"        lda rt_list_{l.Name}, x\n        sta {l.Register}\n"));
+
     /// <summary>Sorting, for VSYNC, and what the interrupts do. The code of <see cref="KsbLines"/> has to follow it.</summary>
     public string Share()
     {
@@ -148,6 +279,7 @@ internal sealed class KsbSprites(KsbGame game)
                     sta rt_t
                     sta rt_r                // the bits for x above 255, and for multicolor
                     sta rt_r + 1
+            {string.Concat(game.LookRegisters().Select(l => $"        sta rt_sprites_{l.Name}\n"))}
                     lda rt_sprites_shown
                     eor #{SecondList}
                     tax
@@ -156,7 +288,7 @@ internal sealed class KsbSprites(KsbGame game)
                     tay
                     lda rt_sprite_y, y
                     cmp #{Bottom}
-                    bcs !done+
+            {(game.Looks ? "        bcc !+\n        jmp !done+\n!:" : "        bcs !done+")}
                     sta rt_list_y, x
                     lda rt_sprite_x, y
                     sta rt_list_x, x
@@ -164,6 +296,7 @@ internal sealed class KsbSprites(KsbGame game)
                     sta rt_list_pointer, x
                     lda rt_sprite_x_high, y
                     sta rt_t + 1
+            {(game.Looks ? "        lda rt_sprite_look, y\n        sta rt_sprites_look" : "")}
                     lda rt_sprite_color, y
                     sta rt_list_color, x
                     asl                     // the carry is set for multicolor
@@ -183,11 +316,12 @@ internal sealed class KsbSprites(KsbGame game)
                     eor rt_bits, y
             !:      sta rt_r
                     sta rt_list_x_high, x
+            {ListLooks()}
                     inx
                     inc rt_t
                     lda rt_t
                     cmp #{_count}
-                    bne !next-
+            {(game.Looks ? "        beq !done+\n        jmp !next-" : "        bne !next-")}
             !done:  stx rt_sprites_new_end
                     lda #1
                     sta rt_sprites_ready
@@ -222,6 +356,8 @@ internal sealed class KsbSprites(KsbGame game)
                     sta VIC_SPRITES_X_MSB
                     lda rt_list_multicolor, x
                     sta VIC_SPRITE_MULTICOLOR
+            {ShowLooks(true)}
+            {ShowLooks(false)}
                     tya
                     asl
                     tay
@@ -246,6 +382,7 @@ internal sealed class KsbSprites(KsbGame game)
         {
             sb.AppendLine(CultureInfo.InvariantCulture, $"""
                 rt_write_{n}:
+                {ShowLooks(true)}
                         lda rt_list_y, x
                         sta VIC_SPRITE{n}_Y
                         lda rt_list_x, x
@@ -259,6 +396,7 @@ internal sealed class KsbSprites(KsbGame game)
                         sta VIC_SPRITE0_COLOR + {n}
                         lda rt_list_multicolor, x
                         sta VIC_SPRITE_MULTICOLOR
+                {ShowLooks(false)}
                         inx
                         cpx rt_sprites_end
                         beq !out+
@@ -266,7 +404,7 @@ internal sealed class KsbSprites(KsbGame game)
                 {(game.Rasters.Any ? "        lda VIC_RASTER\n        clc\n        adc #4\n        cmp rt_raster_start\n        bcs !out+" : "")}
                         lda rt_list_y - {Hardware}, x
                         clc
-                        adc #21
+                        adc {(game.Sizes ? $"rt_list_height - {Hardware}, x" : "#21")}
                         bcs !out+
                         cmp VIC_RASTER
                 {(n < Hardware - 1 ? $"        bcc rt_write_{n + 1}" : "        bcs !out+\n        jmp rt_write_0")}
@@ -295,6 +433,7 @@ internal sealed class KsbSprites(KsbGame game)
     public string Hit(IReadOnlyList<(int Left, int Top, int Width, int Height)> boxes, bool any)
     {
         var sb = new StringBuilder();
+        string Of(string part, bool second) => game.Sizes ? $"rt_box_{part}_{(second ? "two" : "one")}" : $"rt_box_{part}, {(second ? "y" : "x")}";
         sb.AppendLine(CultureInfo.InvariantCulture, $"""
 
             // Whether sprites X and Y touch: 1 or 0 in A.
@@ -309,6 +448,7 @@ internal sealed class KsbSprites(KsbGame game)
                     lda rt_sprite_box, y
                     beq !no+
                     sta rt_t + 1
+            {(game.Sizes ? "        stx rt_hit_one\n        sty rt_hit_two" : "")}
                     sec                     // how far Y is to the right of X, and below it
                     lda rt_sprite_y, y
                     sbc rt_sprite_y, x
@@ -330,16 +470,45 @@ internal sealed class KsbSprites(KsbGame game)
                     rts
             !:
             """);
+        if (game.Sizes)
+        {
+            foreach (var second in new[] { false, true })
+            {
+                var index = second ? "y" : "x";
+                sb.AppendLine($"""
+                            ld{(second ? "x rt_hit_two" : "y rt_hit_one")}
+                            lda rt_sprite_look, {(second ? "x" : "y")}
+                            sta rt_hit_look
+                    """);
+                foreach (var (from, size) in new[] { ("left", "width"), ("top", "height") })
+                {
+                    sb.AppendLine($"""
+                                lda rt_box_{from}, {index}
+                                sta {Of(from, second)}
+                                lda rt_box_{size}, {index}
+                                sta {Of(size, second)}
+                                lsr rt_hit_look
+                                bcc !+
+                                asl {Of(from, second)}
+                                asl {Of(size, second)}
+                        !:
+                        """);
+                }
+
+                sb.AppendLine(second ? string.Empty : "        ldy rt_t + 1");
+            }
+        }
+
         foreach (var (place, from, size) in new[] { ("rt_r", "left", "width"), ("rt_a", "top", "height") })
         {
             sb.AppendLine($"""
                         clc
                         lda {place}
-                        adc rt_box_{from}, y
+                        adc {Of(from, true)}
                         bcc !+
                         inc {place} + 1
                 !:      sec
-                        sbc rt_box_{from}, x
+                        sbc {Of(from, false)}
                         bcs !+
                         dec {place} + 1
                 !:      ldx {place} + 1
@@ -350,11 +519,11 @@ internal sealed class KsbSprites(KsbGame game)
                         clc
                         adc #1
                         beq !no+
-                        cmp rt_box_{size}, y
+                        cmp {Of(size, true)}
                         bcs !no+
                         bcc !in+
                 !right: ldx rt_t
-                        cmp rt_box_{size}, x
+                        cmp {Of(size, false)}
                         bcs !no+
                 !in:    ldx rt_t
                 """);
@@ -416,6 +585,35 @@ internal sealed class KsbSprites(KsbGame game)
             yield return ("rt_box", 1);
         }
 
+        if (game.Boxes && game.Sizes)
+        {
+            foreach (var name in new[] { "rt_hit_one", "rt_hit_two", "rt_hit_look" }.Concat(from part in new[] { "left", "top", "width", "height" } from which in new[] { "one", "two" } select $"rt_box_{part}_{which}"))
+            {
+                yield return (name, 1);
+            }
+        }
+
+        if (game.SharedColors)
+        {
+            yield return ("rt_sprite_shared", 1);
+        }
+
+        if (game.OwnColors)
+        {
+            yield return ("rt_sprite_own", game.SpriteCount);
+            yield return ("rt_sprite_sheet_color", game.SpriteCount);
+        }
+
+        if (game.Looks)
+        {
+            yield return ("rt_sprite_look", game.SpriteCount);
+        }
+
+        foreach (var (name, _, _) in game.LookRegisters())
+        {
+            yield return ("rt_sprites_" + name, 1);
+        }
+
         if (!game.IsShared)
         {
             yield return ("rt_sprite_high", 1);
@@ -428,6 +626,16 @@ internal sealed class KsbSprites(KsbGame game)
         foreach (var name in new[] { "x", "x_high", "y", "pointer", "color", "multicolor" })
         {
             yield return ("rt_list_" + name, SecondList + game.SpriteCount);
+        }
+
+        foreach (var name in game.LookRegisters().Select(l => l.Name).Concat(game.Sizes ? ["height"] : []))
+        {
+            yield return ("rt_list_" + name, SecondList + game.SpriteCount);
+        }
+
+        if (game.Looks)
+        {
+            yield return ("rt_sprites_look", 1);
         }
 
         yield return ("rt_sprites_shown", 1);       // where the list on the screen begins, and ends

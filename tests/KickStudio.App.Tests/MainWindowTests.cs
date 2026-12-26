@@ -661,6 +661,8 @@ public class MainWindowTests
             Assert.Contains(TypeAndComplete(window, "\nPART A = HE"), d => d.Text == "HERO");
             window.Completion?.Close();
 
+            Assert.Contains(TypeAndComplete(window, "\nSPRITE 0 BE"), d => d.Text == "BEHIND");
+            window.Completion?.Close();
             Assert.Contains(TypeAndComplete(window, "\nPOKE VIC_BO"), d => d.Text == "VIC_BORDER_COLOR" && ((string)d.Description).StartsWith("$d020", StringComparison.Ordinal));
             window.Completion?.Close();
             Assert.Equal("SIN", TypeAndComplete(window, "\nX = SI")[0].Text);
