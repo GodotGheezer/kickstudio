@@ -135,7 +135,7 @@ internal sealed class KsbLayout(IReadOnlyList<KsbInclude> includes, KsbParts par
         output.Text("* = * \"Variables\" virtual");
         output.Append(variables);
         output.Text(string.Create(CultureInfo.InvariantCulture, $".errorif vars_end > {KsbGenerator.Hex(KsbConverter.EndOfMemory)}, \"The program is too big. With its assets and variables it ends at $\" + toHexString(vars_end - 1) + \", but it has to end before {KsbGenerator.Hex(KsbConverter.EndOfMemory)}.\""));
-        output.Source(parts.Source());
+        parts.Write(output);
 
         (IReadOnlyList<(KsbCode Code, int Size)> Low, IReadOnlyList<(KsbCode Code, int Size)> High) Split()
         {

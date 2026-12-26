@@ -243,7 +243,7 @@ walk:
 
 ## Parts that load while the program runs
 
-Everything a program uses is in memory from the start, unless you put it in a part. Only one part is in memory at a time, so a game can have more rooms, pictures and music than the C64 has room for.
+Everything a program uses is in memory from the start, unless you put it in a part. Only one part is in memory at a time, so a game can have more rooms, pictures, music and code than the C64 has room for.
 
 ```
 PART WOLF = WOLF_*
@@ -263,7 +263,47 @@ MUSIC WOLF_SONG.MAIN
 - Loading a part hides all sprites, and stops the music if there are songs in parts. A map stops scrolling until the next `DRAW`. A picture or map from the part before breaks up on the screen, so `SHOW` something that is always in memory first.
 - Songs can be in parts when the project has at least two. A sprite sheet, map or song with an address of its own can't.
 - Bitmaps in different parts can have the same address.
-- Your code, texts and sound effects always stay in memory.
+- Sound effects, `DATA` and functions made with `DEF FN` always stay in memory. So does your code, unless you put it in a part too.
+
+### Code in parts
+
+Code between `PART WOLF` and `END PART`, each on a line of its own, is only in memory while the part `WOLF` is, with the texts it prints.
+
+```
+PART WOLF = WOLF_*
+PART PIGS = PIGS_*
+
+GOSUB wolf_story
+GOSUB pigs_story
+END
+
+PART WOLF
+wolf_story:
+  DRAW WOLF_ROOM
+  PRINT AT 2, 2; "ONCE UPON A TIME";
+  GOSUB wait_for_fire
+  RETURN
+END PART
+
+PART PIGS
+pigs_story:
+  DRAW PIGS_ROOM
+  GOSUB wait_for_fire
+  RETURN
+END PART
+
+wait_for_fire:
+  WHILE NOT JOY(2, FIRE) : VSYNC : WEND
+  RETURN
+```
+
+`GOTO`, `GOSUB` and `ON` load the part that a label is in by themselves. Coming to a `PART` from the line above it does too. Variables are always in memory, so all parts can use them.
+
+- A subroutine that several parts use belongs outside the parts.
+- Code in a part can't use the assets of another one or load it, because it would be replaced while it runs. It can go there with `GOTO`, or call code there or outside the parts with `GOSUB`.
+- When a `GOSUB` in a part ends up loading another part, `RETURN` loads the first one again. That works, but from a disk it takes a while.
+- A part can have code without assets, and several blocks of code.
+- KickStudio doesn't know the size of macros and imports in an `ASM` block. Put blocks with those outside the parts.
 
 ## Assembly code
 

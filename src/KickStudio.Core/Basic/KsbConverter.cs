@@ -18,7 +18,7 @@ public sealed partial class KsbConverter
     private readonly KsbGenerator _generator;
     private readonly KsbNames _names;
     private readonly Dictionary<string, KsbSpan> _labels = new(StringComparer.Ordinal);
-    private readonly List<(byte[] Bytes, string Label)> _texts = [];
+    private readonly List<(byte[] Bytes, string Label, int Part)> _texts = [];
     private readonly List<(string Label, int Size)> _limits = [];
     private readonly List<KsbTarget> _restores = [];
     private int _commentedLine;
@@ -70,6 +70,7 @@ public sealed partial class KsbConverter
     {
         FindLabels(source.Statements);
         ReadParts(source);
+        _flow = new KsbPartFlow(source.Statements, PartsLoadedBy, name => _parts.FindIndex(p => p.Name.Name == name));
         FindScrolling(source);
         CountSprites(source);
         if (_data.Count > 0)
@@ -223,16 +224,12 @@ public sealed partial class KsbConverter
         }
 
         var constants = _generator.Constants().ToList();
-        if (_texts.Count > 0 || _tables.Count > 0 || constants.Count > 0)
+        if (_texts.Any(t => t.Part == InMemory) || _tables.Count > 0 || constants.Count > 0)
         {
             support.Text(string.Empty);
         }
 
-        foreach (var (bytes, label) in _texts)
-        {
-            support.Label(label);
-            support.Source("        .byte " + string.Join(", ", bytes.Append((byte)0).Select(b => string.Create(CultureInfo.InvariantCulture, $"${b:x2}"))));
-        }
+        WriteTexts(support, InMemory);
 
         constants.ForEach(support.Source);
         foreach (var (label, bytes) in _tables)
@@ -262,7 +259,16 @@ public sealed partial class KsbConverter
         output.Text("BasicUpstart2(start)");
         // The show and draw macros only show as a call in the code, so their size is added.
         new KsbLayout([.. UsedIncludes(source).Except(_partFiles.Includes)], _partFiles, start, (program, program.EstimatedSize), (support, support.EstimatedSize + _macroSizes.Values.Sum()), Variables(), _runtime.HasText, _game.Scroll).Write(output);
-        return output.ToOutput() with { Parts = _partFiles.Files };
+        return output.ToOutput() with { Parts = _partFiles.Files, PartNames = [.. _parts.Select(p => p.Name.Name)] };
+    }
+
+    private void WriteTexts(KsbCode code, int part)
+    {
+        foreach (var (bytes, label, _) in _texts.Where(t => t.Part == part))
+        {
+            code.Label(label);
+            code.Source("        .byte " + string.Join(", ", bytes.Append((byte)0).Select(b => string.Create(CultureInfo.InvariantCulture, $"${b:x2}"))));
+        }
     }
 
     /// <summary>Code that sets the variables from a label on to zero.</summary>
@@ -286,11 +292,12 @@ public sealed partial class KsbConverter
     private static IEnumerable<KsbAsm> AsmBlocks(IEnumerable<KsbStatement> statements) => All(statements).OfType<KsbAsm>();
 
     /// <summary>Statements with those inside them.</summary>
-    private static IEnumerable<KsbStatement> All(IEnumerable<KsbStatement> statements) => statements.SelectMany(s => All(s switch
+    internal static IEnumerable<KsbStatement> All(IEnumerable<KsbStatement> statements) => statements.SelectMany(s => All(s switch
     {
         KsbIf i => i.Then.Concat(i.Else ?? []),
         KsbFor f => f.Body,
         KsbWhile w => w.Body,
+        KsbPartCode p => p.Body,
         _ => [],
     }).Prepend(s));
 
@@ -305,6 +312,7 @@ public sealed partial class KsbConverter
     private void FindLabels(List<KsbStatement> statements)
     {
         var waiting = new List<string>();
+        string? part = null;
         Visit(statements);
         _dataKind = _readsText || _data.Any(d => d.Kind == KsbKind.Text) ? KsbKind.Text
             : _data.Any(d => d.Kind == KsbKind.Decimal) || (_data.Any(d => d.Minimum < 0) && _data.Any(d => d.Maximum > short.MaxValue)) ? KsbKind.Decimal
@@ -320,6 +328,11 @@ public sealed partial class KsbConverter
                         if (!_labels.TryAdd(label.Name, label.Span))
                         {
                             _names.Error($"There is a {(char.IsAsciiDigit(label.Name[0]) ? "line" : "label")} {label.Name} already, on line {_labels[label.Name].Line} of the file.", label.Span);
+                        }
+
+                        if (part is not null)
+                        {
+                            _labelParts[label.Name] = part;
                         }
 
                         waiting.Add(label.Name);
@@ -354,6 +367,11 @@ public sealed partial class KsbConverter
                         break;
                     case KsbWhile w:
                         Visit(w.Body);
+                        break;
+                    case KsbPartCode p:
+                        part = p.Part.Name;
+                        Visit(p.Body);
+                        part = null;
                         break;
                 }
             }
@@ -583,7 +601,7 @@ public sealed partial class KsbConverter
             case KsbJump jump:
                 if (CheckTarget(jump.Target))
                 {
-                    _code.Add($"{(jump.Subroutine ? "jsr" : "jmp")} {LabelOf(jump.Target.Name)}");
+                    Go(jump.Target.Name, jump.Subroutine);
                 }
 
                 break;
@@ -687,6 +705,9 @@ public sealed partial class KsbConverter
             case KsbLoadPart load:
                 WriteLoadPart(load);
                 break;
+            case KsbPartCode part:
+                WritePartCode(part);
+                break;
             case KsbShow show:
                 WriteShow(show);
                 break;
@@ -767,7 +788,7 @@ public sealed partial class KsbConverter
     private void WriteIf(KsbIf statement)
     {
         var condition = Condition(statement.Condition);
-        if (statement is { Else: null, Then: [KsbJump { Subroutine: false } jump] } && jump.Span.Line == statement.Span.Line && _labels.ContainsKey(jump.Target.Name))
+        if (statement is { Else: null, Then: [KsbJump { Subroutine: false } jump] } && jump.Span.Line == statement.Span.Line && _labels.ContainsKey(jump.Target.Name) && IsHere(jump.Target.Name))
         {
             _generator.Branch(condition, true, LabelOf(jump.Target.Name));
             return;
@@ -922,7 +943,15 @@ public sealed partial class KsbConverter
             {
                 var next = _generator.NewLabel("next");
                 _code.Branch("bne", next);
-                _code.Add($"jsr {LabelOf(target.Name)}", $"jmp {end}");
+                Go(target.Name, true);
+                _code.Add($"jmp {end}");
+                _code.Label(next);
+            }
+            else if (!IsHere(target.Name))
+            {
+                var next = _generator.NewLabel("next");
+                _code.Branch("bne", next);
+                Go(target.Name, false);
                 _code.Label(next);
             }
             else
@@ -1156,7 +1185,7 @@ public sealed partial class KsbConverter
         }
 
         _used.Add(sheet.Include);
-        _code.Add([.. LoadPartOf(sheet.Include)]);
+        _code.Add([.. LoadPartOf(sheet.Include, sprite.Picture)]);
         var upper = sheet.Include.Label.ToUpperInvariant();
         if (frame is null)
         {
@@ -1233,6 +1262,7 @@ public sealed partial class KsbConverter
             _used.Add(picture.Charset);
         }
 
+        LoadPartOf(picture.Include, show.Picture);
         var id = picture.Include.Label;
         _drawings["show_" + id] = () => string.Join('\n',
         [
@@ -1329,6 +1359,7 @@ public sealed partial class KsbConverter
             _used.Add(map.Charset);
         }
 
+        LoadPartOf(map.Include, draw.Map);
         var id = map.Include.Label;
         var name = string.Create(CultureInfo.InvariantCulture, $"draw_{id}_{row}");
         var charset = map.Charset?.Label.ToUpperInvariant();
@@ -1421,7 +1452,7 @@ public sealed partial class KsbConverter
             if (tune.Song is { } song)
             {
                 _used.Add(song);
-                _code.Add([.. LoadPartOf(song)]);
+                _code.Add([.. LoadPartOf(song, music.Tune)]);
                 _code.Add("sei", $"lda #<{song.Label}", $"ldx #>{song.Label}", "jsr music_select");
             }
 
@@ -1545,11 +1576,12 @@ public sealed partial class KsbConverter
         }
         else if (text.Count > 1)
         {
-            var label = _texts.Find(t => t.Bytes.AsSpan().SequenceEqual(text.ToArray())).Label;
+            // A text that only a part's code prints is in memory with that code.
+            var label = _texts.Find(t => (t.Part == InMemory || t.Part == _part) && t.Bytes.AsSpan().SequenceEqual(text.ToArray())).Label;
             if (label is null)
             {
                 label = string.Create(CultureInfo.InvariantCulture, $"text_{_texts.Count + 1}");
-                _texts.Add(([.. text], label));
+                _texts.Add(([.. text], label, _part));
             }
 
             _code.Add($"lda #<{label}", $"ldy #>{label}", $"jsr {_runtime.Use("rt_print")}");

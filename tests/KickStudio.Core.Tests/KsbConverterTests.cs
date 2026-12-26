@@ -226,7 +226,7 @@ public sealed class KsbConverterTests
         Assert.Equal(new SourceLocation(source, 5), info.FindLocation(0x0813));
         Assert.Null(info.FindLocation(0x0816));
         Assert.Empty(info.FindAddresses(source, 7, ["", "", "", "", "", "", "play()"]));
-        Assert.Equal([((ushort)0x0818, (ushort)0x081d)], info.CodeOutsideLine(0x0812));
+        Assert.Equal([((ushort)0x0818, (ushort)0x081d, 0)], info.CodeOutsideLine(0x0812));
     }
 
     [Fact]

@@ -212,4 +212,166 @@ public sealed class KsbPartsTests : IDisposable
             }
         }
     }
+
+    [Fact]
+    public void CodeAndItsTextsGoWithThePart()
+    {
+        var result = Convert("""
+            PRINT "BOTH"
+            GOSUB HOWL
+            END
+            PART WOLF
+            HOWL:
+              PRINT "BOTH" : PRINT "HOWL"
+              RETURN
+            END PART
+            """);
+        Assert.Empty(result.Diagnostics);
+        Assert.Equal("parts/wolf.prg", Assert.Single(result.Output!.Parts).FileName);
+        var text = result.Output.Text;
+        var part = text[text.IndexOf(".segment Part_wolf_1", StringComparison.Ordinal)..];
+        Assert.Contains("lbl_howl:", part);
+        Assert.Contains("text_2:", part);
+        Assert.DoesNotContain("text_1:", part);
+        Assert.Contains("lda #1\n        jsr rt_part_load\n        jsr lbl_howl", text);
+    }
+
+    [Theory]
+    [InlineData("GOSUB SAFE", "jsr lbl_safe")]
+    [InlineData("GOSUB MAPS", "jsr rt_part_call")]
+    [InlineData("GOSUB FAR", "jsr rt_part_call")]
+    [InlineData("GOSUB OINK", "jsr rt_part_call")]
+    [InlineData("GOSUB NEAR", "jsr lbl_near")]
+    [InlineData("GOTO OINK", "jmp rt_part_load")]
+    [InlineData("GOTO MAPS", "jmp lbl_maps")]
+    [InlineData("ON N GOTO OINK, NEAR", "jmp rt_part_load")]
+    public void APartIsOnlyLoadedAgainWhenItMayBeGone(string jump, string code)
+    {
+        var result = Convert($"""
+            DIM N AS BYTE : N = 1
+            END
+            SAFE: PRINT N : RETURN
+            MAPS: IF N = 1 THEN LOAD PART PIGS
+            RETURN
+            FAR: GOSUB MAPS : RETURN
+            PART WOLF
+              {jump}
+              END
+              NEAR: RETURN
+            END PART
+            PART PIGS
+              OINK: RETURN
+            END PART
+            """);
+        Assert.Empty(result.Diagnostics);
+        var text = result.Output!.Text;
+        Assert.Contains(code, text[text.IndexOf(".segment Part_wolf_1", StringComparison.Ordinal)..text.IndexOf(".segment Part_pigs_1", StringComparison.Ordinal)]);
+    }
+
+    [Theory]
+    [InlineData("PART WOLF\nDRAW PIGS_ROOM\nEND PART\nPART PIGS = PIGS_ROOM", "This would load the part PIGS in place of WOLF, with the code that is running. Go there with GOTO or GOSUB, to code in the part PIGS or outside the parts.")]
+    [InlineData("PART WOLF\nPRINT 1", "This PART has no END PART.")]
+    [InlineData("END PART", "END PART without PART.")]
+    [InlineData("PART WOLF\nIF 1 = 1 THEN\nEND PART\nEND IF", "The IF on line 2 needs its END IF before this END PART.")]
+    [InlineData("PART WOLF\nPART PIGS\nEND PART", "The PART on line 1 needs its END PART first.")]
+    [InlineData("WHILE 1 = 1\nPART PIGS\nWEND", "The code of a part can't be inside a WHILE.")]
+    public void MistakesWithCodeAreExplained(string program, string message) => Assert.Equal(message, Error(program));
+
+    [Theory]
+    [InlineData(OutputFormat.D64)]
+    [InlineData(OutputFormat.Crt)]
+    public async Task CodeTakesTurnsInMemory(OutputFormat format)
+    {
+        // Each stop is a BASIC line that changes N, with what N is before it.
+        const string Program = """
+            DIM N AS BYTE, T AS BYTE
+            GOSUB HOWL
+            N = N + 1
+            PART WOLF
+              N = N + 10
+              GOSUB SHOW_PIGS
+              N = N + 10
+              GOSUB OINK
+              N = N + 10
+              FOR T = 1 TO 2 : ON T GOSUB HOWL, OINK : NEXT
+              N = N + 10
+              ON 2 GOTO HOWL, TROT
+              HOWL:
+              PRINT "HOWL" : N = N + 1
+              RETURN
+            END PART
+            SHOW_PIGS:
+              DRAW PIGS_ROOM
+              N = N + 1
+              RETURN
+            PART PIGS
+              OINK:
+              PRINT "OINK" : N = N + 1
+              RETURN
+              TROT:
+              N = N + 100
+            END PART
+            N = N + 1
+            END
+            """;
+        (int Line, int Before)[] stops = [(14, 0), (3, 1), (5, 2), (19, 12), (7, 13), (23, 23), (9, 24), (14, 34), (23, 35), (11, 36), (26, 46), (28, 146)];
+        await Debug("PART PIGS = PIGS_ROOM\n" + Program, format, stops.Select(s => s.Line + 1).Distinct(), async (session, next, ct) =>
+        {
+            var n = session.DebugInfo.Labels.Single(l => l.Name == "var_n").Address;
+            foreach (var (line, before) in stops)
+            {
+                var pause = await next();
+                Assert.Equal((line + 1, before), (pause.Location?.Line ?? 0, (int)(await session.ReadMemoryAsync(n, n, ct))[0]));
+                await session.ContinueAsync(ct);
+            }
+        });
+
+        // Step Into follows the program from one part to another.
+        await Debug("PART PIGS = PIGS_ROOM\n" + Program, format, [13], async (session, next, ct) =>
+        {
+            Assert.Equal(13, (await next()).Location?.Line);
+            await session.StepIntoAsync(ct);
+            Assert.Equal(27, (await next()).Location?.Line);
+            await session.StepOverAsync(ct);
+            Assert.Equal(29, (await next()).Location?.Line);
+        });
+    }
+
+    private async Task Debug(string program, OutputFormat format, IEnumerable<int> breakpoints, Func<DebugSession, Func<Task<PauseInfo>>, CancellationToken, Task> check)
+    {
+        var jar = Environment.GetEnvironmentVariable("KICKASS_JAR");
+        var vice = Environment.GetEnvironmentVariable("VICE_PATH");
+        var java = JavaLocator.Find();
+        Assert.SkipWhen(string.IsNullOrEmpty(jar) || java is null || string.IsNullOrEmpty(vice), "Set KICKASS_JAR and VICE_PATH to run this test.");
+        var ct = TestContext.Current.CancellationToken;
+        _project.Manifest.Target.Format = format;
+        _project.Manifest.Target.Cartridge = CartridgeType.MagicDesk;
+        _project.Save();
+        File.WriteAllText(_project.EntryPath, program);
+        var build = await new KsbBuilder(new KickAssemblerRunner(java!, jar!)).BuildAsync(_project, cancellationToken: ct);
+        Assert.True(build.Success, string.Join('\n', build.Diagnostics) + build.Output);
+        Assert.Empty(build.Diagnostics);
+        ViceSymbols.WriteLabelsOnly(_project.ViceSymbolsPath, _project.DebugLabelsPath);
+
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        listener.Stop();
+        using var process = ViceLauncher.Start(vice!, _project.RunImagePath, _project.DebugLabelsPath, port, ["-default", "-warp", "-sounddev", "dummy"]);
+        try
+        {
+            var pauses = System.Threading.Channels.Channel.CreateUnbounded<PauseInfo>();
+            await using var session = await DebugSession.AttachAsync(port, _project.Language.LoadDebugInfo(_project), breakpoints.Select(b => new SourceLocation(_project.EntryPath, b)), process, cancellationToken: ct);
+            session.Paused += p => pauses.Writer.TryWrite(p);
+            await check(session, () => pauses.Reader.ReadAsync(ct).AsTask().WaitAsync(TimeSpan.FromSeconds(60), ct), ct);
+            await session.StopAsync();
+        }
+        finally
+        {
+            if (!process.HasExited)
+            {
+                process.Kill(entireProcessTree: true);
+            }
+        }
+    }
 }

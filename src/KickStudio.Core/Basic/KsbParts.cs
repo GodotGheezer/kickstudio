@@ -18,7 +18,7 @@ public enum KsbPartStorage
 public sealed record KsbPartFile(string FileName, string DiskName);
 
 /// <summary>
-/// The parts of a program: assets that take turns in memory. What the VIC-II reads has an area behind the sprites and
+/// The parts of a program: assets and code that take turns in memory. What the VIC-II reads has an area behind the sprites and
 /// charsets that are always there, and the rest has one behind the program. Both are as big as the biggest part needs. Bitmaps
 /// go to their own addresses. Each of these is a file, so nothing between them is overwritten.
 /// </summary>
@@ -36,7 +36,8 @@ internal sealed class KsbParts
     /// <param name="Place">The label or address where it starts.</param>
     /// <param name="Includes">What is in it.</param>
     /// <param name="Limit">The label or address it has to stay below, or null for a bitmap.</param>
-    public sealed record Section(string Name, string Segment, string Place, IReadOnlyList<KsbInclude> Includes, string? Limit)
+    /// <param name="Code">The part's code, which goes after the assets, or null.</param>
+    public sealed record Section(string Name, string Segment, string Place, IReadOnlyList<KsbInclude> Includes, string? Limit, KsbCode? Code)
     {
         public string FileName => Name.ToLowerInvariant() + ".prg";
     }
@@ -44,24 +45,24 @@ internal sealed class KsbParts
     private readonly KsbPartStorage _storage;
     private readonly List<(string Name, List<Section> Sections)> _parts = [];
 
-    /// <param name="parts">Each part's name and the assets of it that the program uses.</param>
+    /// <param name="parts">Each part's name, the assets of it that the program uses, and its code if it has any.</param>
     /// <param name="storage">Where the parts are loaded from.</param>
-    public KsbParts(IEnumerable<(string Name, IReadOnlyList<KsbInclude> Includes)> parts, KsbPartStorage storage)
+    public KsbParts(IEnumerable<(string Name, IReadOnlyList<KsbInclude> Includes, KsbCode? Code)> parts, KsbPartStorage storage)
     {
         _storage = storage;
-        foreach (var (name, includes) in parts)
+        foreach (var (name, includes, code) in parts)
         {
             // Charsets have to start at a multiple of 2 KB, so they go first.
             var video = includes.Where(i => i.VideoSize > 0).OrderByDescending(Alignment).ToList();
             var data = includes.Where(i => i.VideoSize == 0 && i.Reserved.Count == 0).ToList();
             var sections = new List<Section>();
-            void Add(string place, IReadOnlyList<KsbInclude> content, string? limit)
+            void Add(string place, IReadOnlyList<KsbInclude> content, string? limit, KsbCode? code = null)
             {
                 var number = sections.Count + 1;
                 sections.Add(new Section(
                     DiskName(name) + (number == 1 ? string.Empty : string.Create(CultureInfo.InvariantCulture, $".{number}")),
                     string.Create(CultureInfo.InvariantCulture, $"Part_{name.ToLowerInvariant()}_{number}"),
-                    place, content, limit));
+                    place, content, limit, code));
             }
 
             if (video.Count > 0)
@@ -72,10 +73,10 @@ internal sealed class KsbParts
                 GraphicsAlignment = Math.Max(GraphicsAlignment, video.Max(Alignment));
             }
 
-            if (data.Count > 0)
+            if (data.Count > 0 || code is not null)
             {
-                Add("rt_part_data", data, "rt_part_data_end");
-                DataSize = Math.Max(DataSize, data.Sum(i => i.Size));
+                Add("rt_part_data", data, "rt_part_data_end", code);
+                DataSize = Math.Max(DataSize, data.Sum(i => i.Size) + (code?.EstimatedSize ?? 0));
             }
 
             foreach (var bitmap in includes.Where(i => i.Reserved.Count > 0))
@@ -92,7 +93,7 @@ internal sealed class KsbParts
 
     public int GraphicsAlignment { get; } = 64;
 
-    /// <summary>The most memory that the maps, screens and songs of a part take.</summary>
+    /// <summary>The most memory that the maps, screens, songs and code of a part take.</summary>
     public int DataSize { get; }
 
     public bool Any => _parts.Count > 0;
@@ -105,6 +106,9 @@ internal sealed class KsbParts
 
     /// <summary>A part's name as a file. The C64 has no underscore.</summary>
     public static string DiskName(string part) => part.Replace('_', '-');
+
+    /// <summary>What a part is called in the memory map.</summary>
+    public static string BlockName(string part) => "Part " + part;
 
     private static int Alignment(KsbInclude include) => include.IsCharset ? 0x800 : 64;
 
@@ -183,11 +187,36 @@ internal sealed class KsbParts
             !done:  pla
                     sta rt_part
                     rts
+            {{(HasCode ? Call : string.Empty)}}
             rt_part_first: .byte {{string.Join(", ", first.Select(f => f.ToString(CultureInfo.InvariantCulture)))}}
 
             """;
         return string.Join('\n', (common + (_storage == KsbPartStorage.MagicDesk ? FromCartridge : FromDisk())).ReplaceLineEndings("\n").Split('\n').Where(l => l.Length > 0));
     }
+
+    private bool HasCode => Sections.Any(s => s.Code is not null);
+
+    // A subroutine that may bring in another part can't be called from a part directly: the code to go back to would be gone.
+    private const string Call = """
+        // Calls the routine after the address in A and X, in the part Y or in memory anyway when that is 0. Then it loads the
+        // part again that was there before.
+        rt_part_call:
+                sta rt_a
+                stx rt_a + 1
+                lda rt_part
+                pha
+                jsr !go+
+                pla
+                jmp rt_part_load
+        !go:    lda rt_a + 1
+                pha
+                lda rt_a
+                pha
+                tya
+                beq !+
+                jmp rt_part_load        // its RTS goes to the routine
+        !:      rts
+        """;
 
     private string FromDisk()
     {
@@ -297,32 +326,40 @@ internal sealed class KsbParts
                 rts
         """.Replace("PART_DIRECTORY", KsbGenerator.Hex(0x8000 + KsbCartridge.DirectoryOffset), StringComparison.Ordinal);
 
-    /// <summary>The segments with what is in the parts, for the end of the program.</summary>
-    public string Source()
+    /// <summary>Writes the segments with what is in the parts, for the end of the program.</summary>
+    public void Write(KsbCode output)
     {
-        var lines = new List<string>();
         foreach (var (name, sections) in _parts)
         {
             foreach (var section in sections)
             {
-                lines.Add(string.Empty);
-                lines.Add($"// Part {name}");
-                lines.Add($".segment {section.Segment} [outPrg=\"{Folder}/{section.FileName}\"]");
-                lines.Add($"* = {section.Place} \"{name}\"");
-                lines.AddRange(section.Includes.Select(i => $"#import \"{i.File}\""));
+                output.Text(string.Empty);
+                output.Text($"// Part {name}");
+                output.Text($".segment {section.Segment} [outPrg=\"{Folder}/{section.FileName}\"]");
+                output.Text($"* = {section.Place} \"{BlockName(name)}\"");
+                foreach (var include in section.Includes)
+                {
+                    output.Text($"#import \"{include.File}\"");
+                }
+
+                if (section.Code is { } code)
+                {
+                    output.Gap();
+                    output.Append(code);
+                    output.Gap();
+                }
+
                 if (section.Limit is not null)
                 {
-                    lines.Add($".errorif * > {section.Limit}, \"The part {name} ends at $\" + toHexString(* - 1) + \", but its place in memory ends before $\" + toHexString({section.Limit}) + \".\"");
+                    output.Text($".errorif * > {section.Limit}, \"The part {name} ends at $\" + toHexString(* - 1) + \", but its place in memory ends before $\" + toHexString({section.Limit}) + \".{(section.Code?.HasPassedThrough == true ? " KickStudio doesn't know the size of macros and imports in an ASM block, so put those outside the part." : string.Empty)}\"");
                 }
             }
         }
 
         if (Any)
         {
-            lines.Add(".segment Default");
+            output.Text(".segment Default");
         }
-
-        return string.Join('\n', lines);
     }
 
     /// <summary>Two bitmaps of a part that are at the same place, or null.</summary>
