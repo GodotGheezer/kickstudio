@@ -19,7 +19,7 @@ public sealed class KsbRasterTests : IDisposable
     public KsbRasterTests()
     {
         _project = KickProject.Create(_dir, "raster", ProjectLanguage.KickStudioBasic);
-        ExampleProjectTests.Copy(Path.Combine(ExampleProjectTests.FindExamples(), "alien-dodge", "assets"), Path.Combine(_dir, "assets"));
+        ExampleProjectTests.Copy(Path.Combine(ExampleProjectTests.FindExample("alien-dodge"), "assets"), Path.Combine(_dir, "assets"));
         var map = TileMap.CreateDefault("font.charset.json");
         map.ResizeTiles(4);
         map.ResizeTileShape(2, 2);

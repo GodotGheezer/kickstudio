@@ -628,7 +628,7 @@ move_player:
 - KickStudio looks in the folder of the file with the `INCLUDE`, then in the project folder and the library folders of **Build > Project Options**. A name can have a folder, such as `"lib/enemies.ksb"`.
 - For Kick Assembler source, use `#import "file.asm"` in an `ASM` block.
 
-`examples/moon-cargo` is a game in six files.
+`examples/kickstudio-basic/moon-cargo` is a game in six files.
 
 ## Notes in the program
 

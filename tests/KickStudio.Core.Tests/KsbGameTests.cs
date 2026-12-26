@@ -8,7 +8,7 @@ namespace KickStudio.Core.Tests;
 /// <summary>The game commands of KickStudio BASIC, with the assets of the Alien Dodge sample.</summary>
 public sealed class KsbGameTests
 {
-    private static readonly KickProject Project = KickProject.Load(Path.Combine(ExampleProjectTests.FindExamples(), "alien-dodge"));
+    private static readonly KickProject Project = KickProject.Load(ExampleProjectTests.FindExample("alien-dodge"));
 
     private static KsbConverter.Result Convert(string text) => KsbConverter.Convert(text, Project.EntryPath, KsbAssets.Read(Project));
 

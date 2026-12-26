@@ -20,7 +20,7 @@ public sealed class KsbPartsTests : IDisposable
     public KsbPartsTests()
     {
         _project = KickProject.Create(_dir, "tales", ProjectLanguage.KickStudioBasic);
-        var from = Path.Combine(ExampleProjectTests.FindExamples(), "alien-dodge", "assets");
+        var from = Path.Combine(ExampleProjectTests.FindExample("alien-dodge"), "assets");
         void Copy(string file, string to, Func<string, string>? change = null)
         {
             var text = File.ReadAllText(Path.Combine(from, file));
@@ -467,7 +467,7 @@ public sealed class KsbPartsTests : IDisposable
     [Fact]
     public async Task ASoundCanBeHeld()
     {
-        File.Copy(Path.Combine(ExampleProjectTests.FindExamples(), "alien-dodge", "assets", "effects.sound.json"), Path.Combine(_dir, "assets", "effects.sound.json"));
+        File.Copy(Path.Combine(ExampleProjectTests.FindExample("alien-dodge"), "assets", "effects.sound.json"), Path.Combine(_dir, "assets", "effects.sound.json"));
         await Debug("""
             DIM I AS BYTE
             SOUND SHOOT ON : GOSUB later

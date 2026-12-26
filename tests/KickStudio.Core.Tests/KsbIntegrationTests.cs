@@ -217,7 +217,7 @@ public sealed class KsbIntegrationTests : IDisposable
             MUSIC GAME : VSYNC : MUSIC OFF : SOUND SHOOT : BORDER 2 : BACKGROUND S
 
             """ + string.Concat(Enumerable.Repeat("PRINT \"A LONG PROGRAM\"; W * G + S\n", copies)));
-        ExampleProjectTests.Copy(Path.Combine(ExampleProjectTests.FindExamples(), "alien-dodge", "assets"), Path.Combine(_dir, "assets"));
+        ExampleProjectTests.Copy(Path.Combine(ExampleProjectTests.FindExample("alien-dodge"), "assets"), Path.Combine(_dir, "assets"));
         var result = await builder.BuildAsync(project, cancellationToken: TestContext.Current.CancellationToken);
         Assert.True(result.Success, string.Join('\n', result.Diagnostics) + result.Output);
         Assert.Empty(result.Diagnostics);
@@ -344,7 +344,7 @@ public sealed class KsbIntegrationTests : IDisposable
             I = I + 1
             GOTO loop
             """);
-        ExampleProjectTests.Copy(Path.Combine(ExampleProjectTests.FindExamples(), "alien-dodge", "assets"), Path.Combine(_dir, "assets"));
+        ExampleProjectTests.Copy(Path.Combine(ExampleProjectTests.FindExample("alien-dodge"), "assets"), Path.Combine(_dir, "assets"));
         var build = await builder.BuildAsync(project, cancellationToken: ct);
         Assert.True(build.Success, build.Output);
         ViceSymbols.WriteLabelsOnly(project.ViceSymbolsPath, project.DebugLabelsPath);

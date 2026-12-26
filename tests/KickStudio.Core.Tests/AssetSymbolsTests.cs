@@ -20,7 +20,7 @@ public sealed class AssetSymbolsTests : IDisposable
     [Fact]
     public void SampleGameNamesComeWithValuesCommentsAndTheirAsset()
     {
-        ExampleProjectTests.Copy(Path.Combine(ExampleProjectTests.FindExamples(), "sample-game"), _dir);
+        ExampleProjectTests.Copy(ExampleProjectTests.FindExample("sample-game"), _dir);
         var project = KickProject.Load(_dir);
 
         var symbols = AssetSymbols.For(project).ToDictionary(s => s.Name);
@@ -58,7 +58,7 @@ public sealed class AssetSymbolsTests : IDisposable
     [Fact]
     public void GeneratedIncludesMatchWhatTheBuildWrites()
     {
-        ExampleProjectTests.Copy(Path.Combine(ExampleProjectTests.FindExamples(), "scroll-sample"), _dir);
+        ExampleProjectTests.Copy(ExampleProjectTests.FindExample("scroll-sample"), _dir);
         var project = KickProject.Load(_dir);
 
         var inMemory = AssetPipeline.GenerateIncludes(project);

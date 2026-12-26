@@ -127,7 +127,7 @@ frame:  jsr sound_play
         rts
 ```
 
-Each frame, below the text area, it sorts the sprites by y, shows the first 8, then calls your routine. Raster interrupts move each hardware sprite further down as soon as the sprite 8 places before it in y order has finished. So at most 8 sprites can share a band of 23 lines; a sprite that doesn't fit is left out for that frame. Set `mpx_y` to `MPX_HIDE` to hide a sprite, add `MPX_MULTICOLOR` to its color for multicolor, and set `mpx_screen` to the high byte of the shown screen when it isn't $0400. `examples/sprite-swarm` shows 24 balls with it.
+Each frame, below the text area, it sorts the sprites by y, shows the first 8, then calls your routine. Raster interrupts move each hardware sprite further down as soon as the sprite 8 places before it in y order has finished. So at most 8 sprites can share a band of 23 lines; a sprite that doesn't fit is left out for that frame. Set `mpx_y` to `MPX_HIDE` to hide a sprite, add `MPX_MULTICOLOR` to its color for multicolor, and set `mpx_screen` to the high byte of the shown screen when it isn't $0400. `examples/kick-assembler/sprite-swarm` shows 24 balls with it.
 
 With all 24 sprites on screen the sort can take about 90 lines, so your once-a-frame routine may only start near the top of the next frame. Registers that must change in the border, such as `$d011`, `$d016` and `$d018` for a scroll or a screen switch, go in a second routine that runs first, at line `MPX_BOTTOM`, before the sort:
 

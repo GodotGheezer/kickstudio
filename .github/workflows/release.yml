@@ -107,9 +107,15 @@ jobs:
         run: |
           Remove-Item publish/KickStudio/*.pdb
           New-Item -ItemType Directory publish/KickStudio/examples | Out-Null
-          foreach ($example in Get-ChildItem examples -Directory) {
-            Copy-Item $example.FullName publish/KickStudio/examples -Recurse
-            Remove-Item "publish/KickStudio/examples/$($example.Name)/build" -Recurse -ErrorAction SilentlyContinue
+          # One folder for each language, with the samples in it.
+          foreach ($language in Get-ChildItem examples -Directory) {
+            New-Item -ItemType Directory "publish/KickStudio/examples/$($language.Name)" | Out-Null
+            foreach ($example in Get-ChildItem $language.FullName -Directory) {
+              $to = "publish/KickStudio/examples/$($language.Name)/$($example.Name)"
+              Copy-Item $example.FullName $to -Recurse
+              Remove-Item "$to/build" -Recurse -ErrorAction SilentlyContinue
+              if (-not (Test-Path "$to/kickstudio.json")) { throw "Sample $($language.Name)/$($example.Name) is not in the package" }
+            }
           }
           Copy-Item LICENSE publish/KickStudio/LICENSE.txt
           Copy-Item LICENSE-EXCEPTION.txt publish/KickStudio/LICENSE-EXCEPTION.txt
@@ -142,9 +148,13 @@ jobs:
         run: |
           rm -f publish/KickStudio/*.pdb
           mkdir publish/KickStudio/examples
-          for example in examples/*/; do
-            cp -r "$example" publish/KickStudio/examples/
-            rm -rf "publish/KickStudio/examples/$(basename "$example")/build"
+          # One folder for each language, with the samples in it.
+          for example in examples/*/*/; do
+            example=${example%/}
+            mkdir -p "publish/KickStudio/$(dirname "$example")"
+            cp -r "$example" "publish/KickStudio/$example"
+            rm -rf "publish/KickStudio/$example/build"
+            [ -f "publish/KickStudio/$example/kickstudio.json" ] || { echo "::error::Sample $example is not in the package"; exit 1; }
           done
           cp LICENSE publish/KickStudio/LICENSE.txt
           cp LICENSE-EXCEPTION.txt publish/KickStudio/LICENSE-EXCEPTION.txt
@@ -206,12 +216,14 @@ jobs:
       - name: Samples, license and read-me
         run: |
           mkdir publish/KickStudio/examples
+          # One folder for each language, with the samples in it.
           # No slash after the folder: macOS's cp would copy what is in it, and mix the samples together.
-          for example in examples/*/; do
-            name=$(basename "$example")
-            cp -R "examples/$name" publish/KickStudio/examples/
-            rm -rf "publish/KickStudio/examples/$name/build"
-            [ -f "publish/KickStudio/examples/$name/kickstudio.json" ] || { echo "::error::Sample $name is not in the package"; exit 1; }
+          for example in examples/*/*/; do
+            example=${example%/}
+            mkdir -p "publish/KickStudio/$(dirname "$example")"
+            cp -R "$example" "publish/KickStudio/$(dirname "$example")/"
+            rm -rf "publish/KickStudio/$example/build"
+            [ -f "publish/KickStudio/$example/kickstudio.json" ] || { echo "::error::Sample $example is not in the package"; exit 1; }
           done
           cp LICENSE publish/KickStudio/LICENSE.txt
           cp LICENSE-EXCEPTION.txt publish/KickStudio/LICENSE-EXCEPTION.txt

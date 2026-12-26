@@ -19,7 +19,7 @@ public sealed class KsbSpritesTests : IDisposable
     public KsbSpritesTests()
     {
         _project = KickProject.Create(_dir, "swarm", ProjectLanguage.KickStudioBasic);
-        ExampleProjectTests.Copy(Path.Combine(ExampleProjectTests.FindExamples(), "alien-dodge", "assets"), Path.Combine(_dir, "assets"));
+        ExampleProjectTests.Copy(Path.Combine(ExampleProjectTests.FindExample("alien-dodge"), "assets"), Path.Combine(_dir, "assets"));
     }
 
     public void Dispose()
