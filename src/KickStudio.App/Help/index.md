@@ -23,6 +23,8 @@ Press **F1** anywhere to open this help. In an editor, F1 opens the page for tha
 
 `examples/coin-hills` is a bigger one in KickStudio BASIC: a map that scrolls, a player who runs and jumps, enemies, coins and a status row.
 
+`examples/lighthouse` is a text adventure in KickStudio BASIC: eight pictures that load from an EasyFlash cartridge or a disk, text below them, and saved games.
+
 `examples/helix` is a small demo in KickStudio BASIC: 14 sprites in a turning helix, three color bars drawn with `ON RASTER`, and a tune.
 
 ## Pages

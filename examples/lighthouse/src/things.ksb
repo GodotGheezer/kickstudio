@@ -1,0 +1,25 @@
+' What can be carried, and the state of the game.
+
+' The numbers of the places. A thing can be in one of them, hidden, or carried.
+CONST HIDDEN = 0, BEACH_PLACE = 1, PATH_PLACE = 2, COTTAGE_PLACE = 3, CAVE_PLACE = 4
+CONST YARD_PLACE = 5, HALL_PLACE = 6, LAMP_PLACE = 7, TITLE_PLACE = 8, CARRIED = 99
+
+' The numbers of the words, as in the DATA lines of main.ksb.
+CONST GO = 1
+CONST NORTH = 50, SOUTH = 51, EAST = 52, WEST = 53, UPWARD = 54, DOWNWARD = 55, INSIDE = 56, OUTSIDE = 57
+CONST FIRST_THING = 61, LANTERN = 61, LETTER = 62, ROPE = 63, KEY = 64, OIL = 65, HANDLE = 66, LAST_THING = 66
+CONST BOAT = 70, POOL = 71, WELL = 72, DOOR = 73, CLOCKWORK = 74, BIG_LAMP = 75, JUG = 76, BOOKS = 77, HEARTH = 78, SIGN = 79
+CONST OCEAN = 80, WINDOW = 81, CLOCK = 82, TOWER = 83, STAIRS = 84, CAVERN = 85, HOUSE = 86, TABLE = 87, TRAIL = 88
+
+' Where the player and the things are.
+DIM PLACE AS BYTE, MOVES AS WORD, WHERE(5) AS BYTE
+
+' What has been done: 1 for yes, 0 for no.
+DIM DONE(4) AS BYTE
+CONST LANTERN_LIT = 0, DOOR_OPEN = 1, CLOCKWORK_RUNS = 2, TANK_FULL = 3, LAMP_LIT = 4
+
+' 1 when the game has ended.
+DIM OVER AS BYTE
+
+' The ship is there after so many moves.
+CONST SHIP_ARRIVES = 150

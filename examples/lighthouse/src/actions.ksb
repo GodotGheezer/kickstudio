@@ -1,0 +1,306 @@
+' What each command does. VERB and NOUN are the numbers of the words that were typed.
+
+DIM CARRIES AS BYTE, HERE AS BYTE, WAITING AS BYTE
+
+new_game:
+  RESTORE thing_data
+  FOR I = 0 TO 5 : READ THING$(I) : NEXT
+  GOSUB read_exits
+  FOR I = 0 TO 5 : WHERE(I) = HIDDEN : NEXT
+  FOR I = 0 TO 4 : DONE(I) = 0 : NEXT
+  WHERE(LANTERN - FIRST_THING) = COTTAGE_PLACE
+  WHERE(LETTER - FIRST_THING) = COTTAGE_PLACE
+  PLACE = BEACH_PLACE : MOVES = 0 : OVER = 0
+  RETURN
+
+do_it:
+  WAITING = 0
+  CARRIES = 0 : HERE = 0
+  IF NOUN >= FIRST_THING AND NOUN <= LAST_THING THEN
+    IF WHERE(NOUN - FIRST_THING) = CARRIED THEN CARRIES = 1 : HERE = 1
+    IF WHERE(NOUN - FIRST_THING) = PLACE THEN HERE = 1
+  END IF
+  GOSUB check_light
+  ON VERB GOSUB go_there, look, examine, take, drop, inventory, light_it, tie_it, open_it, wind_it, fill_it, use_it, save_it, load_it, help, music_switch, quit_game, wait_a_while
+  IF WAITING = 0 OR OVER THEN RETURN
+
+  ' Something was done, so time goes by.
+  MOVES = MOVES + 1
+  GOSUB print_moves
+  IF DONE(LAMP_LIT) AND DONE(CLOCKWORK_RUNS) THEN GOTO won
+  IF MOVES = 70 THEN S$ = "It is past midnight, and the wind gets stronger." : GOSUB say
+  IF MOVES = 110 THEN S$ = "Far out you see a small light. The ship!" : GOSUB say
+  IF MOVES = 140 THEN S$ = "The ship is close to the rocks now!" : GOSUB say
+  IF MOVES >= SHIP_ARRIVES THEN GOTO lost
+  RETURN
+
+won:
+  OVER = 1
+  P = TITLE_PLACE : GOSUB show_picture
+  SOUND WIN
+  GOSUB clear_text
+  S$ = "The light is back" : GOSUB print_name
+  S$ = "The lens begins to turn, and a long beam sweeps over the sea. Out there a ship blows its horn, and slowly turns away from the rocks. Well done, keeper!" : GOSUB say
+  RETURN
+
+lost:
+  OVER = 1
+  SOUND THUNDER
+  GOSUB next_line
+  S$ = "Wood breaks on rock, somewhere in the dark. The ship came too early, or the light too late." : GOSUB say
+  RETURN
+
+' Going. A thing can name the way too, such as "enter cave".
+go_there:
+  IF NOUN = CAVERN OR NOUN = HOUSE THEN NOUN = INSIDE
+  IF NOUN = TOWER OR NOUN = DOOR THEN
+    NOUN = NORTH : IF PLACE = HALL_PLACE THEN NOUN = SOUTH
+  END IF
+  IF NOUN = STAIRS THEN
+    NOUN = UPWARD : IF PLACE = LAMP_PLACE THEN NOUN = DOWNWARD
+  END IF
+  IF NOUN = TRAIL THEN
+    NOUN = NORTH : IF PLACE = YARD_PLACE THEN NOUN = SOUTH
+    IF PLACE = COTTAGE_PLACE THEN NOUN = WEST
+  END IF
+  IF NOUN < NORTH OR NOUN > OUTSIDE THEN S$ = "Go where?" : GOTO say
+  P = EXITS(PLACE, NOUN - NORTH)
+  IF P = 0 THEN S$ = "You can't go that way." : GOTO say
+  WAITING = 1
+  IF P = HALL_PLACE AND PLACE = YARD_PLACE AND DONE(DOOR_OPEN) = 0 THEN S$ = "The door is locked." : GOTO say
+  PLACE = P
+  SOUND STEPS
+  GOTO enter_place
+
+look:
+  IF NOUN <> 0 THEN GOTO examine
+  WAITING = 1
+  GOTO enter_place
+
+take:
+  IF NOUN = 0 THEN S$ = "Take what?" : GOTO say
+  IF CARRIES THEN S$ = "You have it already." : GOTO say
+  IF DARK THEN GOTO too_dark
+  IF NOUN > LAST_THING THEN S$ = "You leave it where it is." : GOTO say
+  IF HERE = 0 THEN GOTO not_here
+  WHERE(NOUN - FIRST_THING) = CARRIED
+  WAITING = 1
+  SOUND TAKE
+  S$ = "Taken." : GOTO say
+
+drop:
+  IF CARRIES = 0 THEN S$ = "You don't have that." : GOTO say
+  WHERE(NOUN - FIRST_THING) = PLACE
+  WAITING = 1
+  S$ = "Dropped." : GOSUB say
+  RETURN
+
+inventory:
+  T$ = "You carry "
+  LIST_PLACE = CARRIED
+  GOSUB join_things
+  IF FOUND = 0 THEN T$ = "You carry nothing"
+  S$ = T$ + "." : GOTO say
+
+too_dark:
+  S$ = "It is too dark for that." : GOTO say
+
+not_here:
+  S$ = "You don't see that here." : GOTO say
+
+nothing_special:
+  S$ = "You see nothing special." : GOTO say
+
+' Looking closely. This is where the hidden things turn up.
+examine:
+  IF NOUN = 0 THEN S$ = "Examine what?" : GOTO say
+  IF DARK AND CARRIES = 0 THEN GOTO too_dark
+  WAITING = 1
+  IF NOUN <= OUTSIDE THEN GOTO nothing_special
+  IF NOUN <= LAST_THING THEN
+    IF HERE = 0 THEN GOTO not_here
+    ON NOUN - FIRST_THING + 1 GOTO see_lantern, see_letter, see_rope, see_key, see_oil, see_handle
+  END IF
+  IF NOUN = OCEAN THEN S$ = "Black waves, all the way to the sky." : GOTO say
+  ON PLACE GOTO see_on_beach, see_on_path, see_in_cottage, see_in_cave, see_in_yard, see_in_hall, see_in_lamp_room
+
+see_lantern:
+  S$ = "An old storm lantern with a little oil in it." : GOSUB say
+  IF DONE(LANTERN_LIT) THEN S$ = "It burns with a small flame."
+  IF DONE(LANTERN_LIT) = 0 THEN S$ = "It isn't lit."
+  GOTO say
+see_letter:
+  S$ = "My leg is broken, and the doctor came for me. Somebody must light the lamp! The sea took my key and hid it in a pool. The oil hangs where it stays cool. The handle for the clockwork is behind my books." : GOTO say
+see_rope:
+  S$ = "Long and strong, with an iron hook at its end." : GOTO say
+see_key:
+  S$ = "A big brass key, green from the sea." : GOTO say
+see_oil:
+  S$ = "A full can of lamp oil." : GOTO say
+see_handle:
+  S$ = "An iron handle with a square end. It fits on something that has to be wound." : GOTO say
+
+see_on_beach:
+  IF NOUN = CAVERN THEN S$ = "The cave is pitch black inside." : GOTO say
+  IF NOUN = TOWER THEN S$ = "It is dark. That is why you are here." : GOTO say
+  IF NOUN <> BOAT THEN GOTO nothing_special
+  S$ = "Two oars and a puddle of water." : GOSUB say
+  I = ROPE - FIRST_THING
+  IF WHERE(I) = HIDDEN THEN WHERE(I) = PLACE : S$ = "Below the seat you find a rope." : GOTO say
+  RETURN
+
+see_on_path:
+  IF NOUN = SIGN THEN S$ = "The sign says: lighthouse north, cottage east. Mind the edge." : GOTO say
+  IF NOUN = HOUSE THEN S$ = "There is light in its window." : GOTO say
+  IF NOUN = TOWER THEN S$ = "A red and white tower. The lamp at its top is dark." : GOTO say
+  GOTO nothing_special
+
+see_in_cottage:
+  IF NOUN = HEARTH THEN S$ = "A good fire. It could light other things too." : GOTO say
+  IF NOUN = WINDOW THEN S$ = "Rain runs down the glass." : GOTO say
+  IF NOUN = CLOCK THEN S$ = "The clock ticks. Time doesn't wait for you." : GOTO say
+  IF NOUN = JUG THEN S$ = "A blue jug. It is empty." : GOTO say
+  IF NOUN = TABLE THEN S$ = "The keeper sat here to write." : GOTO say
+  IF NOUN <> BOOKS THEN GOTO nothing_special
+  S$ = "Books about the sea, the stars and clocks." : GOSUB say
+  I = HANDLE - FIRST_THING
+  IF WHERE(I) = HIDDEN THEN WHERE(I) = PLACE : S$ = "Behind them is an iron handle!" : GOTO say
+  RETURN
+
+see_in_cave:
+  IF NOUN <> POOL THEN GOTO nothing_special
+  S$ = "The water is clear, and not deep." : GOSUB say
+  I = KEY - FIRST_THING
+  IF WHERE(I) = HIDDEN THEN WHERE(I) = PLACE : S$ = "Something shines at the bottom: a brass key!" : GOTO say
+  RETURN
+
+see_in_yard:
+  IF NOUN = DOOR THEN
+    IF DONE(DOOR_OPEN) THEN S$ = "The door is open." ELSE S$ = "Thick wood and a brass lock. It is locked."
+    GOTO say
+  END IF
+  IF NOUN = TOWER THEN S$ = "The lamp at the top is dark." : GOTO say
+  IF NOUN <> WELL THEN GOTO nothing_special
+  IF WHERE(OIL - FIRST_THING) <> HIDDEN THEN S$ = "It is deep, and now it is empty." : GOTO say
+  S$ = "Far down, a can hangs from a nail. You can't reach it with your arm." : GOTO say
+
+see_in_hall:
+  IF NOUN <> CLOCKWORK THEN GOTO nothing_special
+  IF DONE(CLOCKWORK_RUNS) THEN S$ = "The wheels turn, and a heavy weight sinks slowly." : GOTO say
+  S$ = "A weight on a chain drives the wheels, but it is all the way down. Beside them is a square hole for a handle." : GOTO say
+
+see_in_lamp_room:
+  IF NOUN <> BIG_LAMP THEN GOTO nothing_special
+  S$ = "A burner inside a lens as tall as you." : GOSUB say
+  IF DONE(TANK_FULL) = 0 THEN S$ = "Its tank is empty." : GOTO say
+  IF DONE(LAMP_LIT) THEN S$ = "It burns, but it stands still." ELSE S$ = "Its tank is full."
+  GOTO say
+
+light_it:
+  IF NOUN = 0 THEN S$ = "Light what?" : GOTO say
+  IF NOUN = BIG_LAMP AND PLACE = LAMP_PLACE THEN GOTO light_lamp
+  IF NOUN = BIG_LAMP THEN NOUN = LANTERN
+  IF NOUN <> LANTERN THEN S$ = "That is a bad idea." : GOTO say
+  IF WHERE(LANTERN - FIRST_THING) <> CARRIED THEN S$ = "You don't have a lantern." : GOTO say
+  IF DONE(LANTERN_LIT) THEN S$ = "It burns already." : GOTO say
+  IF PLACE <> COTTAGE_PLACE THEN S$ = "You have nothing here to light it with. A fire would do." : GOTO say
+  DONE(LANTERN_LIT) = 1
+  WAITING = 1
+  SOUND TAKE
+  S$ = "You light the lantern at the fire." : GOTO say
+
+light_lamp:
+  IF DONE(LAMP_LIT) THEN S$ = "It burns already." : GOTO say
+  IF DONE(TANK_FULL) = 0 THEN S$ = "There is no oil in its tank." : GOTO say
+  IF DONE(LANTERN_LIT) = 0 OR WHERE(LANTERN - FIRST_THING) <> CARRIED THEN S$ = "You need a flame for that." : GOTO say
+  DONE(LAMP_LIT) = 1
+  WAITING = 1
+  SOUND TAKE
+  S$ = "You hold your lantern to the burner, and the lamp fills the room with light." : GOSUB say
+  IF DONE(CLOCKWORK_RUNS) = 0 THEN S$ = "But it stands still. From the sea it could be any window. Something has to turn it." : GOSUB say
+  RETURN
+
+tie_it:
+  IF WHERE(ROPE - FIRST_THING) <> CARRIED THEN S$ = "You have no rope." : GOTO say
+  IF PLACE <> YARD_PLACE OR WHERE(OIL - FIRST_THING) <> HIDDEN THEN S$ = "That is no use here." : GOTO say
+  WHERE(OIL - FIRST_THING) = PLACE
+  WAITING = 1
+  SOUND TAKE
+  S$ = "You let the rope down into the well. The hook catches something, and you pull up a can of oil!" : GOTO say
+
+open_it:
+  IF NOUN = KEY THEN NOUN = DOOR
+  IF NOUN <> DOOR OR PLACE <> YARD_PLACE THEN S$ = "You can't open that." : GOTO say
+  IF DONE(DOOR_OPEN) THEN S$ = "It is open." : GOTO say
+  IF WHERE(KEY - FIRST_THING) <> CARRIED THEN S$ = "It is locked, and you have no key." : GOTO say
+  DONE(DOOR_OPEN) = 1
+  WAITING = 1
+  SOUND DOOR
+  S$ = "The key turns, and the door swings open." : GOTO say
+
+wind_it:
+  IF PLACE <> HALL_PLACE THEN S$ = "There is nothing to wind here." : GOTO say
+  IF DONE(CLOCKWORK_RUNS) THEN S$ = "It is running." : GOTO say
+  IF WHERE(HANDLE - FIRST_THING) <> CARRIED THEN S$ = "There is only a square hole. You need a handle." : GOTO say
+  DONE(CLOCKWORK_RUNS) = 1
+  WAITING = 1
+  SOUND DOOR
+  S$ = "You wind until the weight is at the top. The wheels begin to turn." : GOTO say
+
+fill_it:
+  IF WHERE(OIL - FIRST_THING) <> CARRIED THEN S$ = "You have no oil." : GOTO say
+  IF PLACE <> LAMP_PLACE THEN S$ = "Keep the oil for the great lamp." : GOTO say
+  DONE(TANK_FULL) = 1
+  WHERE(OIL - FIRST_THING) = 100        ' gone, which isn't the same as hidden
+  WAITING = 1
+  SOUND TAKE
+  S$ = "You pour all of the oil into the tank." : GOTO say
+
+' "Use" and "put" stand for what the thing is made for.
+use_it:
+  IF NOUN = LANTERN AND PLACE = LAMP_PLACE THEN NOUN = BIG_LAMP
+  IF NOUN = LANTERN OR NOUN = BIG_LAMP THEN GOTO light_it
+  IF NOUN = LETTER THEN GOTO examine
+  IF NOUN = ROPE THEN GOTO tie_it
+  IF NOUN = KEY THEN GOTO open_it
+  IF NOUN = OIL THEN GOTO fill_it
+  IF NOUN = HANDLE OR NOUN = CLOCKWORK THEN GOTO wind_it
+  S$ = "How?" : GOTO say
+
+save_it:
+  S$ = "Saving..." : GOSUB say
+  SAVE GAME PLACE, MOVES, WHERE(), DONE()
+  IF ST = 0 THEN S$ = "Done." ELSE S$ = "The game could not be saved."
+  GOTO say
+
+load_it:
+  GOSUB load_game
+  RETURN
+
+' LOADED is 1 when it worked. ST itself changes again when the picture loads.
+DIM LOADED AS BYTE
+load_game:
+  LOAD GAME PLACE, MOVES, WHERE(), DONE()
+  LOADED = 0
+  IF ST = 0 THEN LOADED = 1 : GOTO enter_place
+  GOSUB clear_text
+  S$ = "There is no saved game." : IF ST = 128 THEN S$ = "The saved game can't be read."
+  GOSUB say
+  RETURN
+
+help:
+  S$ = "Type a direction, or one or two words, such as TAKE ROPE. You can GO, LOOK, EXAMINE, TAKE, DROP, LIGHT, OPEN, TIE, WIND, FILL and WAIT. INVENTORY tells what you carry. SAVE and LOAD keep your game. MUSIC turns the tune on and off." : GOTO say
+
+DIM SILENT AS BYTE
+music_switch:
+  SILENT = 1 - SILENT
+  IF SILENT THEN MUSIC OFF ELSE MUSIC STORMY
+  S$ = "Done." : GOTO say
+
+quit_game:
+  OVER = 1
+  S$ = "You row home through the rain." : GOTO say
+
+wait_a_while:
+  WAITING = 1
+  S$ = "Time goes by." : GOTO say

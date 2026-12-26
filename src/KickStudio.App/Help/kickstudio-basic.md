@@ -390,6 +390,8 @@ MUSIC WOLF_SONG.MAIN
 - Bitmaps in different parts can have the same address, such as $e000. See [Memory](#memory).
 - Sound effects, `DATA` and functions made with `DEF FN` always stay in memory. So does your code, unless you put it in a part too.
 
+`examples/lighthouse` has eight bitmaps in parts, for an EasyFlash and for a disk.
+
 ### Code in parts
 
 Code between `PART WOLF` and `END PART`, each on a line of its own, is only in memory while the part `WOLF` is, with the texts it prints.

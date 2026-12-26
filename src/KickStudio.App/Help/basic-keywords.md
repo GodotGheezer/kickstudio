@@ -262,7 +262,7 @@ Set the color of the border and of the screen behind the characters. The colors 
 
 `DATA item, ...`, `READ variable, ...`, `RESTORE [label]`
 
-`DATA` has numbers and texts that belong to the program. `READ` puts the next ones in variables, in the order in which they stand in the program, whatever lines are between them. A text needs quotes only if it has a comma, a colon or spaces at its ends. `DATA` lines do nothing by themselves, so they can stand anywhere.
+`DATA` has numbers and texts that belong to the program. `READ` puts the next ones in variables, in the order in which they stand in the program, whatever lines are between them. A text needs quotes only if it has a comma, a colon or spaces at its ends. A word that is also the name of a `CONST` stands for its value, so put it in quotes when you mean the word. `DATA` lines do nothing by themselves, so they can stand anywhere.
 
 `RESTORE` begins with the first `DATA` again, or with the first one after a label. Reading past the last item ends the program with `?OUT OF DATA`.
 

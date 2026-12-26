@@ -68,6 +68,24 @@ public sealed class KsbRasterTests : IDisposable
         Assert.Contains("rt_raster_list_line: .fill 4, 0", text);
     }
 
+    // The interrupt at the end of a frame can come late while the disk drive works. The next one then comes while the player
+    // still runs, and starting it again in the middle of its work made it write to other memory.
+    [Theory]
+    [InlineData("ON RASTER 100 GOSUB bars", true)]
+    [InlineData("DRAW LEVEL : SCROLL 8", true)]
+    [InlineData("DIM SPRITE(15) : SPRITE 9, SPRITES.SHIP_BODY, 100, 100 : VSYNC", true)]
+    [InlineData("VSYNC", false)]
+    public void MusicDoesNotInterruptItself(string command, bool guarded)
+    {
+        var result = Convert($"MUSIC GAME\n{command}\nEND\nbars: BORDER 2 : RETURN");
+        Assert.Empty(result.Diagnostics);
+        var text = result.Output!.Text;
+        const string Guard = "inc rt_playing\n        jsr sound_play\n        dec rt_playing\n!:      rts";
+        Assert.Equal(guarded, text.Contains(Guard, StringComparison.Ordinal));
+        Assert.Equal(guarded, text.Contains("rt_playing: .fill 1, 0", StringComparison.Ordinal));
+        Assert.Contains("jsr sound_play", text);
+    }
+
     [Fact]
     public void OtherProgramsDoWithoutIt()
     {
