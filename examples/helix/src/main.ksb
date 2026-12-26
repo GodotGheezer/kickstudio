@@ -1,24 +1,24 @@
-' Helix: 24 sprites, raster bars and music in KickStudio BASIC.
+' Helix: 14 sprites, raster bars and music in KickStudio BASIC.
 CONST FIRST_ROW = 64                ' the y of the highest balls
-CONST ROW_HEIGHT = 14
+CONST ROW_HEIGHT = 22
+CONST LAST_BALL = 13
 CONST TITLE_COLORS = $D800          ' the color memory of the title's row
 
-DIM SPRITE(23)
-DIM I AS BYTE, T AS BYTE, TURN AS BYTE, TWIST AS BYTE, TWISTING AS BYTE, A AS BYTE, Y AS BYTE, SHINE AS BYTE
+DIM SPRITE(LAST_BALL)
+DIM I AS BYTE, T AS BYTE, TURN AS BYTE, A AS BYTE, Y AS BYTE, SHINE AS BYTE
 DIM WAVE(255) AS BYTE, X(255) AS BYTE, DEPTH(255) AS BYTE, LOWER(255) AS BYTE
 
 BORDER 0 : BACKGROUND 0
 PRINT "{clr}{blue}";
 PRINT AT 4, 0; "K I C K S T U D I O   B A S I C";
-PRINT AT 3, 24; "24 SPRITES, 3 RASTER BARS, 1 TUNE";
+PRINT AT 3, 24; "14 SPRITES, 3 RASTER BARS, 1 TUNE";
 GOSUB make_tables
 MUSIC HELIX
 
 frame:
   VSYNC
   T = T + 1
-  GOSUB move_bars
-  GOSUB move_shine
+  ON (T AND 3) + 1 GOSUB move_red, move_green, move_blue, move_shine
   GOSUB move_balls
   GOTO frame
 
@@ -38,32 +38,29 @@ make_tables:
   NEXT
   RETURN
 
-' Two balls in each of 12 rows, on opposite sides. The angle from row to row changes, so the helix winds and unwinds.
-' Moving all 24 takes longer than a frame, so the blue ones and the gold ones take turns.
+' Two balls in each row, on opposite sides. The angle from row to row changes, so the helix winds and unwinds.
+' Angles are in 256ths here. In whole steps, a change of the twist would make the balls at the bottom jump.
+DIM ANGLE AS WORD, TWIST AS WORD, TWISTING AS BYTE
 move_balls:
-  TWIST = WAVE(TWISTING) / 8
+  TURN = TURN + 2
+  TWIST = WAVE(TWISTING) * 24
+  IF T AND 1 THEN TWISTING = TWISTING + 1
+  TWIST = TWIST + WAVE(TWISTING) * 24         ' halfway between two angles in every other frame
+  ANGLE = TURN * 256
   Y = FIRST_ROW
-  ' The ball at the back is one line lower. Of two sprites, the higher one covers the other.
-  IF T AND 1 THEN
-    A = TURN
-    FOR I = 0 TO 22 STEP 2
-      SPRITE I, BALLS.BLUE(DEPTH(A)), X(A), Y + LOWER(A)
-      A = A + TWIST : Y = Y + ROW_HEIGHT
-    NEXT
-  ELSE
-    A = TURN + 128
-    FOR I = 1 TO 23 STEP 2
-      SPRITE I, BALLS.GOLD(DEPTH(A)), X(A), Y + LOWER(A)
-      A = A + TWIST : Y = Y + ROW_HEIGHT
-    NEXT
-    TURN = TURN + 3
-    TWISTING = TWISTING + 1
-  END IF
+  FOR I = 0 TO LAST_BALL STEP 2
+    A = ANGLE / 256
+    ' The ball at the back is one line lower. Of two sprites, the higher one covers the other.
+    SPRITE I, BALLS.BLUE(DEPTH(A)), X(A), Y + LOWER(A)
+    A = A + 128
+    SPRITE I + 1, BALLS.GOLD(DEPTH(A)), X(A), Y + LOWER(A)
+    ANGLE = ANGLE + TWIST
+    Y = Y + ROW_HEIGHT
+  NEXT
   RETURN
 
 ' A light runs along the title.
 move_shine:
-  IF (T AND 1) = 0 THEN RETURN
   SHINE = SHINE + 1
   IF SHINE > 60 THEN SHINE = 0
   IF SHINE < 40 THEN POKE TITLE_COLORS + SHINE, 1
@@ -72,28 +69,18 @@ move_shine:
   IF SHINE > 4 AND SHINE < 45 THEN POKE TITLE_COLORS + SHINE - 5, 6
   RETURN
 
-' The bars stay 48 lines or more apart. Sprites are used again further down between them, and that has to wait for a bar.
-' They move slowly, so one of them in each frame is enough.
-DIM BAR AS BYTE, SWAY AS BYTE, PHASE AS BYTE
-move_bars:
-  IF T AND 1 THEN
-    ON RASTER SWAY + 56 + WAVE(PHASE + T AND 255) / 32 GOSUB green_bar
-  ELSE
-    IF T AND 2 THEN
-      PHASE = PHASE + 3
-      SWAY = 70 + WAVE(PHASE) / 8
-      ON RASTER SWAY + WAVE(T) / 32 GOSUB red_bar
-    ELSE
-      ON RASTER SWAY + 112 + WAVE(T + 90 AND 255) / 32 GOSUB blue_bar
-    END IF
-  END IF
-  RETURN
+' The bars follow each other up and down, 46 lines or more apart. Sprites are used again further down between them, and
+' that has to wait for a bar. They never move more than a line in four frames, so they take turns with the light.
+DIM BAR AS BYTE
+move_red:   ON RASTER 70 + WAVE(T) / 8 GOSUB red_bar : RETURN
+move_green: ON RASTER 126 + WAVE(T - 30 AND 255) / 8 GOSUB green_bar : RETURN
+move_blue:  ON RASTER 182 + WAVE(T - 60 AND 255) / 8 GOSUB blue_bar : RETURN
 
 red_bar:   BAR = 0 : GOSUB paint_bar : RETURN
-green_bar: BAR = 10 : GOSUB paint_bar : RETURN
-blue_bar:  BAR = 20 : GOSUB paint_bar : RETURN
+green_bar: BAR = 7 : GOSUB paint_bar : RETURN
+blue_bar:  BAR = 14 : GOSUB paint_bar : RETURN
 
-' A new background color in each of 10 lines has to be fast, so this is assembly code.
+' A new background color in each of 7 lines has to be fast, so this is assembly code.
 paint_bar:
   ASM
         ldy var_bar
@@ -111,7 +98,7 @@ paint_bar:
 
 ASM
   bar_colors:
-        .byte 9, 2, 8, 7, 1, 7, 8, 2, 9, 0
-        .byte 11, 5, 3, 13, 1, 13, 3, 5, 11, 0
-        .byte 6, 4, 14, 3, 1, 3, 14, 4, 6, 0
+        .byte 2, 8, 7, 1, 7, 8, 0
+        .byte 5, 3, 13, 1, 13, 5, 0
+        .byte 4, 14, 3, 1, 3, 14, 0
 END ASM
