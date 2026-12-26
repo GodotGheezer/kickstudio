@@ -147,7 +147,7 @@ public sealed class SoundGeneratorPanel : UserControl
         }
     }
 
-    /// <summary>Takes the chosen try off the list and chooses its neighbour, without playing it.</summary>
+    /// <summary>Takes the chosen try off the list and chooses its neighbor, without playing it.</summary>
     internal void Remove()
     {
         var at = _list.SelectedIndex;

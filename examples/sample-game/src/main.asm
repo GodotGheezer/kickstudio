@@ -1,8 +1,8 @@
 // Nebula Guard: KickStudio's sample game.
 //
 // A one-screen shooter built only from KickStudio assets and the labels the build generates for them:
-//   assets/title.bitmap.json     title picture (multicolour bitmap at $6000)      title_show()
-//   assets/font.charset.json     multicolour charset with the C64 font in 0-63    FONT_D018, FONT_MC1 ...
+//   assets/title.bitmap.json     title picture (multicolor bitmap at $6000)      title_show()
+//   assets/font.charset.json     multicolor charset with the C64 font in 0-63    FONT_D018, FONT_MC1 ...
 //   assets/playfield.map.json    2x2 tiles, 20x12 map: stars, a planet, a city    playfield_draw()
 //   assets/sprites.sprites.json  the ship (an object of two stacked layers),      sprites_ship_*, sprites_alien_fly_frames,
 //                                aliens, explosions, the shot and the bomb        sprites_boom_frames, SPRITES_SHOT_POINTER ...
@@ -21,7 +21,7 @@
 
 // Hardware sprites
 .label SPR_OUTLINE = 0          // ship, front layer (hires outline)
-.label SPR_BODY    = 1          // ship, back layer (multicolour body); also the ship's explosion
+.label SPR_BODY    = 1          // ship, back layer (multicolor body); also the ship's explosion
 .label SPR_SHOT    = 2
 .label SPR_BOMB    = 3
 .label SPR_ALIEN   = 4          // aliens use sprites 4-7
@@ -68,7 +68,7 @@ title:
         sta $d020
         lda #$0b
         sta $d011               // blank the screen while the picture is copied
-        title_show()            // colours, VIC bank 1, bitmap mode
+        title_show()            // colors, VIC bank 1, bitmap mode
         lda #SUBTUNE_TITLE
         jsr music_start
         jsr wait_release
@@ -105,7 +105,7 @@ new_game:
         sta $dd00
         lda #$10 | FONT_D018    // screen at $0400, the game charset
         sta $d018
-        lda #$18                // multicolour text, 40 columns
+        lda #$18                // multicolor text, 40 columns
         sta $d016
         lda #0
         sta $d020
@@ -119,7 +119,7 @@ new_game:
         sta $d025
         lda #SPRITES_MC2
         sta $d026
-        lda #SPRITES_SHIP_MULTICOLOR | %11110000   // ship body and the aliens are multicolour
+        lda #SPRITES_SHIP_MULTICOLOR | %11110000   // ship body and the aliens are multicolor
         sta $d01c
         lda #0
         sta $d017
@@ -182,7 +182,7 @@ new_ship:
         sta alien_timer, x      // they come in one by one
         dex
         bpl !-
-        // Ship parts: pointer and colour from the object tables, front layer first.
+        // Ship parts: pointer and color from the object tables, front layer first.
         ldx #SPRITES_SHIP_SPRITES - 1
 !:      lda sprites_ship_pointers, x
         sta SCREEN + $3f8 + SPR_OUTLINE, x
@@ -494,7 +494,7 @@ add_score:
 !:      rts
 
 // ---------------------------------------------------------------------------------------------------------------
-// Writes every sprite's pointer, colour and position from the game state.
+// Writes every sprite's pointer, color and position from the game state.
 show_sprites:
         lda #0
         sta msb

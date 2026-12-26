@@ -4,9 +4,9 @@ namespace KickStudio.Core.Tests;
 
 public sealed class PictureImporterTests
 {
-    private static int Argb(byte colour) => unchecked((int)(0xff000000 | C64Palette.Rgb[colour]));
+    private static int Argb(byte color) => unchecked((int)(0xff000000 | C64Palette.Rgb[color]));
 
-    /// <summary>Draws sprites side by side as a PNG would hold them (transparent background, multicolour pixels doubled).</summary>
+    /// <summary>Draws sprites side by side as a PNG would hold them (transparent background, multicolor pixels doubled).</summary>
     private static int[] Render(SpriteSheet sheet, IReadOnlyList<Sprite> sprites, out int width)
     {
         width = sprites.Count * Sprite.Width;
@@ -19,7 +19,7 @@ public sealed class PictureImporterTests
                 for (var x = 0; x < Sprite.Width; x++)
                 {
                     var v = s.GetPixel(s.Multicolor ? x / 2 : x, y);
-                    pixels[(y * width) + (i * Sprite.Width) + x] = v == 0 ? 0 : Argb(SpriteSheet.ColourOf(sheet, s, v));
+                    pixels[(y * width) + (i * Sprite.Width) + x] = v == 0 ? 0 : Argb(SpriteSheet.ColorOf(sheet, s, v));
                 }
             }
         }
@@ -51,7 +51,7 @@ public sealed class PictureImporterTests
         Assert.Equal(hires.Data, sheet.Sprites[0].Data);
         Assert.True(sheet.Sprites[1].Multicolor);
 
-        // Same colours on screen, whichever of its three colours each register got.
+        // Same colors on screen, whichever of its three colors each register got.
         var again = Render(sheet, sheet.Sprites, out _);
         Assert.Equal(pixels, again);
         Assert.Equal("ship0", sheet.Sprites[0].Name);
@@ -69,7 +69,7 @@ public sealed class PictureImporterTests
     }
 
     [Fact]
-    public void EmptyCellsAddNoSpritesAndOpaquePicturesUseTheirCornerColour()
+    public void EmptyCellsAddNoSpritesAndOpaquePicturesUseTheirCornerColor()
     {
         // Blue background, one white dot in the second sprite.
         var width = 48;
@@ -90,7 +90,7 @@ public sealed class PictureImporterTests
         var set = new CharSet { Mode = CharSetMode.Multicolor, BackgroundColor = 0 };
         set.Resize(16);
 
-        // Char 0: a hires white line. Char 1: multicolour stripes of grey, purple and light grey, 2 pixels wide.
+        // Char 0: a hires white line. Char 1: multicolor stripes of gray, purple and light gray, 2 pixels wide.
         var pixels = new int[16 * 8];
         for (var x = 0; x < 8; x++)
         {
@@ -110,7 +110,7 @@ public sealed class PictureImporterTests
         Assert.Equal(1, set.Colors[14]);                  // hires white
         Assert.Equal(0xff, set.GetChar(14)[3]);
         Assert.True(set.IsMulticolorChar(15));
-        Assert.Equal(8 | 4, set.Colors[15]);              // purple is the char's own colour (0-7)
+        Assert.Equal(8 | 4, set.Colors[15]);              // purple is the char's own color (0-7)
         Assert.Equal(new byte[] { 12, 15 }.Order(), new[] { set.MultiColor1, set.MultiColor2 }.Order());
 
         // Past the end: the charset grows up to 256 chars.
@@ -119,22 +119,22 @@ public sealed class PictureImporterTests
     }
 
     [Fact]
-    public void LockedPaintOnlyUsesTheCellsColours()
+    public void LockedPaintOnlyUsesTheCellsColors()
     {
         var bitmap = C64Bitmap.CreateDefault(BitmapMode.Hires);
         bitmap.Paint(0, 0, 2, out _);
-        Assert.False(bitmap.PaintLocked(2, 0, 7, out var changed));   // a third colour would recolour the cell
+        Assert.False(bitmap.PaintLocked(2, 0, 7, out var changed));   // a third color would recolor the cell
         Assert.False(changed);
         Assert.True(bitmap.PaintLocked(2, 0, 2, out changed));
         Assert.True(changed);
         Assert.Equal(2, bitmap.GetColor(0, 0));
         Assert.Equal(2, bitmap.GetColor(2, 0));
 
-        // A locked fill paints only cells that already show the colour.
+        // A locked fill paints only cells that already show the color.
         var fill = C64Bitmap.CreateDefault(BitmapMode.Hires);
         var first = fill.GetColor(0, 0);
         fill.Paint(0, 0, 3, out _);
-        fill.Paint(0, 0, first, out _);  // cell 0 now knows colour 3, cell 1 doesn't
+        fill.Paint(0, 0, first, out _);  // cell 0 now knows color 3, cell 1 doesn't
         Assert.Equal(1, fill.Fill(0, 0, 3, locked: true) > 0 ? 1 : 0);
         Assert.Equal(3, fill.GetColor(7, 7));
         Assert.Equal(first, fill.GetColor(8, 0));

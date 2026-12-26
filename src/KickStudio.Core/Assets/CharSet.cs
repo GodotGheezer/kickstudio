@@ -5,17 +5,17 @@ namespace KickStudio.Core.Assets;
 
 public enum CharSetMode
 {
-    /// <summary>8x8, one colour per char from colour RAM.</summary>
+    /// <summary>8x8, one color per char from color RAM.</summary>
     Hires,
 
-    /// <summary>Chars whose colour RAM value is 8-15 show as 4x8 double-wide pixels with 4 colours.</summary>
+    /// <summary>Chars whose color RAM value is 8-15 show as 4x8 double-wide pixels with 4 colors.</summary>
     Multicolor,
 
-    /// <summary>Extended colour mode: 64 chars, each screen cell picks one of 4 backgrounds.</summary>
+    /// <summary>Extended color mode: 64 chars, each screen cell picks one of 4 backgrounds.</summary>
     Ecm,
 }
 
-/// <summary>A <c>.charset.json</c> asset: up to 256 chars of 8 bytes, plus a colour RAM value per char.</summary>
+/// <summary>A <c>.charset.json</c> asset: up to 256 chars of 8 bytes, plus a color RAM value per char.</summary>
 public sealed class CharSet
 {
     public const string Extension = ".charset.json";
@@ -28,10 +28,10 @@ public sealed class CharSet
     /// <summary>$d021.</summary>
     public byte BackgroundColor { get; set; } = 6;
 
-    /// <summary>$d022: multicolour 1, or ECM background 1.</summary>
+    /// <summary>$d022: multicolor 1, or ECM background 1.</summary>
     public byte MultiColor1 { get; set; } = 11;
 
-    /// <summary>$d023: multicolour 2, or ECM background 2.</summary>
+    /// <summary>$d023: multicolor 2, or ECM background 2.</summary>
     public byte MultiColor2 { get; set; } = 12;
 
     /// <summary>$d024: ECM background 3.</summary>
@@ -43,7 +43,7 @@ public sealed class CharSet
     /// <summary>8 bytes per char.</summary>
     public byte[] Data { get; set; } = new byte[256 * BytesPerChar];
 
-    /// <summary>The colour RAM value for each char (0-15). In multicolour mode 8-15 makes the char multicolour.</summary>
+    /// <summary>The color RAM value for each char (0-15). In multicolor mode 8-15 makes the char multicolor.</summary>
     [JsonConverter(typeof(ByteArrayAsNumbersConverter))]
     public byte[] Colors { get; set; } = Enumerable.Repeat((byte)14, 256).ToArray();
 
@@ -59,7 +59,7 @@ public sealed class CharSet
     public int PixelWidth(int index) => IsMulticolorChar(index) ? 4 : 8;
 
     /// <summary>
-    /// Pixel value. Hires: 0 background, 1 char colour. Multicolour char (bit pairs): 0 $d021, 1 $d022, 2 $d023, 3 colour RAM (low 3 bits).
+    /// Pixel value. Hires: 0 background, 1 char color. Multicolor char (bit pairs): 0 $d021, 1 $d022, 2 $d023, 3 color RAM (low 3 bits).
     /// </summary>
     public int GetPixel(int index, int x, int y)
     {
@@ -83,7 +83,7 @@ public sealed class CharSet
     }
 
     /// <summary>
-    /// The C64 colour of hires pixel (x, y), 0-7, of a screen cell holding <paramref name="screenCode"/> with colour RAM
+    /// The C64 color of hires pixel (x, y), 0-7, of a screen cell holding <paramref name="screenCode"/> with color RAM
     /// <paramref name="colorRam"/>, the way the VIC-II shows it in this charset's mode.
     /// </summary>
     public byte ScreenPixel(int screenCode, byte colorRam, int x, int y)
@@ -122,8 +122,8 @@ public sealed class CharSet
         };
     }
 
-    /// <summary>The C64 colour a pixel value shows as, for char <paramref name="index"/> on ECM background <paramref name="ecmBackground"/>.</summary>
-    public byte ColourOf(int index, int value, int ecmBackground = 0)
+    /// <summary>The C64 color a pixel value shows as, for char <paramref name="index"/> on ECM background <paramref name="ecmBackground"/>.</summary>
+    public byte ColorOf(int index, int value, int ecmBackground = 0)
     {
         if (IsMulticolorChar(index))
         {
@@ -167,7 +167,7 @@ public sealed class CharSet
     /// <summary>Moves pixels by (dx, dy) with wrap-around.</summary>
     public void Shift(int index, int dx, int dy) => Transform(index, (x, y, w) => ((((x - dx) % w) + w) % w, (((y - dy) % 8) + 8) % 8));
 
-    /// <summary>Rotates a hires char 90 degrees clockwise (multicolour chars aren't square, so they are left alone).</summary>
+    /// <summary>Rotates a hires char 90 degrees clockwise (multicolor chars aren't square, so they are left alone).</summary>
     public void RotateClockwise(int index)
     {
         if (!IsMulticolorChar(index))

@@ -179,7 +179,7 @@ internal sealed class KsbSaves(IReadOnlyList<KsbVariable> items, string program)
                     clc
                     rts
             !low:   lda #$80
-            // The last save in the half at A. Later ones have later slots, so this goes backwards.
+            // The last save in the half at A. Later ones have later slots, so this goes backward.
             rt_game_newest:
                     sta rt_game_side
                     sta rt_ptr + 1

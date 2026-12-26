@@ -21,7 +21,7 @@ public sealed class SpriteTests
     }
 
     [Fact]
-    public void MulticolourPixelsUseBitPairs()
+    public void MulticolorPixelsUseBitPairs()
     {
         var s = new Sprite { Multicolor = true };
         Assert.Equal(12, s.PixelWidth);
@@ -170,15 +170,15 @@ public sealed class AssetPipelineTests : IDisposable
         Assert.Equal("ship_l1_0_1", sheet.Sprites[2].Name);
         Assert.Equal("ship_l2_1_0", sheet.Sprites[7].Name);
 
-        // Bottom-right panel of the multicolour layer, pixel 30,25 is double-wide column (30-24)/2 = 3, row 4.
+        // Bottom-right panel of the multicolor layer, pixel 30,25 is double-wide column (30-24)/2 = 3, row 4.
         Assert.Equal((8, 3, 4), obj.Locate(sheet, 1, 30, 25));
         Assert.Equal((4, 6, 4), obj.Locate(sheet, 0, 30, 25));
         Assert.Null(obj.Locate(sheet, 0, 48, 0));
 
         sheet.Sprites[8].SetPixel(3, 4, 3);
-        Assert.Equal(sheet.MultiColor2, obj.ColourAt(sheet, 30, 25));
+        Assert.Equal(sheet.MultiColor2, obj.ColorAt(sheet, 30, 25));
         sheet.Sprites[4].SetPixel(6, 4, 1);
-        Assert.Equal(sheet.Sprites[4].Color, obj.ColourAt(sheet, 30, 25));
+        Assert.Equal(sheet.Sprites[4].Color, obj.ColorAt(sheet, 30, 25));
     }
 
     [Fact]

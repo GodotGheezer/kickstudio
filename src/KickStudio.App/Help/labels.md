@@ -51,7 +51,7 @@ Each name has a prefix, so it won't clash with your own labels. Completion shows
 | `NAME_COUNT` | Number of sprites |
 | `NAME_BG`, `NAME_MC1`, `NAME_MC2` | Background, $d025 and $d026 |
 | `NAME_POINTER` | Sprite pointer of the first sprite |
-| `NAME_ITEM_POINTER`, `NAME_ITEM_COLOR`, `NAME_ITEM_MULTICOLOR` | Each sprite's pointer, colour, and multicolour flag (0 or 1) |
+| `NAME_ITEM_POINTER`, `NAME_ITEM_COLOR`, `NAME_ITEM_MULTICOLOR` | Each sprite's pointer, color, and multicolor flag (0 or 1) |
 | `name_anim_frames`, `NAME_ANIM_LENGTH` | Each animation's pointer list and its length |
 | `NAME_OBJ_SPRITES`, `NAME_OBJ_WIDTH`, `NAME_OBJ_HEIGHT` | Each object's sprite count and size in pixels |
 | `NAME_OBJ_MULTICOLOR` | Each object's $d01c bits, parts in sprites 0 up |
@@ -63,19 +63,19 @@ The multiplexer (`multiplexer.asm`, written when the project has a sprite sheet;
 | --- | --- |
 | `mpx_start` | A/X = routine to call once a frame (or 0/0); takes over the raster interrupt |
 | `mpx_set_raster` | A/X = routine to run at `MPX_BOTTOM` before the sort, with interrupts off (or 0/0): for `$d011`, `$d016` and `$d018` writes that must happen in the border |
-| `mpx_x`, `mpx_xhi`, `mpx_y`, `mpx_ptr`, `mpx_color` | Tables of `MPX_COUNT` (24) sprites: x low byte, x bit 8, y, pointer, colour |
+| `mpx_x`, `mpx_xhi`, `mpx_y`, `mpx_ptr`, `mpx_color` | Tables of `MPX_COUNT` (24) sprites: x low byte, x bit 8, y, pointer, color |
 | `mpx_frame` | Counts frames: wait for it to change before moving sprites |
 | `mpx_screen` | High byte of the shown screen ($04) |
-| `MPX_HIDE`, `MPX_MULTICOLOR`, `MPX_BOTTOM`, `MPX_GAP` | y that hides a sprite, colour bit for multicolour, the frame interrupt's line, lines needed between a sprite and the one 8 before it |
+| `MPX_HIDE`, `MPX_MULTICOLOR`, `MPX_BOTTOM`, `MPX_GAP` | y that hides a sprite, color bit for multicolor, the frame interrupt's line, lines needed between a sprite and the one 8 before it |
 
 ## Charsets (`*.charset.json`)
 
 | Label | Meaning |
 | --- | --- |
 | `name` | Char data |
-| `name_colors` | Colour RAM value per char |
+| `name_colors` | Color RAM value per char |
 | `NAME_COUNT` | Number of chars |
-| `NAME_MULTICOLOR`, `NAME_ECM` | 1 for multicolour (bit 4 of $d016) or ECM (bit 6 of $d011) |
+| `NAME_MULTICOLOR`, `NAME_ECM` | 1 for multicolor (bit 4 of $d016) or ECM (bit 6 of $d011) |
 | `NAME_BG`, `NAME_MC1`, `NAME_MC2`, `NAME_BG3` | $d021, $d022, $d023, $d024 |
 | `NAME_D018` | Charset bits for $d018 |
 
@@ -83,7 +83,7 @@ The multiplexer (`multiplexer.asm`, written when the project has a sprite sheet;
 
 | Label | Meaning |
 | --- | --- |
-| `name_tiles`, `name_tile_colors` | Screen codes and colours of each tile |
+| `name_tiles`, `name_tile_colors` | Screen codes and colors of each tile |
 | `name_tile_flags` | Flag byte per tile |
 | `name_char_flags` | Flags per screen code (256 bytes), when some tile has flags |
 | `name_map` | Tile numbers |
@@ -96,7 +96,7 @@ The multiplexer (`multiplexer.asm`, written when the project has a sprite sheet;
 
 | Label | Meaning |
 | --- | --- |
-| `name_screen`, `name_colors` | Screen codes and colour RAM values |
+| `name_screen`, `name_colors` | Screen codes and color RAM values |
 | `NAME_W`, `NAME_H` | Size in chars |
 | `NAME_BORDER`, `NAME_BG` | $d020 and $d021 |
 | `NAME_D018` | $d018 for a screen at $0400 with its font |
@@ -108,12 +108,12 @@ The multiplexer (`multiplexer.asm`, written when the project has a sprite sheet;
 | Label | Meaning |
 | --- | --- |
 | `name_bitmap` | Bitmap data |
-| `name_screen` | Screen RAM colours (hires and multicolour) |
+| `name_screen` | Screen RAM colors (hires and multicolor) |
 | `name_screens` | 8 screens of 1 KB at $4000 (FLI and AFLI) |
-| `name_colors` | Colour RAM (multicolour and FLI) |
+| `name_colors` | Color RAM (multicolor and FLI) |
 | `NAME_MULTICOLOR`, `NAME_FLI` | Mode flags |
 | `NAME_BORDER`, `NAME_BG` | $d020 and $d021 |
-| `NAME_SCREEN_RAM` | Where the show macro puts the screen colours |
+| `NAME_SCREEN_RAM` | Where the show macro puts the screen colors |
 | `NAME_D011`, `NAME_D016`, `NAME_D018`, `NAME_DD00` | Register values |
 | `name_show()` | Macro: shows the picture (FLI and AFLI install a raster interrupt) |
 

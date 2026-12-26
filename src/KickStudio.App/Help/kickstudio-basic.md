@@ -33,7 +33,7 @@ loop:
 
 `DIM X, Y AS BYTE` gives both variables the type. Variables start at zero, or as empty text. `CONST SPEED = 2` and `CONST TITLE$ = "HI"` give fixed values a name.
 
-Decimal maths is the C64's own, with about nine digits, so it takes about as long as in BASIC V2. Give loop counters, positions and everything else that has to be fast a type.
+Decimal math is the C64's own, with about nine digits, so it takes about as long as in BASIC V2. Give loop counters, positions and everything else that has to be fast a type.
 
 ### Whole numbers
 
@@ -43,7 +43,7 @@ Decimal maths is the C64's own, with about nine digits, so it takes about as lon
 - A number that is too big wraps around: a `BYTE` at 255 plus 1 becomes 0.
 - Division drops the fraction. Dividing by zero gives the largest number instead of an error.
 
-One decimal number makes it decimal maths. With X=5 as `BYTE`, `X / 2` is 2 and `X / 2.0` is 2.5. Two fixed numbers such as `1 / 2` also keep their fraction. A decimal number that goes into a whole variable is rounded down.
+One decimal number makes it decimal math. With X=5 as `BYTE`, `X / 2` is 2 and `X / 2.0` is 2.5. Two fixed numbers such as `1 / 2` also keep their fraction. A decimal number that goes into a whole variable is rounded down.
 
 An array index that you work out is not checked while the program runs. One outside the array reads or changes other memory.
 
@@ -85,7 +85,7 @@ This is an overview. [KickStudio BASIC keywords](basic-keywords.md) explains eac
 
 | Command | What it does |
 | --- | --- |
-| `PRINT`, `?` | Prints text and numbers, `TAB(n)` and `SPC(n)`, with `;` and `,` as in BASIC V2. Colour and cursor keys go in braces, as on the [BASIC V2](basic-v2.md) page |
+| `PRINT`, `?` | Prints text and numbers, `TAB(n)` and `SPC(n)`, with `;` and `,` as in BASIC V2. Color and cursor keys go in braces, as on the [BASIC V2](basic-v2.md) page |
 | `INPUT "NAME"; A$, X` | Asks for text or numbers, and asks again when a number is wrong |
 | `GET A$` | The key that is pressed, or empty text |
 | `FOR`, `NEXT`, `STEP` | A loop. With a `BYTE` it can go all the way to 255 or down to 0 |
@@ -210,7 +210,7 @@ play:
 | `ON RASTER line GOSUB label` | Runs a subroutine whenever the picture gets to a line. See [Raster lines](#raster-lines) |
 | `ON RASTER OFF label`, `ON RASTER OFF` | Stops one of them, or all |
 | `RANDOM(n)` | A random whole number from 0 to `n` - 1 |
-| `BORDER c`, `BACKGROUND c` | Sets a colour, 0 to 15 |
+| `BORDER c`, `BACKGROUND c` | Sets a color, 0 to 15 |
 | `PRINT AT column, row; ...` | Prints at a place on the screen, counted from 0. End with `;` to stay on that line |
 
 ### Names of assets
@@ -272,7 +272,7 @@ walk:
 - A map with more than 25 rows of characters goes up and down too. It takes the whole screen, so put a score there with sprites.
 - Pixel 0 of the picture is at sprite `x` 31. It is at sprite `y` 55 for a map that goes up and down, and at 51 + 8 times the map's first row for one that only goes sideways.
 - While a map scrolls, `FLAGS(column, row)` and `TILE(column, row)` count from the corner of the map instead of the screen. The tile below the pixel at `X`, `Y` of the map is `FLAGS(X / 8, Y / 8)`.
-- A map in which everything has the same colour runs smoothly at up to 4 pixels a frame. With several colours it is 2, because the C64 has to move the colours too. Slow game code lowers that.
+- A map in which everything has the same color runs smoothly at up to 4 pixels a frame. With several colors it is 2, because the C64 has to move the colors too. Slow game code lowers that.
 - `PRINT` only works on the rows that stay.
 - The rows that stay flicker while the program uses a disk file.
 - `SCROLL` takes 1 KB from the memory for sprites and charsets, which leaves 7 KB.
@@ -296,7 +296,7 @@ drive:
 
 ### Raster lines
 
-The C64 draws the picture line by line, from top to bottom. `ON RASTER line GOSUB label` runs a subroutine each time the picture gets to a line, while the rest of the program goes on. What it changes counts from that line down, so the screen can have several border and background colours, or a different charset at the bottom.
+The C64 draws the picture line by line, from top to bottom. `ON RASTER line GOSUB label` runs a subroutine each time the picture gets to a line, while the rest of the program goes on. What it changes counts from that line down, so the screen can have several border and background colors, or a different charset at the bottom.
 
 ```
 DIM Y AS BYTE, DOWN AS BYTE
@@ -320,16 +320,16 @@ sky:
   RETURN
 ```
 
-Set the colour for the top of the screen at the bottom of the frame before, as `sky` does here.
+Set the color for the top of the screen at the bottom of the frame before, as `sky` does here.
 
 - The lines go from 16 to 249. The first row of text begins at line 51, and each row has 8 lines, so row `R` begins at `51 + R * 8`. On NTSC, the lines above 40 may come too late.
 - A change of line works from the next frame on. A line that you work out can also be 0, or below the picture, to skip the subroutine.
 - Each label has one line. `ON RASTER` with the same label again moves it. You can use as many labels as you like, but leave about 12 lines between them.
 - The subroutine can use `POKE`, `BORDER`, `BACKGROUND`, `IF`, loops, `GOTO`, `GOSUB`, `ASM` and variables with a type. Decimal numbers, text and the other commands don't work there, and it has to be outside the [parts](#parts-that-load-while-the-program-runs).
-- Keep it short, and set colours first. Everything else waits until its `RETURN`, and so do the lines below it.
+- Keep it short, and set colors first. Everything else waits until its `RETURN`, and so do the lines below it.
 - A `BYTE` is the safe way to pass numbers to it. A `WORD` or `INTEGER` changes in two steps, and the subroutine can run between them.
 - With sprites next to the line, the change can come up to half a line late. More than 8 sprites may flicker where a sprite is used again near the line.
-- The colours can flicker while the program uses a disk file or loads a part.
+- The colors can flicker while the program uses a disk file or loads a part.
 - In an `ASM` block, zero page of your own isn't kept for the rest of the program.
 
 ### Changing a map
@@ -349,7 +349,7 @@ take_coin:
 - Nothing happens for a place outside the map, or a tile number the map doesn't have. `TILE(column, row)` is 0 outside the map.
 - `FLAGS` gives the flags of the new tile from then on.
 - The change stays in memory, so the next `DRAW` of the map shows it too. To begin a level again, put the old tiles back, or put the map in a [part](#parts-that-load-while-the-program-runs): it is as you drew it each time that part loads again.
-- A map that scrolls counts as one with several colours if any tile in its set has another colour, because `TILE` could bring it in.
+- A map that scrolls counts as one with several colors if any tile in its set has another color, because `TILE` could bring it in.
 
 ## Parts that load while the program runs
 
@@ -439,7 +439,7 @@ PRINT X
 | `CONST SPEED` | `const_speed` |
 | `play:` | `lbl_play` |
 
-The names of the hardware registers are there too, as on the [generated labels](labels.md) page. The program uses zero page $02 to $21, and BASIC's maths and text use $22 to $2a and $57 to $72. An interrupt routine of your own has to be below $8000 and set the processor port ($01) to $36 while it runs, because decimal maths turns BASIC's ROM on for moments.
+The names of the hardware registers are there too, as on the [generated labels](labels.md) page. The program uses zero page $02 to $21, and BASIC's math and text use $22 to $2a and $57 to $72. An interrupt routine of your own has to be below $8000 and set the processor port ($01) to $36 while it runs, because decimal math turns BASIC's ROM on for moments.
 
 ## Finding mistakes
 
@@ -457,7 +457,7 @@ To go on in assembly, choose **Build > Export as Kick Assembler** and save a cop
 
 ### Memory
 
-The program, its assets, variables and arrays have to end below $d000. Text gets what is left up to there. A bitmap is the exception: set **Bitmap at** to $e000 in its editor, and 8,000 bytes of it go to memory that nothing else can use. Only its colours, 2,000 bytes, stay below $d000.
+The program, its assets, variables and arrays have to end below $d000. Text gets what is left up to there. A bitmap is the exception: set **Bitmap at** to $e000 in its editor, and 8,000 bytes of it go to memory that nothing else can use. Only its colors, 2,000 bytes, stay below $d000.
 
 One such bitmap can always be in memory. It loads behind the program and then moves, so while the program loads there has to be room for all of it below $d000. Each part can have one too, and that goes straight to $e000.
 

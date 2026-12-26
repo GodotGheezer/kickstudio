@@ -17,7 +17,7 @@ internal sealed class KsbScroll(KsbMap map, int row)
     /// <summary>The second screen. The sprites and charsets are below it.</summary>
     public const int SecondScreen = 0x3c00;
 
-    /// <summary>The colours for the next picture, for maps with several.</summary>
+    /// <summary>The colors for the next picture, for maps with several.</summary>
     private const string Shadow = "rt_scroll_shadow";
 
     private const int ScreenColumns = TileMapExporter.ScreenColumns;
@@ -54,8 +54,8 @@ internal sealed class KsbScroll(KsbMap map, int row)
 
     /// <summary>The end of the DRAW routine: sets the map up and draws it from its top left corner.</summary>
     /// <param name="memory">The charset's bits of VIC_MEMORY.</param>
-    /// <param name="multicolor">The multicolour bit of VIC_CONTROL2.</param>
-    /// <param name="ecm">The extended colour bit of VIC_CONTROL1.</param>
+    /// <param name="multicolor">The multicolor bit of VIC_CONTROL2.</param>
+    /// <param name="ecm">The extended color bit of VIC_CONTROL1.</param>
     /// <param name="flags">Whether the program uses FLAGS.</param>
     public IEnumerable<string> Draw(string memory, string multicolor, string ecm, bool flags)
     {
@@ -72,7 +72,7 @@ internal sealed class KsbScroll(KsbMap map, int row)
         };
         if (map.Color is { } color)
         {
-            // One colour for all of it never has to move.
+            // One color for all of it never has to move.
             var length = Rows * ScreenColumns;
             var start = 0xd800 + Offset;
             lines.Add("        ldx #0");
@@ -197,7 +197,7 @@ internal sealed class KsbScroll(KsbMap map, int row)
         WriteRow(Lines);
         WriteColumn(Lines);
         WriteCopy(Lines);
-        Lines(string.Empty, "// The colours of a new picture, ahead of the beam.", $"{Name}_colors:");
+        Lines(string.Empty, "// The colors of a new picture, ahead of the beam.", $"{Name}_colors:");
         if (HasColors)
         {
             for (var from = 0; from < Rows; from += 8)
@@ -460,7 +460,7 @@ internal sealed class KsbScroll(KsbMap map, int row)
                 write($"{loop}:");
                 for (var r = 0; r < Rows; r++)
                 {
-                    // The new row at the edge comes from the map afterwards.
+                    // The new row at the edge comes from the map afterward.
                     if (r + step >= 0 && r + step < Rows)
                     {
                         write($"lda {Hex(from + Offset + ((r + step) * ScreenColumns) - 1)}, y", $"sta {Hex(to + Offset + (r * ScreenColumns))}, x");
@@ -495,7 +495,7 @@ internal sealed class KsbScroll(KsbMap map, int row)
         write("tax");
     }
 
-    /// <summary>What the frame interrupt does for a map that scrolls. The colours and what follows can be interrupted again.</summary>
+    /// <summary>What the frame interrupt does for a map that scrolls. The colors and what follows can be interrupted again.</summary>
     /// <param name="hasLines">True when the interrupts are also for sprites or ON RASTER, which then work out what comes when.</param>
     /// <param name="hasMoreSprites">True when some of them are for sprites.</param>
     public static string Interrupt(bool hasLines, bool hasMoreSprites) => !hasLines ? InterruptCode : InterruptCode
@@ -731,7 +731,7 @@ internal sealed class KsbScroll(KsbMap map, int row)
                 jsr rt_scroll_aim
                 pla
                 bpl !+
-                lda rt_scroll_many      // the interrupt has just moved the colours, which takes half a frame
+                lda rt_scroll_many      // the interrupt has just moved the colors, which takes half a frame
                 beq !+
                 lda rt_scroll_frames
                 cmp #2
@@ -1047,7 +1047,7 @@ internal sealed class KsbScroll(KsbMap map, int row)
         ("rt_scroll_rows", 1),
         ("rt_scroll_offset", 2),    // where they begin on the screen
         ("rt_scroll_columns", 1),
-        ("rt_scroll_many", 1),      // 1 for a map with several colours
+        ("rt_scroll_many", 1),      // 1 for a map with several colors
         ("rt_scroll_max", 4),       // x and y in pixels
         ("rt_scroll_last", 4),      // column and row
         ("rt_scroll_place", 4),     // x and y in pixels

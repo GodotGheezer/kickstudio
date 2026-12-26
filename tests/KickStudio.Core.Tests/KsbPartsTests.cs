@@ -532,7 +532,7 @@ public sealed class KsbPartsTests : IDisposable
     [Theory]
     [InlineData("SAVE GAME A$", "A saved game can't have text. Put the characters of A$ in an array of BYTE with ASC, and save that.")]
     [InlineData("DIM A(5) AS BYTE\nSAVE GAME A", "A is an array. Write A() to save all of it.")]
-    [InlineData("DIM A AS BYTE\nSAVE GAME A()", "A is not an array. Leave out the brackets.")]
+    [InlineData("DIM A AS BYTE\nSAVE GAME A()", "A is not an array. Leave out the parentheses.")]
     [InlineData("SAVE GAME A()", "A() needs a DIM that says how big it is.")]
     [InlineData("DIM A(5) AS BYTE\nSAVE GAME A(1)", "A saved game has whole arrays. Write A().")]
     [InlineData("CONST A = 1\nSAVE GAME A", "A is a constant, so there is nothing to save.")]

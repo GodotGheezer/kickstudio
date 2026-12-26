@@ -11,12 +11,12 @@ internal static class CharDrawing
 {
     private static readonly IBrush[] Brushes = Enumerable.Range(0, 16).Select(i => SpriteCanvas.BrushFor((byte)i)).ToArray();
 
-    public static IBrush Brush(byte colour) => Brushes[colour & 15];
+    public static IBrush Brush(byte color) => Brushes[color & 15];
 
     /// <summary>Draws char <paramref name="index"/> with its top-left at (x, y), each hires pixel <paramref name="scale"/> units wide.</summary>
     public static void DrawChar(DrawingContext context, CharSet set, int index, double x, double y, double scale, int ecmBackground = 0)
     {
-        context.FillRectangle(Brush(set.ColourOf(index, 0, ecmBackground)), new Rect(x, y, 8 * scale, 8 * scale));
+        context.FillRectangle(Brush(set.ColorOf(index, 0, ecmBackground)), new Rect(x, y, 8 * scale, 8 * scale));
         var width = set.PixelWidth(index);
         var pw = 8 * scale / width;
         for (var py = 0; py < 8; py++)
@@ -26,7 +26,7 @@ internal static class CharDrawing
                 var value = set.GetPixel(index, px, py);
                 if (value != 0)
                 {
-                    context.FillRectangle(Brush(set.ColourOf(index, value, ecmBackground)), new Rect(x + (px * pw), y + (py * scale), pw, scale));
+                    context.FillRectangle(Brush(set.ColorOf(index, value, ecmBackground)), new Rect(x + (px * pw), y + (py * scale), pw, scale));
                 }
             }
         }

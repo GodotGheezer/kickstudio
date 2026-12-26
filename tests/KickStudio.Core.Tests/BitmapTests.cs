@@ -8,7 +8,7 @@ namespace KickStudio.Core.Tests;
 
 public sealed class BitmapTests
 {
-    private static int Rgb(int colour) => (int)C64Palette.Rgb[colour];
+    private static int Rgb(int color) => (int)C64Palette.Rgb[color];
 
     [Fact]
     public void HiresPixelsUseScreenRamNibbles()
@@ -22,18 +22,18 @@ public sealed class BitmapTests
     }
 
     [Fact]
-    public void MulticolourPixelsUseBitPairs()
+    public void MulticolorPixelsUseBitPairs()
     {
-        var bitmap = C64Bitmap.CreateDefault(); // background black, then white, light grey, grey
+        var bitmap = C64Bitmap.CreateDefault(); // background black, then white, light gray, gray
         bitmap.Paint(1, 0, 15, out _);
         Assert.Equal(0b0010_0000, bitmap.Bitmap[0]); // pixel 1 = bit pair 10 (screen low nibble)
         bitmap.Paint(2, 0, 12, out _);
-        Assert.Equal(0b0010_1100, bitmap.Bitmap[0]); // pixel 2 = 11 (colour RAM)
+        Assert.Equal(0b0010_1100, bitmap.Bitmap[0]); // pixel 2 = 11 (color RAM)
         Assert.Equal(12, bitmap.GetColor(2, 0));
     }
 
     [Fact]
-    public void AFourthColourReplacesTheLeastUsed()
+    public void AFourthColorReplacesTheLeastUsed()
     {
         var bitmap = C64Bitmap.CreateDefault(BitmapMode.Hires);
         bitmap.Paint(0, 0, 2, out _); // no pixel uses slot 1 (white) yet, so red claims it
@@ -48,7 +48,7 @@ public sealed class BitmapTests
     }
 
     [Fact]
-    public void MulticolourNeverRecoloursTheBackground()
+    public void MulticolorNeverRecolorsTheBackground()
     {
         var bitmap = C64Bitmap.CreateDefault();
         for (var i = 0; i < 3; i++)
@@ -122,7 +122,7 @@ public sealed class BitmapTests
     }
 
     [Fact]
-    public void ConverterMatchesExactC64Colours()
+    public void ConverterMatchesExactC64Colors()
     {
         // Left half red, right half cyan, top band yellow on a 320x200 picture.
         var pixels = new int[320 * 200];
@@ -148,7 +148,7 @@ public sealed class BitmapTests
     [Fact]
     public void ConverterFitsAndDithersAGradientQuickly()
     {
-        // A 640x480 grey ramp: fit leaves black bars at the sides of a 4:3 picture on the 8:5 screen.
+        // A 640x480 gray ramp: fit leaves black bars at the sides of a 4:3 picture on the 8:5 screen.
         var pixels = new int[640 * 480];
         for (var y = 0; y < 480; y++)
         {
@@ -166,9 +166,9 @@ public sealed class BitmapTests
         Assert.Equal(0, mc.GetColor(0, 100));
         Assert.Equal(1, mc.GetColor(145, 100)); // the right end of the ramp is white
 
-        // Ordered dithering mixes greys along the ramp, so a mid-ramp row has more than one colour.
+        // Ordered dithering mixes grays along the ramp, so a mid-ramp row has more than one color.
         var row = Enumerable.Range(40, 80).Select(x => mc.GetColor(x, 100)).Distinct().Count();
-        Assert.True(row >= 3, $"Only {row} colours along the ramp");
+        Assert.True(row >= 3, $"Only {row} colors along the ramp");
     }
 
     [Fact]
@@ -225,7 +225,7 @@ public sealed class BitmapTests
     }
 
     [Fact]
-    public void FliColoursChangeEveryLine()
+    public void FliColorsChangeEveryLine()
     {
         Assert.Equal(0, C64Bitmap.FliScreenOf(8));
         Assert.Equal(4, C64Bitmap.FliScreenOf(196));
@@ -236,7 +236,7 @@ public sealed class BitmapTests
             var bitmap = C64Bitmap.CreateDefault(mode);
             for (var y = 0; y < 8; y++)
             {
-                // A new colour on every line of one cell: no clash, because each line has its own screen.
+                // A new color on every line of one cell: no clash, because each line has its own screen.
                 Assert.False(bitmap.Paint(40, y, (byte)(2 + y), out _));
             }
 
@@ -247,7 +247,7 @@ public sealed class BitmapTests
 
             Assert.False(bitmap.Paint(0, 0, 2, out var changed)); // FLI bug column
             Assert.False(changed);
-            Assert.Equal(mode == BitmapMode.Fli ? 0 : 15, bitmap.GetColor(0, 0)); // the bug shows light grey; multicolour background pixels survive
+            Assert.Equal(mode == BitmapMode.Fli ? 0 : 15, bitmap.GetColor(0, 0)); // the bug shows light gray; multicolor background pixels survive
 
             var back = C64Bitmap.FromJson(bitmap.ToJson());
             Assert.Equal(5, back.GetColor(40, 3));
@@ -258,7 +258,7 @@ public sealed class BitmapTests
     [Fact]
     public void ConverterUsesEveryFliLine()
     {
-        // A different colour on every line: FLI shows it exactly (past the bug columns); plain multicolour can't.
+        // A different color on every line: FLI shows it exactly (past the bug columns); plain multicolor can't.
         var pixels = new int[320 * 200];
         for (var y = 0; y < 200; y++)
         {

@@ -46,7 +46,7 @@ public static partial class MemoryMap
         new("Zero page and stack", 0x0000, 0x01FF, "used by the CPU and KERNAL"),
         new("Default screen", 0x0400, 0x07FF, "the screen and sprite pointers at power on"),
         new("BASIC ROM", 0xA000, 0xBFFF, "RAM here is hidden while BASIC ROM is banked in"),
-        new("I/O and character ROM", 0xD000, 0xDFFF, "VIC-II, SID, colour RAM and CIA registers"),
+        new("I/O and character ROM", 0xD000, 0xDFFF, "VIC-II, SID, color RAM and CIA registers"),
         new("KERNAL ROM", 0xE000, 0xFFFF, "RAM here is hidden while the KERNAL is banked in"),
     ];
 

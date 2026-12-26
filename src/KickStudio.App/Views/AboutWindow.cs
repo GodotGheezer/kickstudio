@@ -51,7 +51,7 @@ public sealed class AboutWindow : Window
                 new TextBlock { Text = "Version " + VersionText },
                 new TextBlock { Text = "A Commodore 64 IDE for Kick Assembler. Free software under the GNU GPL, version 3 or later.", TextWrapping = TextWrapping.Wrap },
                 new TextBlock { Text = "Kick Assembler (by Mads Nielsen) and VICE are separate programs that KickStudio finds or downloads.", TextWrapping = TextWrapping.Wrap },
-                new TextBlock { Text = "The licences of the libraries in KickStudio, such as Avalonia and SDL, are in the licenses folder of the download.", TextWrapping = TextWrapping.Wrap },
+                new TextBlock { Text = "The licenses of the libraries in KickStudio, such as Avalonia and SDL, are in the licenses folder of the download.", TextWrapping = TextWrapping.Wrap },
                 new TextBlock { Text = "Settings and the crash log: " + AppSettings.DataDirectory, TextWrapping = TextWrapping.Wrap, Foreground = Brushes.Gray },
                 new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 8, Children = { copy, ok } },
             },

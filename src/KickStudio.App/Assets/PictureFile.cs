@@ -6,7 +6,7 @@ using Avalonia.Platform.Storage;
 
 namespace KickStudio.App.Assets;
 
-/// <summary>Opens a picture for the sprite and charset importers: 0xAARRGGBB pixels with straight (not premultiplied) colour.</summary>
+/// <summary>Opens a picture for the sprite and charset importers: 0xAARRGGBB pixels with straight (not premultiplied) color.</summary>
 internal static class PictureFile
 {
     public static readonly string[] Patterns = ["*.png", "*.gif", "*.bmp", "*.jpg", "*.jpeg"];

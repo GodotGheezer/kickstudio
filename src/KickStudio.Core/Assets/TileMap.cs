@@ -20,24 +20,24 @@ public enum TileLayout
     TileMajor,
 }
 
-/// <summary>Where a tile cell's colour RAM value comes from.</summary>
+/// <summary>Where a tile cell's color RAM value comes from.</summary>
 public enum TileColorMode
 {
-    /// <summary>Each cell uses the colour of its char in the charset.</summary>
+    /// <summary>Each cell uses the color of its char in the charset.</summary>
     Charset,
 
-    /// <summary>Each cell has its own colour, stored in the tile.</summary>
+    /// <summary>Each cell has its own color, stored in the tile.</summary>
     Cell,
 }
 
-/// <summary>A metatile: <see cref="TileMap.TileWidth"/> x <see cref="TileMap.TileHeight"/> screen codes, colours and 8 flag bits.</summary>
+/// <summary>A metatile: <see cref="TileMap.TileWidth"/> x <see cref="TileMap.TileHeight"/> screen codes, colors and 8 flag bits.</summary>
 public sealed class Tile
 {
     /// <summary>Screen codes, row by row. In ECM the top 2 bits pick the background.</summary>
     [JsonConverter(typeof(ByteArrayAsNumbersConverter))]
     public byte[] Chars { get; set; } = [];
 
-    /// <summary>Colour RAM value per cell, used when <see cref="TileMap.ColorMode"/> is <see cref="TileColorMode.Cell"/>.</summary>
+    /// <summary>Color RAM value per cell, used when <see cref="TileMap.ColorMode"/> is <see cref="TileColorMode.Cell"/>.</summary>
     [JsonConverter(typeof(ByteArrayAsNumbersConverter))]
     public byte[] Colors { get; set; } = [];
 
@@ -104,7 +104,7 @@ public sealed class TileMap
 
     public void SetCell(int x, int y, byte tile) => Map[(y * MapWidth) + x] = tile;
 
-    /// <summary>The colour RAM value of cell <paramref name="cell"/> of tile <paramref name="tile"/>.</summary>
+    /// <summary>The color RAM value of cell <paramref name="cell"/> of tile <paramref name="tile"/>.</summary>
     public byte CellColor(int tile, int cell, CharSet? set)
     {
         var t = Tiles[tile];
@@ -250,7 +250,7 @@ public sealed class TileMap
 
     public byte[] TileCharBytes() => TileTable((t, k) => Tiles[t].Chars[k]);
 
-    /// <summary>Colour RAM values for every tile cell, laid out like the char table.</summary>
+    /// <summary>Color RAM values for every tile cell, laid out like the char table.</summary>
     public byte[] TileColorBytes(CharSet? set) => TileTable((t, k) => CellColor(t, k, set));
 
     public byte[] TileFlagBytes() => Tiles.Select(t => t.Flags).ToArray();

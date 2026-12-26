@@ -47,7 +47,7 @@ public sealed record KsbSpriteSheet(KsbInclude Include, IReadOnlyList<KsbSpriteI
 /// <param name="Problem">Why SHOW can't show it, or null.</param>
 public sealed record KsbPicture(KsbInclude Include, bool IsBitmap, KsbInclude? Charset, int CodeSize, string? Problem)
 {
-    /// <summary>For a bitmap below the KERNAL's ROM: where its colours are, which don't fit there.</summary>
+    /// <summary>For a bitmap below the KERNAL's ROM: where its colors are, which don't fit there.</summary>
     public KsbInclude? Colors { get; init; }
 
     public C64Bitmap? Bitmap { get; init; }
@@ -62,10 +62,10 @@ public sealed record KsbPicture(KsbInclude Include, bool IsBitmap, KsbInclude? C
 /// <param name="CodeSize">The size of its draw macro.</param>
 /// <param name="Problem">Why DRAW can't draw it, or null.</param>
 /// <param name="Tiles">The map itself.</param>
-/// <param name="Color">The colour of every character in the map, or null when there are several.</param>
+/// <param name="Color">The color of every character in the map, or null when there are several.</param>
 public sealed record KsbMap(KsbInclude Include, KsbInclude? Charset, int Rows, bool HasFlags, int CodeSize, string? Problem, TileMap Tiles, int? Color)
 {
-    /// <summary>The colour of every character in all its tiles, also the ones that only TILE puts into the map, or null.</summary>
+    /// <summary>The color of every character in all its tiles, also the ones that only TILE puts into the map, or null.</summary>
     public int? TileColor { get; init; }
 
     /// <summary>The width of the whole map in characters.</summary>
@@ -285,7 +285,7 @@ public sealed class KsbAssets
         return (left, top, right - left, rows.FindLastIndex(r => r != 0) - top + 1);
     }
 
-    /// <summary>The colour that everything in a map has, or null.</summary>
+    /// <summary>The color that everything in a map has, or null.</summary>
     private static int? OnlyColor(TileMap map, string? charsetPath, IEnumerable<byte> tiles)
     {
         var set = map.ColorMode == TileColorMode.Charset && File.Exists(charsetPath) ? CharSet.Load(charsetPath) : null;

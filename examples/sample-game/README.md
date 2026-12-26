@@ -10,10 +10,10 @@ It runs on PAL and NTSC machines. On NTSC the game itself runs at 60 frames a se
 
 | Asset | Editor | Used for | Labels in `src/main.asm` |
 | --- | --- | --- | --- |
-| `assets/title.bitmap.json` | Bitmap | Title picture (multicolour, at $6000 in VIC bank 1) | `title_show()` |
-| `assets/font.charset.json` | Charset | Multicolour charset: the C64 font in chars 0-63, then stars, a planet, the city and the ship icon | `FONT_D018`, `FONT_BG`, `FONT_MC1`, `FONT_MC2` |
+| `assets/title.bitmap.json` | Bitmap | Title picture (multicolor, at $6000 in VIC bank 1) | `title_show()` |
+| `assets/font.charset.json` | Charset | Multicolor charset: the C64 font in chars 0-63, then stars, a planet, the city and the ship icon | `FONT_D018`, `FONT_BG`, `FONT_MC1`, `FONT_MC2` |
 | `assets/playfield.map.json` | Tile map | 2x2 tiles on a 20x12 map: rows 1-24 of the screen | `playfield_draw()` |
-| `assets/sprites.sprites.json` | Sprites | The ship (an object of two stacked layers: a hires outline in front of a multicolour body), aliens, explosions, the shot and the bomb | `sprites_ship_pointers`, `sprites_ship_colors`, `sprites_ship_x`, `SPRITES_SHIP_MULTICOLOR`, `sprites_alien_fly_frames`, `sprites_boom_frames`, `SPRITES_SHOT_POINTER` ... |
+| `assets/sprites.sprites.json` | Sprites | The ship (an object of two stacked layers: a hires outline in front of a multicolor body), aliens, explosions, the shot and the bomb | `sprites_ship_pointers`, `sprites_ship_colors`, `sprites_ship_x`, `SPRITES_SHIP_MULTICOLOR`, `sprites_alien_fly_frames`, `sprites_boom_frames`, `SPRITES_SHOT_POINTER` ... |
 | `assets/gameover.screen.json` | PETSCII screen | Game over screen in the ROM font | `gameover_show()` |
 | `assets/music.song.json` | Tracker | Three tunes: title, game (voices 1 and 2) and the game over jingle | `SUBTUNE_TITLE`, `SUBTUNE_GAME`, `SUBTUNE_GAMEOVER` |
 | `assets/effects.sound.json` | Sound effects | Shoot, explode, death and level up, all on voice 3 | `SFX_SHOOT`, `SFX_EXPLODE`, `SFX_DEATH`, `SFX_LEVELUP` |

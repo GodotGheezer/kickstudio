@@ -803,7 +803,7 @@ internal sealed partial class KsbParser
         return new KsbCall(SpanTo(name), name.Text, indexes);
     }
 
-    /// <summary>A variable, or an array with empty brackets.</summary>
+    /// <summary>A variable, or an array with empty parentheses.</summary>
     private (KsbTarget Name, bool IsArray) ReadSaved()
     {
         var name = ReadName("a variable");

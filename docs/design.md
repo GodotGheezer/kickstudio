@@ -10,7 +10,7 @@ Goals:
 
 - **Code first.** Full Kick Assembler 5.x language support: every directive, preprocessor command, script function, illegal opcode and pseudo-command highlighted and completed (documentation on hover is planned).
 - **Assets as source.** Sprites, charsets, tile maps, bitmaps, SID instruments and songs are edited inside the IDE and become assembler data automatically on build.
-- **Real hardware rules.** Every editor enforces real VIC-II and SID limits (colour clash per cell, sprite width, multicolour pairs, 3 voices) and shows the memory cost live.
+- **Real hardware rules.** Every editor enforces real VIC-II and SID limits (color clash per cell, sprite width, multicolor pairs, 3 voices) and shows the memory cost live.
 - **Tight loop.** Edit, build, run in VICE, hit a breakpoint and see your source line, in under two seconds for a typical game.
 
 Non-goals for v1: a C compiler front end (KickC or cc65), disk mastering beyond a basic D64 writer, and C128 or VIC-20 targets. (Cartridge output was first a non-goal, but 0.9.0-beta.1 already builds CRT images: normal 8K/16K, Ultimax, Ocean, Magic Desk and EasyFlash.)
@@ -34,7 +34,7 @@ Recommendation: a **desktop app in C# on .NET 10 with Avalonia UI**, all open so
 
 Alternative considered: **Python with PySide6 (Qt)**. It is quicker to prototype and Qt is excellent, but real-time sprite painting, a 50 Hz VIC-II preview and SID playback would push the hot paths into C extensions, and shipping a Python desktop app to three OSes is harder than a self-contained .NET build. Python still gets a role as the plug-in language. Classic **Mono + WinForms** (the stack the existing C64 Studio uses) is Windows-first and dated on macOS and Linux, so Avalonia on .NET is the better open-source choice.
 
-Licensing note: reSID and VICE are GPL. The IDE is licensed GPL, so reSID could link in directly if it ever replaces the managed SID emulator, with no separate helper process. VICE always runs as a separate program, so it does not affect the IDE's licence.
+Licensing note: reSID and VICE are GPL. The IDE is licensed GPL, so reSID could link in directly if it ever replaces the managed SID emulator, with no separate helper process. VICE always runs as a separate program, so it does not affect the IDE's license.
 
 ## Architecture
 
@@ -71,7 +71,7 @@ The editor understands Kick Assembler in two layers: a fast built-in language se
 
 The TextMate grammar (loaded by TextMateSharp) is generated at run time by `KickAssGrammar.cs` from the keyword lists in `KickAssLanguage.cs`, so every keyword lives in one place and a new Kick release means updating that list.
 
-| Token class | Examples | Colour role |
+| Token class | Examples | Color role |
 | --- | --- | --- |
 | 6502 mnemonics | `lda`, `sta`, `jsr`, `bne` | keyword |
 | Illegal opcodes | `lax`, `sax`, `dcp`, `isc`, `slo`, `anc`, `sbx` | keyword, distinct tint (toggle warnings per project) |
@@ -90,7 +90,7 @@ The full keyword list in `KickAssLanguage.cs` was taken from the reference appen
 
 Completion, including the names assets generate, is built. Hover, navigation and inline hints are planned and not built yet.
 
-- Completion for mnemonics with the addressing modes each one allows, directives with snippets, labels in scope (including namespaces and `!` local labels), macro and pseudo-command parameters, and C64 registers (`$d020 // border colour` style names).
+- Completion for mnemonics with the addressing modes each one allows, directives with snippets, labels in scope (including namespaces and `!` local labels), macro and pseudo-command parameters, and C64 registers (`$d020 // border color` style names).
 - Hover: opcode cycles and flags affected, directive syntax, register meaning, and a label's resolved address from the last build.
 - Go to definition and find references across `#import` files; outline of labels, macros, functions and segments.
 - Inline hints: cycle count per line and per selected block, and a page-crossing warning for branches and indexed reads (uses last build's addresses).
@@ -140,21 +140,21 @@ Hot reload of assets: when an asset changes while the game is paused, the IDE wr
 
 ## Asset editors
 
-All graphics editors share one canvas engine: zoom, grid overlays for pixel and 8x8 cell boundaries, the 16-colour palette (Pepto and Colodore presets), undo history, layers where the mode allows them, and a live **clash indicator** that marks any cell using more colours than the hardware can show. Each editor shows its byte size and target address beside the canvas.
+All graphics editors share one canvas engine: zoom, grid overlays for pixel and 8x8 cell boundaries, the 16-color palette (Pepto and Colodore presets), undo history, layers where the mode allows them, and a live **clash indicator** that marks any cell using more colors than the hardware can show. Each editor shows its byte size and target address beside the canvas.
 
 | Editor | Modes and hardware rules | Native output | Imports | Exports |
 | --- | --- | --- | --- | --- |
-| Sprites | Hires 24x21 (1 colour + transparent); multicolour 12x21 double-wide (own colour + 2 shared colours from `$d025`/`$d026`); X/Y expand preview; overlay pairs (hires over multicolour) | 64 bytes per sprite (63 data + 1 pad), 64-byte aligned | PNG/GIF sheets, SpritePad `.spd`, raw `.bin` | `.bin`, generated `.asm` with labels per frame, PNG sheet |
-| Charsets | Hires 8x8; multicolour 4x8 (bit 3 of colour RAM enables per cell; `$d021`–`$d023` shared); ECM (64 chars, 4 backgrounds) | 2048 bytes per 256-char set, 2 KB aligned | PNG, CharPad `.ctm`, raw `.bin`, Kick `LoadBinary` sets | `.bin`, `.asm`, per-char attribute table |
-| Tiles and maps | Metatiles of NxM chars (2x2, 4x4 common), per-tile colour and collision flags, maps any size, scroll preview | Tile table + map bytes (row-major or column-major), optional RLE | CharPad `.ctm`, Tiled `.tmx` (char layers) | `.bin` per table, `.asm` with sizes and labels |
-| Screens (PETSCII) | 40x25 text screens using ROM or custom charset, colour RAM per cell, border and background | 1000 bytes screen + 1000 bytes colour | PETSCII `.c` / `.json`, PNG trace | `.bin`, `.asm`, `.prg` viewer |
-| Bitmaps | Hires 320x200 (2 colours per 8x8 cell); multicolour 160x200 (3 per cell + shared background); later FLI | Bitmap 8000 + screen 1000 (+ colour 1000 for multicolour) | PNG/JPG through a converter with palette matching, dithering and clash resolution; Koala `.kla`; Art Studio `.art`; VICE screen grab | Koala, Art Studio, raw parts, `.asm` |
+| Sprites | Hires 24x21 (1 color + transparent); multicolor 12x21 double-wide (own color + 2 shared colors from `$d025`/`$d026`); X/Y expand preview; overlay pairs (hires over multicolor) | 64 bytes per sprite (63 data + 1 pad), 64-byte aligned | PNG/GIF sheets, SpritePad `.spd`, raw `.bin` | `.bin`, generated `.asm` with labels per frame, PNG sheet |
+| Charsets | Hires 8x8; multicolor 4x8 (bit 3 of color RAM enables per cell; `$d021`–`$d023` shared); ECM (64 chars, 4 backgrounds) | 2048 bytes per 256-char set, 2 KB aligned | PNG, CharPad `.ctm`, raw `.bin`, Kick `LoadBinary` sets | `.bin`, `.asm`, per-char attribute table |
+| Tiles and maps | Metatiles of NxM chars (2x2, 4x4 common), per-tile color and collision flags, maps any size, scroll preview | Tile table + map bytes (row-major or column-major), optional RLE | CharPad `.ctm`, Tiled `.tmx` (char layers) | `.bin` per table, `.asm` with sizes and labels |
+| Screens (PETSCII) | 40x25 text screens using ROM or custom charset, color RAM per cell, border and background | 1000 bytes screen + 1000 bytes color | PETSCII `.c` / `.json`, PNG trace | `.bin`, `.asm`, `.prg` viewer |
+| Bitmaps | Hires 320x200 (2 colors per 8x8 cell); multicolor 160x200 (3 per cell + shared background); later FLI | Bitmap 8000 + screen 1000 (+ color 1000 for multicolor) | PNG/JPG through a converter with palette matching, dithering and clash resolution; Koala `.kla`; Art Studio `.art`; VICE screen grab | Koala, Art Studio, raw parts, `.asm` |
 | SID sounds | Instruments and sound effects: waveform (triangle, saw, pulse, noise, combined), ADSR, pulse width, ring mod, sync, filter (11-bit cutoff, resonance, low/band/high pass) driven by per-frame wave, pulse and filter tables | Instrument table bytes for the IDE's player; SFX streams | `.ins` files from the IDE, SID register logs | `.asm` tables, `.prg` test harness |
 | Music | Tracker with an order list per voice, patterns, instruments, tempo and speed tables; live playback through the in-app SID; raster-time meter per frame | Player code + song data at a chosen address | Own song format; GoatTracker 2 `.sng` import later | PSID `.sid` (init/play addresses for Kick `LoadSid`), raw player + data `.bin`, `.asm` include |
 
 ### Converter rules for bitmaps
 
-Importing a modern image is where most C64 tools fall down, so the converter is a first-class feature. It quantises to the chosen palette, then picks the best colours per 8x8 cell (and the best shared background for multicolour), with ordered or error-diffusion dithering and a manual "lock this cell's colours" brush to fix results by hand. The same engine powers PNG import in the sprite and charset editors.
+Importing a modern image is where most C64 tools fall down, so the converter is a first-class feature. It quantizes to the chosen palette, then picks the best colors per 8x8 cell (and the best shared background for multicolor), with ordered or error-diffusion dithering and a manual "lock this cell's colors" brush to fix results by hand. The same engine powers PNG import in the sprite and charset editors.
 
 ### Sound and music engine
 
@@ -203,7 +203,7 @@ Phase 1 alone is already a useful Kick Assembler IDE, so it ships first as a pre
 
 ## Open questions
 
-- [x] **Licence:** decided: GPL (3.0 or later) for the whole IDE, so reSID can link in directly if it is ever used.
+- [x] **License:** decided: GPL (3.0 or later) for the whole IDE, so reSID can link in directly if it is ever used.
 - [x] **First OS:** decided: Windows first; Linux builds in CI, and macOS builds in the Release workflow.
 - [x] **VICE delivery:** decided: do not bundle. On first run, find an existing x64sc, else offer a one-click download of the official Windows build into the app's data folder, with a manual path override.
 - [x] **Music priority:** decided: the built-in tracker is required for v1, so v1 ships only after Phase 4.

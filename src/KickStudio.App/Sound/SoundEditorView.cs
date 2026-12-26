@@ -106,13 +106,13 @@ public sealed class SoundEditorView : UserControl, IAssetEditor
         {
             Children =
             {
-                SoundUi.Labelled("Name", _name, "The effect's label in code: SFX_NAME."),
-                SoundUi.Labelled("Note", new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Children = { _note, _noteName } }, "The note the instrument plays: 0 is C-0, 48 is C-4, 95 is B-7."),
-                SoundUi.Labelled("Voice", _voice, "The SID voice the effect takes over from the music while it plays. Voice 3 is usual."),
-                SoundUi.Labelled("Gate frames", _gate, "Frames the note is held (attack, decay, sustain) before it is released."),
-                SoundUi.Labelled("Length frames", _length, "Frames the effect owns the voice, including the release. 50 frames is 1 second on PAL."),
-                SoundUi.Labelled("Slide", _slide, "Pitch change per frame: positive slides up, negative down. Lasers and falling bombs."),
-                SoundUi.Labelled("Priority", _priority, "An effect only cuts off a playing effect on its voice with the same or a lower priority."),
+                SoundUi.Labeled("Name", _name, "The effect's label in code: SFX_NAME."),
+                SoundUi.Labeled("Note", new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Children = { _note, _noteName } }, "The note the instrument plays: 0 is C-0, 48 is C-4, 95 is B-7."),
+                SoundUi.Labeled("Voice", _voice, "The SID voice the effect takes over from the music while it plays. Voice 3 is usual."),
+                SoundUi.Labeled("Gate frames", _gate, "Frames the note is held (attack, decay, sustain) before it is released."),
+                SoundUi.Labeled("Length frames", _length, "Frames the effect owns the voice, including the release. 50 frames is 1 second on PAL."),
+                SoundUi.Labeled("Slide", _slide, "Pitch change per frame: positive slides up, negative down. Lasers and falling bombs."),
+                SoundUi.Labeled("Priority", _priority, "An effect only cuts off a playing effect on its voice with the same or a lower priority."),
             },
         };
         var right = new ScrollViewer

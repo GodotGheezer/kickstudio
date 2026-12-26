@@ -432,7 +432,7 @@ public static partial class MusicGenerator
         return copy;
     }
 
-    /// <summary>Splits some of a bar's longer notes in two, stepping to a neighbour.</summary>
+    /// <summary>Splits some of a bar's longer notes in two, stepping to a neighbor.</summary>
     private static Phrase Embellish(Phrase bar, Random r)
     {
         var lengths = new List<int>();

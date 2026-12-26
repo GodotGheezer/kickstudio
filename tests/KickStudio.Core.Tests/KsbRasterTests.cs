@@ -62,7 +62,7 @@ public sealed class KsbRasterTests : IDisposable
         Assert.Contains("lda #0\n        ldx #0\n        jsr rt_raster_set", text);
         Assert.Contains("jsr rt_raster_off", text);
 
-        // Setting colours needs no zero page, and the maths does.
+        // Setting colors needs no zero page, and the math does.
         Assert.Contains("rt_raster_0:\n        jsr rt_raster_wait\n        jsr lbl_bars\n        jmp rt_next_line", text);
         Assert.Contains("rt_raster_1:\n        lda rt_a\n        pha\n        lda rt_a + 1\n        pha", text);
         Assert.Contains("rt_raster_list_line: .fill 4, 0", text);
@@ -92,7 +92,7 @@ public sealed class KsbRasterTests : IDisposable
         Assert.Contains(Convert("PART P = TITLE\nON RASTER 100 GOSUB a\nSHOW TITLE\nEND\nPART P\na: RETURN\nEND PART").Diagnostics,
             d => d.Message == "A is in a part, which isn't always in memory. ON RASTER needs code outside the parts.");
 
-    /// <summary>Counts how often each subroutine runs, and when one is late or the program's own maths goes wrong.</summary>
+    /// <summary>Counts how often each subroutine runs, and when one is late or the program's own math goes wrong.</summary>
     [Theory]
     [InlineData("", "")]
     [InlineData("MUSIC GAME : SPRITE 0, SPRITES.SHIP_BODY, 100, 70 : SPRITE 7, SPRITES.SHIP_BODY, 200, 236", "")]

@@ -5,19 +5,19 @@ namespace KickStudio.Core.Assets;
 
 public enum BitmapMode
 {
-    /// <summary>320x200, 2 colours per 8x8 cell, both from screen RAM.</summary>
+    /// <summary>320x200, 2 colors per 8x8 cell, both from screen RAM.</summary>
     Hires,
 
-    /// <summary>160x200 double-wide pixels, 3 colours per 4x8 cell (screen RAM and colour RAM) plus the shared background.</summary>
+    /// <summary>160x200 double-wide pixels, 3 colors per 4x8 cell (screen RAM and color RAM) plus the shared background.</summary>
     Multicolor,
 
     /// <summary>
-    /// Multicolour FLI: a new screen RAM every raster line, so 2 colours per 4x1 strip, plus colour RAM per 4x8 cell and
+    /// Multicolor FLI: a new screen RAM every raster line, so 2 colors per 4x1 strip, plus color RAM per 4x8 cell and
     /// the shared background. The leftmost 3 columns can't be used (the FLI bug).
     /// </summary>
     Fli,
 
-    /// <summary>Hires FLI (AFLI): 2 colours per 8x1 strip from 8 screens. The leftmost 3 columns can't be used.</summary>
+    /// <summary>Hires FLI (AFLI): 2 colors per 8x1 strip from 8 screens. The leftmost 3 columns can't be used.</summary>
     Afli,
 }
 
@@ -32,7 +32,7 @@ public enum VideoTiming
 
 /// <summary>
 /// A <c>.bitmap.json</c> asset: a full-screen VIC-II bitmap in the exact C64 layout: 8000 bitmap bytes, 1000 screen RAM bytes
-/// (two colours per cell, high nibble first) and, for multicolour, 1000 colour RAM bytes.
+/// (two colors per cell, high nibble first) and, for multicolor, 1000 color RAM bytes.
 /// </summary>
 public sealed class C64Bitmap
 {
@@ -51,7 +51,7 @@ public sealed class C64Bitmap
     /// <summary>$d020.</summary>
     public byte BorderColor { get; set; }
 
-    /// <summary>$d021: the shared background of a multicolour bitmap (bit pair 00). Not used by hires bitmaps.</summary>
+    /// <summary>$d021: the shared background of a multicolor bitmap (bit pair 00). Not used by hires bitmaps.</summary>
     public byte BackgroundColor { get; set; }
 
     /// <summary>
@@ -66,25 +66,25 @@ public sealed class C64Bitmap
     /// <summary>8 bytes per cell, cells row by row, like the VIC-II reads them.</summary>
     public byte[] Bitmap { get; set; } = new byte[BitmapSize];
 
-    /// <summary>Screen RAM: hires bit 1 is the high nibble, bit 0 the low; multicolour 01 is the high nibble, 10 the low.</summary>
+    /// <summary>Screen RAM: hires bit 1 is the high nibble, bit 0 the low; multicolor 01 is the high nibble, 10 the low.</summary>
     public byte[] Screen { get; set; } = new byte[Cells];
 
-    /// <summary>Colour RAM: multicolour bit pair 11 (low nibble).</summary>
+    /// <summary>Color RAM: multicolor bit pair 11 (low nibble).</summary>
     public byte[] ColorRam { get; set; } = new byte[Cells];
 
-    /// <summary>FLI and AFLI: 8 screens of 1000 bytes; screen n holds the colours of line n of every cell.</summary>
+    /// <summary>FLI and AFLI: 8 screens of 1000 bytes; screen n holds the colors of line n of every cell.</summary>
     public byte[]? FliScreens { get; set; }
 
-    /// <summary>The leftmost columns the FLI bug spoils: the VIC-II shows light grey there instead of screen colours.</summary>
+    /// <summary>The leftmost columns the FLI bug spoils: the VIC-II shows light gray there instead of screen colors.</summary>
     public const int FliBugColumns = 3;
 
-    /// <summary>The VIC-II can't force a badline below raster $f7, so FLI lines 197-199 reuse the colours of line 196.</summary>
+    /// <summary>The VIC-II can't force a badline below raster $f7, so FLI lines 197-199 reuse the colors of line 196.</summary>
     public const int FliLastLine = 196;
 
     [JsonIgnore]
     public bool IsFli => Mode is BitmapMode.Fli or BitmapMode.Afli;
 
-    /// <summary>Double-wide pixels with bit pairs: multicolour and FLI.</summary>
+    /// <summary>Double-wide pixels with bit pairs: multicolor and FLI.</summary>
     [JsonIgnore]
     public bool IsMulticolorLayout => Mode is BitmapMode.Multicolor or BitmapMode.Fli;
 
@@ -94,11 +94,11 @@ public sealed class C64Bitmap
     [JsonIgnore]
     public int Height => 200;
 
-    /// <summary>Pixels per cell across: 8 in hires, 4 in multicolour.</summary>
+    /// <summary>Pixels per cell across: 8 in hires, 4 in multicolor.</summary>
     [JsonIgnore]
     public int CellWidth => IsMulticolorLayout ? 4 : 8;
 
-    /// <summary>Colour slots per cell: hires 0-1, multicolour 0-3 (0 is the shared background).</summary>
+    /// <summary>Color slots per cell: hires 0-1, multicolor 0-3 (0 is the shared background).</summary>
     [JsonIgnore]
     public int SlotCount => IsMulticolorLayout ? 4 : 2;
 
@@ -106,7 +106,7 @@ public sealed class C64Bitmap
     {
         var bitmap = new C64Bitmap { Mode = mode, BorderColor = 0, BackgroundColor = 0 };
 
-        // Something to draw with: hires cells are white on black; multicolour cells offer white, light grey and grey.
+        // Something to draw with: hires cells are white on black; multicolor cells offer white, light gray and gray.
         var hires = mode is BitmapMode.Hires or BitmapMode.Afli;
         Array.Fill(bitmap.Screen, hires ? (byte)0x10 : (byte)0x1f);
         Array.Fill(bitmap.ColorRam, (byte)12);
@@ -119,17 +119,17 @@ public sealed class C64Bitmap
         return bitmap;
     }
 
-    /// <summary>The FLI screen (0-7) that colours raster line <paramref name="y"/> of the picture.</summary>
+    /// <summary>The FLI screen (0-7) that colors raster line <paramref name="y"/> of the picture.</summary>
     public static int FliScreenOf(int y) => Math.Min(y, FliLastLine) & 7;
 
-    /// <summary>Whether pixel x sits in the FLI bug columns, where only the background (multicolour) shows correctly.</summary>
+    /// <summary>Whether pixel x sits in the FLI bug columns, where only the background (multicolor) shows correctly.</summary>
     public bool InFliBug(int x) => IsFli && x / CellWidth < FliBugColumns;
 
     public static int CellOf(int x, int y, BitmapMode mode) => ((y / 8) * Columns) + (x / (mode is BitmapMode.Multicolor or BitmapMode.Fli ? 4 : 8));
 
     public int CellOf(int x, int y) => CellOf(x, y, Mode);
 
-    /// <summary>The slot (bit value) of pixel (x, y): hires 0-1, multicolour 0-3.</summary>
+    /// <summary>The slot (bit value) of pixel (x, y): hires 0-1, multicolor 0-3.</summary>
     public int GetSlot(int x, int y)
     {
         var b = Bitmap[(CellOf(x, y) * 8) + (y & 7)];
@@ -151,10 +151,10 @@ public sealed class C64Bitmap
         }
     }
 
-    /// <summary>The C64 colour that slot <paramref name="slot"/> shows in cell <paramref name="cell"/> (line 0 of the cell for FLI).</summary>
+    /// <summary>The C64 color that slot <paramref name="slot"/> shows in cell <paramref name="cell"/> (line 0 of the cell for FLI).</summary>
     public byte SlotColor(int cell, int slot) => SlotColor(cell, cell / Columns * 8, slot);
 
-    /// <summary>The C64 colour that slot <paramref name="slot"/> shows in cell <paramref name="cell"/> on picture line <paramref name="y"/>.</summary>
+    /// <summary>The C64 color that slot <paramref name="slot"/> shows in cell <paramref name="cell"/> on picture line <paramref name="y"/>.</summary>
     public byte SlotColor(int cell, int y, int slot)
     {
         var screen = ScreenByte(cell, y);
@@ -172,28 +172,28 @@ public sealed class C64Bitmap
         };
     }
 
-    /// <summary>Sets the colour of a cell's slot. Slot 0 of a multicolour bitmap is the shared background, so it is left alone.</summary>
-    public void SetSlotColor(int cell, int slot, byte colour) => SetSlotColor(cell, cell / Columns * 8, slot, colour);
+    /// <summary>Sets the color of a cell's slot. Slot 0 of a multicolor bitmap is the shared background, so it is left alone.</summary>
+    public void SetSlotColor(int cell, int slot, byte color) => SetSlotColor(cell, cell / Columns * 8, slot, color);
 
     /// <summary>
-    /// Sets the colour of a slot for the pixels of cell <paramref name="cell"/> that share line <paramref name="y"/>'s colours
-    /// (the whole cell, except FLI screen colours, which belong to one line). Multicolour slot 0 is the shared background, so it is left alone.
+    /// Sets the color of a slot for the pixels of cell <paramref name="cell"/> that share line <paramref name="y"/>'s colors
+    /// (the whole cell, except FLI screen colors, which belong to one line). Multicolor slot 0 is the shared background, so it is left alone.
     /// </summary>
-    public void SetSlotColor(int cell, int y, int slot, byte colour)
+    public void SetSlotColor(int cell, int y, int slot, byte color)
     {
-        colour &= 15;
+        color &= 15;
         var (array, index) = ScreenLocation(cell, y);
         if (!IsMulticolorLayout)
         {
-            array[index] = (byte)(slot != 0 ? (array[index] & 0x0f) | (colour << 4) : (array[index] & 0xf0) | colour);
+            array[index] = (byte)(slot != 0 ? (array[index] & 0x0f) | (color << 4) : (array[index] & 0xf0) | color);
             return;
         }
 
         switch (slot)
         {
-            case 1: array[index] = (byte)((array[index] & 0x0f) | (colour << 4)); break;
-            case 2: array[index] = (byte)((array[index] & 0xf0) | colour); break;
-            case 3: ColorRam[cell] = colour; break;
+            case 1: array[index] = (byte)((array[index] & 0x0f) | (color << 4)); break;
+            case 2: array[index] = (byte)((array[index] & 0xf0) | color); break;
+            case 3: ColorRam[cell] = color; break;
         }
     }
 
@@ -217,12 +217,12 @@ public sealed class C64Bitmap
         return screens;
     }
 
-    /// <summary>Whether a slot's colour is shared by the whole cell (true), or only by the lines that use the same FLI screen.</summary>
+    /// <summary>Whether a slot's color is shared by the whole cell (true), or only by the lines that use the same FLI screen.</summary>
     public bool SlotIsCellWide(int slot) => !IsFli || (IsMulticolorLayout && slot is 0 or 3);
 
     /// <summary>
-    /// The colour pixel (x, y) shows. In the FLI bug columns that is what the VIC-II shows: light grey,
-    /// except multicolour background pixels.
+    /// The color pixel (x, y) shows. In the FLI bug columns that is what the VIC-II shows: light gray,
+    /// except multicolor background pixels.
     /// </summary>
     public byte GetColor(int x, int y)
     {
@@ -239,7 +239,7 @@ public sealed class C64Bitmap
     public int[] SlotUse(int cell) => SlotUse(cell, cell / Columns * 8);
 
     /// <summary>
-    /// How many pixels use each slot's colour as seen from line <paramref name="y"/>: cell-wide slots count the whole cell,
+    /// How many pixels use each slot's color as seen from line <paramref name="y"/>: cell-wide slots count the whole cell,
     /// FLI screen slots only the lines that share line y's screen.
     /// </summary>
     public int[] SlotUse(int cell, int y)
@@ -265,13 +265,13 @@ public sealed class C64Bitmap
     }
 
     /// <summary>
-    /// Paints pixel (x, y) in a C64 colour, the way C64 art tools handle colour clash: use a slot that already has the colour,
-    /// else claim a slot no pixel in the cell uses, else recolour the cell's least-used slot (which changes those pixels too).
-    /// Returns true if other pixels changed colour because of a clash.
+    /// Paints pixel (x, y) in a C64 color, the way C64 art tools handle color clash: use a slot that already has the color,
+    /// else claim a slot no pixel in the cell uses, else recolor the cell's least-used slot (which changes those pixels too).
+    /// Returns true if other pixels changed color because of a clash.
     /// </summary>
-    public bool Paint(int x, int y, byte colour, out bool changed)
+    public bool Paint(int x, int y, byte color, out bool changed)
     {
-        colour &= 15;
+        color &= 15;
         var cell = CellOf(x, y);
         changed = false;
         if (InFliBug(x))
@@ -279,7 +279,7 @@ public sealed class C64Bitmap
             return false;
         }
 
-        var slot = FindSlot(cell, y, colour);
+        var slot = FindSlot(cell, y, color);
         var clash = false;
         if (slot < 0)
         {
@@ -300,7 +300,7 @@ public sealed class C64Bitmap
 
             clash = use[best] > 0;
             slot = best;
-            SetSlotColor(cell, y, slot, colour);
+            SetSlotColor(cell, y, slot, color);
             changed = true;
         }
 
@@ -314,36 +314,36 @@ public sealed class C64Bitmap
     }
 
     /// <summary>
-    /// Whether (x, y) can show <paramref name="colour"/> without changing any of its cell's colours: the "lock cell colours"
-    /// brush only paints there, so touching up a converted picture never recolours other pixels.
+    /// Whether (x, y) can show <paramref name="color"/> without changing any of its cell's colors: the "lock cell colors"
+    /// brush only paints there, so touching up a converted picture never recolors other pixels.
     /// </summary>
-    public bool HasColourInCell(int x, int y, byte colour) => FindSlot(CellOf(x, y), y, (byte)(colour & 15)) >= 0;
+    public bool HasColorInCell(int x, int y, byte color) => FindSlot(CellOf(x, y), y, (byte)(color & 15)) >= 0;
 
     /// <summary>
-    /// Paints (x, y) only if its cell already shows <paramref name="colour"/>. Returns false (and paints nothing) otherwise.
+    /// Paints (x, y) only if its cell already shows <paramref name="color"/>. Returns false (and paints nothing) otherwise.
     /// </summary>
-    public bool PaintLocked(int x, int y, byte colour, out bool changed)
+    public bool PaintLocked(int x, int y, byte color, out bool changed)
     {
         changed = false;
-        if (InFliBug(x) || !HasColourInCell(x, y, colour))
+        if (InFliBug(x) || !HasColorInCell(x, y, color))
         {
             return false;
         }
 
-        Paint(x, y, colour, out changed);
+        Paint(x, y, color, out changed);
         return true;
     }
 
-    /// <summary>The slot of a cell that shows <paramref name="colour"/>, or -1.</summary>
-    public int FindSlot(int cell, byte colour) => FindSlot(cell, cell / Columns * 8, colour);
+    /// <summary>The slot of a cell that shows <paramref name="color"/>, or -1.</summary>
+    public int FindSlot(int cell, byte color) => FindSlot(cell, cell / Columns * 8, color);
 
-    /// <summary>The slot that shows <paramref name="colour"/> on line <paramref name="y"/> of a cell, or -1.</summary>
-    public int FindSlot(int cell, int y, byte colour)
+    /// <summary>The slot that shows <paramref name="color"/> on line <paramref name="y"/> of a cell, or -1.</summary>
+    public int FindSlot(int cell, int y, byte color)
     {
-        // Prefer the background in multicolour (it costs nothing), then the cell's own slots.
+        // Prefer the background in multicolor (it costs nothing), then the cell's own slots.
         for (var s = 0; s < SlotCount; s++)
         {
-            if (SlotColor(cell, y, s) == colour)
+            if (SlotColor(cell, y, s) == color)
             {
                 return s;
             }
@@ -352,17 +352,17 @@ public sealed class C64Bitmap
         return -1;
     }
 
-    /// <summary>Flood fills the 4-connected area of the same colour as (x, y). Returns the number of pixels painted.</summary>
-    public int Fill(int x, int y, byte colour) => Fill(x, y, colour, false);
+    /// <summary>Flood fills the 4-connected area of the same color as (x, y). Returns the number of pixels painted.</summary>
+    public int Fill(int x, int y, byte color) => Fill(x, y, color, false);
 
     /// <summary>
-    /// Flood fills the 4-connected area of the same colour as (x, y). With <paramref name="locked"/>, pixels whose cell
-    /// doesn't already show the colour are left alone (the fill still spreads through them). Returns the pixels painted.
+    /// Flood fills the 4-connected area of the same color as (x, y). With <paramref name="locked"/>, pixels whose cell
+    /// doesn't already show the color are left alone (the fill still spreads through them). Returns the pixels painted.
     /// </summary>
-    public int Fill(int x, int y, byte colour, bool locked)
+    public int Fill(int x, int y, byte color, bool locked)
     {
         var target = GetColor(x, y);
-        if (target == (colour & 15))
+        if (target == (color & 15))
         {
             return 0;
         }
@@ -382,14 +382,14 @@ public sealed class C64Bitmap
             seen[(py * Width) + px] = true;
             if (locked)
             {
-                if (PaintLocked(px, py, colour, out _))
+                if (PaintLocked(px, py, color, out _))
                 {
                     count++;
                 }
             }
             else
             {
-                Paint(px, py, colour, out _);
+                Paint(px, py, color, out _);
                 count++;
             }
 
@@ -402,7 +402,7 @@ public sealed class C64Bitmap
         return count;
     }
 
-    /// <summary>Every pixel as a C64 colour, row by row, at the bitmap's own resolution.</summary>
+    /// <summary>Every pixel as a C64 color, row by row, at the bitmap's own resolution.</summary>
     public byte[] Colors()
     {
         var result = new byte[Width * Height];
@@ -430,7 +430,7 @@ public sealed class C64Bitmap
         Mode = mode;
         Array.Clear(Bitmap);
 
-        // Start every cell from the background colour, so painting the old picture back claims slots as needed.
+        // Start every cell from the background color, so painting the old picture back claims slots as needed.
         Array.Fill(Screen, (byte)((BackgroundColor << 4) | BackgroundColor));
         Array.Fill(ColorRam, BackgroundColor);
         FliScreens = IsFli ? NewFliScreens() : null;
@@ -447,7 +447,7 @@ public sealed class C64Bitmap
 
     // ----- C64 file formats -----
 
-    /// <summary>A Koala Painter file: load address $6000, bitmap, screen, colour RAM, background.</summary>
+    /// <summary>A Koala Painter file: load address $6000, bitmap, screen, color RAM, background.</summary>
     public byte[] ToKoala()
     {
         var bytes = new byte[KoalaSize];
@@ -470,7 +470,7 @@ public sealed class C64Bitmap
         return bytes;
     }
 
-    /// <summary>Reads a Koala (multicolour, 10001-10003 bytes) or Art Studio (hires, 9002-9009 bytes) file.</summary>
+    /// <summary>Reads a Koala (multicolor, 10001-10003 bytes) or Art Studio (hires, 9002-9009 bytes) file.</summary>
     public static C64Bitmap FromC64File(ReadOnlySpan<byte> bytes)
     {
         var bitmap = new C64Bitmap();

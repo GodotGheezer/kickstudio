@@ -401,7 +401,7 @@ public partial class MainWindow
         return Path.Combine(Path.GetDirectoryName(path) ?? string.Empty, name + C64Bitmap.Extension);
     }
 
-    /// <summary>Creates a multicolour bitmap at $2000.</summary>
+    /// <summary>Creates a multicolor bitmap at $2000.</summary>
     internal void CreateBitmap(string path)
     {
         path = BitmapPath(path);

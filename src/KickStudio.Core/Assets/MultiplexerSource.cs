@@ -47,7 +47,7 @@ public static class MultiplexerSource
         //
         // Then each frame: wait until mpx_frame changes, and set the tables below for sprite n (0 to MPX_COUNT - 1).
         // mpx_x, mpx_xhi (1 when x is 256 or more), mpx_y (MPX_HIDE hides the sprite), mpx_ptr (sprite pointer) and
-        // mpx_color (colour, + MPX_MULTICOLOR for a multicolour sprite). Sprite multicolours 1 and 2 ($d025, $d026) are
+        // mpx_color (color, + MPX_MULTICOLOR for a multicolor sprite). Sprite multicolors 1 and 2 ($d025, $d026) are
         // shared, so set them yourself. mpx_screen is the high byte of the screen being shown, for the sprite pointers.
         //
         // The frame interrupt at raster line MPX_BOTTOM sorts the sprites by y, shows the first 8, then calls your
@@ -129,7 +129,7 @@ public static class MultiplexerSource
                 tay
                 lda mpx_sc, x
                 sta $d027, y
-                asl                     // multicolour bit into carry
+                asl                     // multicolor bit into carry
                 lda $d01c
                 and mpx_clear, y
                 bcc mpx_write_hires

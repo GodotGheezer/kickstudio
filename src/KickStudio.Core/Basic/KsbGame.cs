@@ -60,7 +60,7 @@ internal sealed class KsbGame
     /// <summary>True when the program draws a map that SCROLL can move.</summary>
     public bool Scroll { get; set; }
 
-    /// <summary>True when such a map has more than one colour.</summary>
+    /// <summary>True when such a map has more than one color.</summary>
     public bool ScrollColors { get; set; }
 
     /// <summary>True when the program has parts.</summary>
@@ -346,7 +346,7 @@ internal sealed class KsbGame
         {
             sb.AppendLine($"""
 
-                // Sets sprite X: x in rt_a, y and pointer in rt_b, colour in rt_r with bit 7 for multicolour. The interrupt shows it.
+                // Sets sprite X: x in rt_a, y and pointer in rt_b, color in rt_r with bit 7 for multicolor. The interrupt shows it.
                 rt_sprite:
                 {(Boxes ? "        lda rt_box\n        sta rt_sprite_box, x\n        lda rt_a + 1\n        and #1\n        sta rt_sprite_x_high, x" : "")}
                         lsr rt_a + 1

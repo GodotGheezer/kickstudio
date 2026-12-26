@@ -40,7 +40,7 @@ public sealed class TileMapTests
     }
 
     [Fact]
-    public void ColoursComeFromTheCharsetOrTheCell()
+    public void ColorsComeFromTheCharsetOrTheCell()
     {
         var map = TwoTiles();
         var set = new CharSet();
@@ -174,7 +174,7 @@ public sealed class TileMapTests
         set.Mode = CharSetMode.Multicolor;
         Assert.Equal(1, set.ScreenPixel(1, 8 + 5, 7, 0)); // bit pair 01 = $d022
         Assert.Equal(2, set.ScreenPixel(1, 8 + 5, 0, 0)); // bit pair 10 = $d023
-        Assert.Equal(0, set.ScreenPixel(1, 5, 1, 0));     // colour RAM < 8 stays hires
+        Assert.Equal(0, set.ScreenPixel(1, 5, 1, 0));     // color RAM < 8 stays hires
     }
 
     [Fact]
@@ -199,7 +199,7 @@ public sealed class TileMapTests
             var prg = File.ReadAllBytes(project.ProgramPath);
             var load = prg[0] | (prg[1] << 8);
             Assert.Equal(new byte[] { 1, 5, 2, 6, 3, 7, 4, 8 }, prg.AsSpan(2 + 0x4000 - load, 8).ToArray());
-            Assert.Equal(1, prg[2 + 0x4000 - load + 8 + 8 + 2 + 5]); // tiles, colours, flags, then map cell (2, 1)
+            Assert.Equal(1, prg[2 + 0x4000 - load + 8 + 8 + 2 + 5]); // tiles, colors, flags, then map cell (2, 1)
             Assert.True(prg.AsSpan().IndexOf(new byte[] { 0xa9, 6, 0xae, 0x07, 0x40 }) >= 0, "lda #6 / ldx $4007 not found");
         }
         finally

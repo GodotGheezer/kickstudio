@@ -3,7 +3,7 @@ using System.Text;
 
 namespace KickStudio.Core.Assets;
 
-/// <summary>Turns a charset into a .bin (8 bytes per char), a colour .bin (1 byte per char) and a Kick include.</summary>
+/// <summary>Turns a charset into a .bin (8 bytes per char), a color .bin (1 byte per char) and a Kick include.</summary>
 public static class CharSetExporter
 {
     public static string ToAssembly(CharSet set, string baseName, string binaryFileName, string colorsFileName, string sourceDescription, string? label = null)
@@ -33,7 +33,7 @@ public static class CharSetExporter
         }
 
         sb.AppendLine(CultureInfo.InvariantCulture, $"{id}: .import binary \"{binaryFileName}\"");
-        sb.AppendLine(CultureInfo.InvariantCulture, $"{id}_colors: .import binary \"{colorsFileName}\"   // colour RAM value per char");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"{id}_colors: .import binary \"{colorsFileName}\"   // color RAM value per char");
         return sb.ToString();
     }
 }

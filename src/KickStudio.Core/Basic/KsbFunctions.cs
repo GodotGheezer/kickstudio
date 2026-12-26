@@ -19,7 +19,7 @@ internal sealed class KsbFunctionDefinition(KsbDefine source, string label)
     public bool IsOpen { get; set; }
 }
 
-/// <summary>V2's functions, decimal maths, text and DEF FN.</summary>
+/// <summary>V2's functions, decimal math, text and DEF FN.</summary>
 internal sealed partial class KsbNames
 {
     /// <summary>The functions that the C64's ROM works out, and how to do it for a fixed number.</summary>
@@ -246,7 +246,7 @@ internal sealed partial class KsbNames
         _ => new KsbTestValue([left, right], compare(left, right), op),
     };
 
-    /// <summary>Decimal maths.</summary>
+    /// <summary>Decimal math.</summary>
     private KsbValue Calculate(string op, KsbValue leftValue, KsbValue rightValue, KsbBinary binary)
     {
         var left = Decimal(leftValue, binary.Left.Span);

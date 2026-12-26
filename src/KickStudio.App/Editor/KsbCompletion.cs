@@ -11,8 +11,8 @@ public static partial class KsbCompletion
     [
         ("ASC", "ASC(text)\nThe code of the first character"),
         ("ATN", "ATN(n)\nThe angle that has this tangent"),
-        ("BACKGROUND", "BACKGROUND colour\nSets the background colour, 0 to 15"),
-        ("BORDER", "BORDER colour\nSets the border colour, 0 to 15"),
+        ("BACKGROUND", "BACKGROUND color\nSets the background color, 0 to 15"),
+        ("BORDER", "BORDER color\nSets the border color, 0 to 15"),
         ("CHR$", "CHR$(n)\nThe character with this code"),
         ("CLOSE", "CLOSE file\nCloses a file"),
         ("CLR", "CLR\nEmpties all variables"),

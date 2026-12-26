@@ -7,7 +7,7 @@ Create a map with **File > New Tile Map**. A map (`*.map.json`) is made of metat
 - **Charset**: a project charset, or the upper or lower case ROM font.
 - **Tile** size: width and height in chars, 1 to 8 each.
 - **Map** size: up to 1024 tiles wide.
-- **Colours**: **Charset colours** gives each cell its char's colour from the charset. **Colour per cell** lets you colour each cell of a tile yourself.
+- **Colors**: **Charset colors** gives each cell its char's color from the charset. **Color per cell** lets you color each cell of a tile yourself.
 
 ## Making tiles
 
@@ -37,7 +37,7 @@ For `assets/level1.map.json`:
 | Label | Meaning |
 | --- | --- |
 | `level1_tiles` | Screen codes of every tile (layout above) |
-| `level1_tile_colors` | Colour RAM values, in the same layout |
+| `level1_tile_colors` | Color RAM values, in the same layout |
 | `level1_tile_flags` | One flag byte per tile |
 | `level1_char_flags` | 256 bytes: the flags of each screen code, ORed over the tiles that use it (only when some tile has flags). Use it as `lda (screen), y` / `tax` / `lda level1_char_flags, x` |
 | `level1_map` | Tile numbers, by rows or by columns |
@@ -51,7 +51,7 @@ The tile at (x, y) is at `level1_map + y * LEVEL1_MAP_W + x` (rows) or `level1_m
 
 ## Drawing the map
 
-`level1_draw(screen, colors)` is a macro that draws the map: as many tiles as fit on a 40x25 screen, from the top-left of the map. Give it where the top-left char goes in screen RAM and in colour RAM:
+`level1_draw(screen, colors)` is a macro that draws the map: as many tiles as fit on a 40x25 screen, from the top-left of the map. Give it where the top-left char goes in screen RAM and in color RAM:
 
 ```
         level1_draw($0400, $d800)           // the whole screen

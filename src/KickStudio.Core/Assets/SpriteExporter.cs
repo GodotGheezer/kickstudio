@@ -6,7 +6,7 @@ namespace KickStudio.Core.Assets;
 /// <summary>Turns a sprite sheet into a .bin (64 bytes per sprite) and a Kick Assembler include.</summary>
 public static class SpriteExporter
 {
-    /// <summary>64 bytes per sprite: the 63 data bytes, then a SpritePad-style attribute byte (bit 7 multicolour, low nibble colour).</summary>
+    /// <summary>64 bytes per sprite: the 63 data bytes, then a SpritePad-style attribute byte (bit 7 multicolor, low nibble color).</summary>
     public static byte[] ToBinary(SpriteSheet sheet)
     {
         var bytes = new byte[sheet.Sprites.Count * 64];

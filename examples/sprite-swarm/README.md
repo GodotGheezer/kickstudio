@@ -6,7 +6,7 @@ Every project with a sprite sheet gets `build/gen/multiplexer.asm`. `src/main.as
 
 | Asset | Editor | Used for | Labels in `src/main.asm` |
 | --- | --- | --- | --- |
-| `assets/ball.sprites.json` | Sprites | One multicolour ball; each copy gets its own colour | `BALL_BALL_POINTER`, `BALL_MC1`, `BALL_MC2` |
+| `assets/ball.sprites.json` | Sprites | One multicolor ball; each copy gets its own color | `BALL_BALL_POINTER`, `BALL_MC1`, `BALL_MC2` |
 | `assets/swarm.screen.json` | PETSCII screen | The text | `swarm_show()` |
 | `assets/music.song.json` | Tracker | Nebula Guard's title tune | `SUBTUNE_TITLE` |
 

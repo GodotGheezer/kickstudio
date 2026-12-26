@@ -275,7 +275,7 @@ public class MainWindowTests
             window.CreateSpriteSheet(path);
             var editor = Assert.IsType<KickStudio.App.Assets.SpriteEditorView>(window.CurrentAssetEditor);
 
-            editor.SetObjectKind(2, 2, 2); // hires over multicolour, 2x2
+            editor.SetObjectKind(2, 2, 2); // hires over multicolor, 2x2
             editor.AddObject();
             var obj = Assert.IsType<KickStudio.Core.Assets.SpriteObject>(editor.CurrentObjectForTest);
             Assert.Equal(2, obj.Layers.Count);
@@ -286,7 +286,7 @@ public class MainWindowTests
             var front = editor.Sheet.Sprites[obj.Layers[0].Sprites[3]];
             Assert.Equal(1, front.GetPixel(6, 4));
 
-            // Back multicolour layer: the $d026 pen sets a double-wide pixel in the top-left panel.
+            // Back multicolor layer: the $d026 pen sets a double-wide pixel in the top-left panel.
             editor.SelectLayer(1);
             canvas.PaintPoint(5, 1, 3);
             var back = editor.Sheet.Sprites[obj.Layers[1].Sprites[0]];
@@ -533,7 +533,7 @@ public class MainWindowTests
             Assert.Equal("Background", editor.ErasePenLabel);
             editor.EcmPreviewBackground = 3;
             Assert.Equal(3, editor.EcmPreviewBackground);
-            Assert.Equal(6, editor.Set.ColourOf(0, 0, editor.EcmPreviewBackground));
+            Assert.Equal(6, editor.Set.ColorOf(0, 0, editor.EcmPreviewBackground));
             Assert.False(editor.IsDirty); // preview only, not a change to the set
             window.Close();
         }
@@ -808,7 +808,7 @@ public class MainWindowTests
     }
 
     [AvaloniaFact]
-    public void TileMapColoursFollowAMulticolourCharset()
+    public void TileMapColorsFollowAMulticolorCharset()
     {
         var dir = Directory.CreateTempSubdirectory("kickstudio-app-").FullName;
         try
@@ -821,8 +821,8 @@ public class MainWindowTests
             window.Content = editor;
             window.Show();
 
-            Assert.Equal("2 Red (hires)", editor.ColourLabelForTest(2));
-            Assert.Equal("10 MC Red", editor.ColourLabelForTest(10));
+            Assert.Equal("2 Red (hires)", editor.ColorLabelForTest(2));
+            Assert.Equal("10 MC Red", editor.ColorLabelForTest(10));
             window.Close();
         }
         finally
@@ -850,7 +850,7 @@ public class MainWindowTests
             var editor = Assert.IsType<KickStudio.App.Assets.TileMapEditorView>(window.CurrentAssetEditor);
             Assert.EndsWith("level1.map.json", editor.FilePath);
             Assert.Equal("font.charset.json", editor.Map.Charset);
-            Assert.Equal("10 Light red", editor.ColourLabelForTest(10));
+            Assert.Equal("10 Light red", editor.ColorLabelForTest(10));
 
             editor.SelectTile(3);
             editor.SelectCharForTest(1);
@@ -861,7 +861,7 @@ public class MainWindowTests
             var red = unchecked((int)(0xff000000 | KickStudio.Core.Assets.C64Palette.Rgb[2]));
             Assert.Equal(red, editor.MapPixel(16, 0)); // map cell (1, 0) starts at x = 16 with 2x2 tiles
 
-            editor.SetCellColourForTest(7); // switches to per-cell colours, keeping what the cells showed
+            editor.SetCellColorForTest(7); // switches to per-cell colors, keeping what the cells showed
             Assert.Equal(KickStudio.Core.Assets.TileColorMode.Cell, editor.Map.ColorMode);
             Assert.Equal(2, editor.Map.Tiles[3].Colors[0]);
             editor.PaintTileCellForTest(1, 0);
@@ -904,7 +904,7 @@ public class MainWindowTests
             Assert.Equal(320, editor.ImageWidth);
 
             editor.SelectCharForTest(81);
-            editor.SetColour(2);
+            editor.SetColor(2);
             editor.PressForTest(0, 0);
             Assert.Equal(81, editor.Screen.GetChar(0, 0));
             Assert.Equal(2, editor.Screen.GetColor(0, 0));
@@ -915,7 +915,7 @@ public class MainWindowTests
             Assert.Equal(32, editor.Screen.GetChar(6, 6));
 
             editor.SetToolForTest(KickStudio.App.Assets.ScreenTool.Text);
-            editor.SetColour(7);
+            editor.SetColor(7);
             editor.PressForTest(10, 20);
             editor.TypeText("Hi!");
             Assert.Equal(8, editor.Screen.GetChar(10, 20));
@@ -937,7 +937,7 @@ public class MainWindowTests
             Assert.Equal(129, editor.Screen.GetChar(39, 24));
             editor.PressForTest(0, 0, right: true);
             Assert.Equal(81, editor.SelectedChar);
-            Assert.Equal(2, editor.Colour);
+            Assert.Equal(2, editor.Color);
 
             editor.Undo();
             Assert.Equal(32, editor.Screen.GetChar(39, 24));
@@ -974,7 +974,7 @@ public class MainWindowTests
             window.Show();
 
             editor.SelectCharForTest(1);
-            editor.SetColour(5);
+            editor.SetColor(5);
             editor.PressForTest(0, 0);
             var green = unchecked((int)(0xff000000 | KickStudio.Core.Assets.C64Palette.Rgb[5]));
             var black = unchecked((int)(0xff000000 | KickStudio.Core.Assets.C64Palette.Rgb[0]));
@@ -1003,27 +1003,27 @@ public class MainWindowTests
             Assert.EndsWith("picture.bitmap.json", editor.FilePath);
             Assert.Equal(KickStudio.Core.Assets.BitmapMode.Multicolor, editor.Bitmap.Mode);
 
-            editor.SetColour(2);
+            editor.SetColor(2);
             editor.PaintForTest(3, 0);
             Assert.Equal(2, editor.Bitmap.GetColor(3, 0));
             var red = unchecked((int)(0xff000000 | KickStudio.Core.Assets.C64Palette.Rgb[2]));
-            Assert.Equal(red, editor.Pixel(6, 0)); // multicolour pixels are two screen pixels wide
+            Assert.Equal(red, editor.Pixel(6, 0)); // multicolor pixels are two screen pixels wide
             Assert.Equal(red, editor.Pixel(7, 0));
 
-            // Three more colours in the same cell: the 4th clashes and replaces the least-used one.
-            editor.SetColour(5);
+            // Three more colors in the same cell: the 4th clashes and replaces the least-used one.
+            editor.SetColor(5);
             editor.PaintForTest(0, 0);
-            editor.SetColour(7);
+            editor.SetColor(7);
             editor.PaintForTest(1, 0);
-            editor.SetColour(6);
+            editor.SetColor(6);
             editor.PaintForTest(2, 0);
             Assert.Contains("clash", editor.InfoText);
 
             editor.PickForTest(3, 0);
-            Assert.Equal(editor.Bitmap.GetColor(3, 0), editor.Colour);
+            Assert.Equal(editor.Bitmap.GetColor(3, 0), editor.Color);
 
-            editor.Tool = KickStudio.App.Assets.BitmapTool.Recolour;
-            editor.SetColour(8);
+            editor.Tool = KickStudio.App.Assets.BitmapTool.Recolor;
+            editor.SetColor(8);
             editor.PaintForTest(2, 0);
             Assert.Equal(8, editor.Bitmap.GetColor(2, 0));
 
@@ -1039,21 +1039,21 @@ public class MainWindowTests
             Assert.Equal(KickStudio.Core.Assets.BitmapMode.Hires, editor.Bitmap.Mode);
             Assert.Equal(7, editor.Bitmap.GetColor(160, 100));
 
-            // Lock cell colours: a colour the cell doesn't show isn't painted.
-            editor.LockColoursForTest = true;
+            // Lock cell colors: a color the cell doesn't show isn't painted.
+            editor.LockColorsForTest = true;
             editor.Tool = KickStudio.App.Assets.BitmapTool.Pen;
-            editor.SetColour(2);
+            editor.SetColor(2);
             editor.PaintForTest(160, 100);
             Assert.Equal(7, editor.Bitmap.GetColor(160, 100));
-            editor.LockColoursForTest = false;
+            editor.LockColorsForTest = false;
             editor.Save();
 
-            // FLI: every line of a cell can take its own two colours; the bug columns refuse paint.
+            // FLI: every line of a cell can take its own two colors; the bug columns refuse paint.
             editor.SetModeForTest(KickStudio.Core.Assets.BitmapMode.Fli);
             editor.Tool = KickStudio.App.Assets.BitmapTool.Pen;
             for (var y = 0; y < 8; y++)
             {
-                editor.SetColour(2 + y);
+                editor.SetColor(2 + y);
                 editor.PaintForTest(40, y);
             }
 
@@ -1245,7 +1245,7 @@ public class MainWindowTests
             generator.Add();
             Assert.Equal("shoot2", editor.Bank.Effects[1].Name);
 
-            // Removing a try chooses its neighbour; clearing starts the numbers again. The bank keeps its effects.
+            // Removing a try chooses its neighbor; clearing starts the numbers again. The bank keeps its effects.
             var effects = editor.Bank.Effects.Count;
             generator.Select(1);
             generator.Remove();

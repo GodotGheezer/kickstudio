@@ -64,7 +64,7 @@ So one switch can change everything. For example, Debug makes a PRG with `DEBUG`
 #endif
 ```
 
-A switch doesn't build anything: press F7 or F5 afterwards. The status bar then says which file was built with which profile.
+A switch doesn't build anything: press F7 or F5 afterward. The status bar then says which file was built with which profile.
 
 Add, remove and edit profiles on the **Profiles** page of Project Options. The profile you edit there is not the one builds use unless **Use this profile for builds** is ticked.
 

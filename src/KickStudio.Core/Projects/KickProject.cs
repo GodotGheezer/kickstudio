@@ -167,9 +167,9 @@ public sealed class KickProject
         start:
                 sei
                 lda #BLACK
-                sta VIC_BG_COLOR0       // background colour ($d021)
+                sta VIC_BG_COLOR0       // background color ($d021)
         loop:
-                inc VIC_BORDER_COLOR    // cycle the border colour ($d020)
+                inc VIC_BORDER_COLOR    // cycle the border color ($d020)
                 jmp loop
 
         // Sprites and other assets in the assets folder are exported on every build.

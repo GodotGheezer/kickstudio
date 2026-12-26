@@ -208,7 +208,7 @@ internal sealed partial class KsbNames
         var variable = Find(name, target.Span);
         if (isArray != variable.Sizes is not null)
         {
-            Error(isArray ? $"{name} is not an array. Leave out the brackets." : $"{name} is an array. Write {name}() to save all of it.", target.Span);
+            Error(isArray ? $"{name} is not an array. Leave out the parentheses." : $"{name} is an array. Write {name}() to save all of it.", target.Span);
             return null;
         }
 

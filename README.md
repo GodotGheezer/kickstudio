@@ -15,11 +15,11 @@ Phases 1 to 4 (the code loop, the debugger, the graphics editors, and sound and 
 | BASIC V2 | `.bas` programs, tokenized for the C64's own BASIC, with error checking while you type | [BASIC V2](src/KickStudio.App/Help/basic-v2.md) |
 | KickStudio BASIC | `.ksb` programs: BASIC with fast number types, labels, blocks and assembly code inside, maps that scroll in all directions and change while the game runs, up to 24 sprites, subroutines that run at a raster line, parts with code and assets that load from disk or cartridge while the game runs, saved games on an EasyFlash, converted to Kick Assembler source and debugged by BASIC line | [KickStudio BASIC](src/KickStudio.App/Help/kickstudio-basic.md) |
 | Debugger | Run in VICE (F5) with breakpoints, `.break` and `.watch`, stepping, registers, a memory viewer and a memory map | [Debugging](src/KickStudio.App/Help/debugging.md) |
-| Sprites | Hires and multicolour sprites, animations, big and layered objects, PNG import, and a multiplexer for 24 sprites | [Sprites](src/KickStudio.App/Help/sprites.md) |
-| Charsets | Hires, multicolour and ECM charsets, with ROM font, `.bin` and PNG import | [Charsets](src/KickStudio.App/Help/charsets.md) |
+| Sprites | Hires and multicolor sprites, animations, big and layered objects, PNG import, and a multiplexer for 24 sprites | [Sprites](src/KickStudio.App/Help/sprites.md) |
+| Charsets | Hires, multicolor and ECM charsets, with ROM font, `.bin` and PNG import | [Charsets](src/KickStudio.App/Help/charsets.md) |
 | Tile maps | Metatiles of up to 8x8 chars with flags, maps up to 1024 tiles wide, and a draw macro | [Tile maps](src/KickStudio.App/Help/tilemaps.md) |
 | PETSCII screens | Screens in the ROM fonts or a project charset, with drawing and text tools, and a show macro | [Screens](src/KickStudio.App/Help/screens.md) |
-| Bitmaps | Hires, multicolour, FLI and AFLI pictures, a picture converter with dithering, and Koala and Art Studio files | [Bitmaps](src/KickStudio.App/Help/bitmaps.md) |
+| Bitmaps | Hires, multicolor, FLI and AFLI pictures, a picture converter with dithering, and Koala and Art Studio files | [Bitmaps](src/KickStudio.App/Help/bitmaps.md) |
 | Sound effects and music | An effects editor and a three-voice tracker, both with generators for new sounds and tunes, played through a built-in SID emulator, with WAV and `.sid` export | [Sound effects](src/KickStudio.App/Help/sound-effects.md), [Tracker](src/KickStudio.App/Help/tracker.md) |
 | Sound player | A 6502 player (about 1.6 KB) for your game's music and effects, on PAL and NTSC | [Sound player](src/KickStudio.App/Help/sound-player.md) |
 | Generated code | Every asset becomes Kick Assembler data with labels and macros on each build, and `hardware.asm` names the C64's registers | [Assets](src/KickStudio.App/Help/assets.md), [Labels](src/KickStudio.App/Help/labels.md) |
@@ -66,10 +66,10 @@ To publish a release, open **Actions > Release > Run workflow** on `main`. It re
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for how to build, test and send changes.
 
-## Licence
+## License
 
 GPL-3.0-or-later. See [LICENSE](LICENSE).
 
-**Your games are yours.** Code that KickStudio puts into a game, such as the sound player, has an [exception](LICENSE-EXCEPTION.txt): you may release the game under any licence, open or closed, free or paid.
+**Your games are yours.** Code that KickStudio puts into a game, such as the sound player, has an [exception](LICENSE-EXCEPTION.txt): you may release the game under any license, open or closed, free or paid.
 
-The release packages include other open-source software, such as Avalonia, SDL and Java. Its licences are in [docs/releases/licenses](docs/releases/licenses/README.txt), which each package carries as its `licenses` folder. When you add or update a package reference, update that folder too.
+The release packages include other open-source software, such as Avalonia, SDL and Java. Its licenses are in [docs/releases/licenses](docs/releases/licenses/README.txt), which each package carries as its `licenses` folder. When you add or update a package reference, update that folder too.

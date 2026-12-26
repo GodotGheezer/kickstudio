@@ -9,7 +9,7 @@ namespace KickStudio.App.Views;
 /// <summary>Small dialogs for the project file list: type a new name, or pick one of a few buttons.</summary>
 public static class FileDialogs
 {
-    /// <summary>Asks for a new name. Returns null when cancelled.</summary>
+    /// <summary>Asks for a new name. Returns null when canceled.</summary>
     public static async Task<string?> AskNameAsync(Window owner, string title, string message, string initial, int selectLength)
     {
         string? result = null;

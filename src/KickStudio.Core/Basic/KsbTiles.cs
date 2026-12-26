@@ -114,7 +114,7 @@ internal sealed class KsbTiles(KsbMap map, int row, bool scrolls)
     /// <summary>What all maps share.</summary>
     /// <param name="fixedMaps">True when the program draws maps that don't scroll.</param>
     /// <param name="scrollMaps">True when it draws some that do.</param>
-    /// <param name="scrollColors">True when one of those has several colours.</param>
+    /// <param name="scrollColors">True when one of those has several colors.</param>
     public static string Shared(bool fixedMaps, bool scrollMaps, bool scrollColors)
     {
         var code = Common;
@@ -154,7 +154,7 @@ internal sealed class KsbTiles(KsbMap map, int row, bool scrolls)
         rt_tile_place:
                 jmp $ffff
 
-        // Draws the characters or colours at rt_b as a tile, where the picture at rt_a shows it.
+        // Draws the characters or colors at rt_b as a tile, where the picture at rt_a shows it.
         rt_tile_plane:
                 sec
                 lda rt_tile_row
@@ -275,7 +275,7 @@ internal sealed class KsbTiles(KsbMap map, int row, bool scrolls)
 
         """;
 
-    // The colours of the next picture come first. If the interrupt takes them to the screen after that, the new tile is there
+    // The colors of the next picture come first. If the interrupt takes them to the screen after that, the new tile is there
     // already. If it doesn't, they are for a later picture, and the ones on the screen change at the end.
     private const string ScrollShadow = """
                 ldy #4

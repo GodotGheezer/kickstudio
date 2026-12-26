@@ -2,19 +2,19 @@
 
 Many "why does it look wrong?" moments are the C64's own rules. Here are the common ones.
 
-## Colours
+## Colors
 
-- **Multicolour sprites**: pixels are double wide (12 across). Two of the three colours, MC 1 ($d025) and MC 2 ($d026), are shared by all sprites; only the third is the sprite's own.
-- **Multicolour chars**: a char is only multicolour when its colour RAM value is 8-15, and its own colour is that value minus 8. So multicolour chars can only use colours 0-7 for their own colour. MC 1 ($d022) and MC 2 ($d023) are shared.
-- **ECM**: the top two bits of the screen code pick one of four backgrounds, so only chars 0-63 can be shown. ECM and multicolour can't be on together.
-- **Bitmaps**: hires has 2 colours per 8x8 cell, multicolour 3 per 4x8 cell plus one shared background. The editor keeps to these and tells you when a colour had to be replaced.
+- **Multicolor sprites**: pixels are double wide (12 across). Two of the three colors, MC 1 ($d025) and MC 2 ($d026), are shared by all sprites; only the third is the sprite's own.
+- **Multicolor chars**: a char is only multicolor when its color RAM value is 8-15, and its own color is that value minus 8. So multicolor chars can only use colors 0-7 for their own color. MC 1 ($d022) and MC 2 ($d023) are shared.
+- **ECM**: the top two bits of the screen code pick one of four backgrounds, so only chars 0-63 can be shown. ECM and multicolor can't be on together.
+- **Bitmaps**: hires has 2 colors per 8x8 cell, multicolor 3 per 4x8 cell plus one shared background. The editor keeps to these and tells you when a color had to be replaced.
 
 ## Sprites or a charset don't show, or show garbage
 
 - They must be in the same 16 KB VIC bank as the screen.
 - In banks 0 and 2, the VIC-II sees the character ROM at $1000-$1fff and $9000-$9fff, never your data. Automatic placement avoids these; a fixed **Address** there won't work.
 - Sprite pointers are the last 8 bytes of the screen ($07f8-$07ff for a screen at $0400). Use the `_POINTER` labels.
-- Turn the sprite on in $d015, and set multicolour in $d01c.
+- Turn the sprite on in $d015, and set multicolor in $d01c.
 
 ## Building
 

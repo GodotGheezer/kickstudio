@@ -9,7 +9,7 @@ namespace KickStudio.App.Editor;
 
 /// <summary>
 /// A completion entry for a Kick Assembler keyword, directive, function or constant, or for a name
-/// that the project's assets generate (sprite pointers, colours, sound effect numbers, draw macros...).
+/// that the project's assets generate (sprite pointers, colors, sound effect numbers, draw macros...).
 /// </summary>
 public sealed class KickAssCompletionData(string text, string description, string? insertText = null) : ICompletionData
 {
@@ -91,7 +91,7 @@ public sealed class KickAssCompletionData(string text, string description, strin
                 : KickAssLanguage.StandardMnemonics.Select(m => new KickAssCompletionData(m, "6502 instruction"))
                     .Concat(KickAssLanguage.IllegalMnemonics.Select(m => new KickAssCompletionData(m, "Illegal 6502 instruction")))
                     .Concat(KickAssLanguage.Functions.Select(f => new KickAssCompletionData(f, "Script function")))
-                    .Concat(KickAssLanguage.ColorConstants.Select(c => new KickAssCompletionData(c, "Colour constant")))
+                    .Concat(KickAssLanguage.ColorConstants.Select(c => new KickAssCompletionData(c, "Color constant")))
                     .Concat(KickAssLanguage.Constants.Select(c => new KickAssCompletionData(c, "Constant")))
                     .Concat(KickAssLanguage.BuiltInMacros.Select(m => new KickAssCompletionData(m, "Built-in macro")))
                     .Concat(HardwareSource.All.Select(l => new KickAssCompletionData(l.Name, $"${l.Address:x4}  {l.Description}\n#import \"hardware.asm\"")));

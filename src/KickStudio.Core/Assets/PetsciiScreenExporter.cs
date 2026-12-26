@@ -3,7 +3,7 @@ using System.Text;
 
 namespace KickStudio.Core.Assets;
 
-/// <summary>Turns a PETSCII screen into a screen code .bin, a colour .bin and a Kick include with a show macro.</summary>
+/// <summary>Turns a PETSCII screen into a screen code .bin, a color .bin and a Kick include with a show macro.</summary>
 public static class PetsciiScreenExporter
 {
     public static string ToAssembly(PetsciiScreen screen, string baseName, string charsFile, string colorsFile, string sourceDescription, string? label = null, string? charsetLabel = null)
@@ -24,7 +24,7 @@ public static class PetsciiScreenExporter
             var d018 = screen.RomFont == RomCharset.Lower ? 0x17 : 0x15;
             Line($".label {upper}_D018 = ${d018:x2}         // screen at $0400 with the {(screen.RomFont == RomCharset.Lower ? "lower case" : "upper case")} ROM font");
             Line($".label {upper}_D011 = $1b         // text mode, screen on, 25 rows");
-            Line($".label {upper}_D016 = $08         // 40 columns, no multicolour");
+            Line($".label {upper}_D016 = $08         // 40 columns, no multicolor");
         }
         else
         {
@@ -37,11 +37,11 @@ public static class PetsciiScreenExporter
             var charsetId = (charsetLabel ?? AssetNames.Identifier(charsetName)).ToUpperInvariant();
             Line($".label {upper}_D018 = {charsetId}_D018 | %00010000   // screen at $0400 with charset {screen.Charset}");
             Line($".label {upper}_D011 = $1b | ({charsetId}_ECM << 6)        // text mode (ECM if the charset is), screen on, 25 rows");
-            Line($".label {upper}_D016 = $08 | ({charsetId}_MULTICOLOR << 4) // 40 columns, multicolour if the charset is");
+            Line($".label {upper}_D016 = $08 | ({charsetId}_MULTICOLOR << 4) // 40 columns, multicolor if the charset is");
         }
 
         sb.AppendLine();
-        Line($"// {id}_screen is {upper}_W x {upper}_H screen codes, row by row; {id}_colors is the colour RAM values in the same order.");
+        Line($"// {id}_screen is {upper}_W x {upper}_H screen codes, row by row; {id}_colors is the color RAM values in the same order.");
         if (screen.Width == PetsciiScreen.DefaultWidth && screen.Height == PetsciiScreen.DefaultHeight)
         {
             Line($"// {id}_show() copies the screen to $0400 and $d800 and sets $d020, $d021, $d011, $d016, $d018 and VIC bank 0 ($dd00),");

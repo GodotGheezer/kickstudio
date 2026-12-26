@@ -289,7 +289,7 @@ public sealed class ProjectOptionsWindow : Window
         return panel;
     }
 
-    // ----- Behaviour -----
+    // ----- Behavior -----
 
     /// <summary>Warns about library entries that aren't folders. They can still be saved: the folder may be made later.</summary>
     private void UpdateLibraryWarning()

@@ -30,10 +30,10 @@ public sealed class MusicGeneratorPanel : UserControl
         {
             Children =
             {
-                SoundUi.Labelled("Mood", _mood, "Sets the scale, chords, rhythms and instruments."),
-                SoundUi.Labelled("Key", _key, "The note the tune is built on."),
-                SoundUi.Labelled("Tempo", _tempo, "Any picks one that suits the mood."),
-                SoundUi.Labelled("Length", _length, "The tune loops after this many bars."),
+                SoundUi.Labeled("Mood", _mood, "Sets the scale, chords, rhythms and instruments."),
+                SoundUi.Labeled("Key", _key, "The note the tune is built on."),
+                SoundUi.Labeled("Tempo", _tempo, "Any picks one that suits the mood."),
+                SoundUi.Labeled("Length", _length, "The tune loops after this many bars."),
                 SoundUi.Button("New Tune", "Make a tune and play it. It replaces the tune you're on if that one was generated; otherwise it's added to the song. Undo brings the old one back.", () => TuneRequested?.Invoke(Settings, false)),
                 SoundUi.Button("Add Tune", "Keep the tune you're on and add a new one to the song", () => TuneRequested?.Invoke(Settings, true)),
                 },
@@ -43,11 +43,11 @@ public sealed class MusicGeneratorPanel : UserControl
         {
             Children =
             {
-                SoundUi.Labelled("Pattern", _patternKind, "What to write in the pattern under the cursor."),
+                SoundUi.Labeled("Pattern", _patternKind, "What to write in the pattern under the cursor."),
                 SoundUi.Button("Fill", "Replace the notes of the pattern under the cursor with new ones that fit the other voices. Every order step that plays this pattern changes.", () => PatternRequested?.Invoke((PatternKind)Math.Max(0, _patternKind.SelectedIndex))),
                 SoundUi.Button("Vary", "Change a few notes of the pattern under the cursor", () => VaryRequested?.Invoke()),
                 new Separator { Width = 12 },
-                SoundUi.Labelled("Instrument", _instrumentKind, "The kind of instrument to make."),
+                SoundUi.Labeled("Instrument", _instrumentKind, "The kind of instrument to make."),
                 SoundUi.Button("Add", "Make a new instrument and add it to the song", () => InstrumentRequested?.Invoke(InstrumentKind, false)),
                 SoundUi.Button("Replace", "Put a new instrument in place of the selected one. The notes that use it stay.", () => InstrumentRequested?.Invoke(InstrumentKind, true)),
                 SoundUi.Button("Mutate", "Make a variation of the selected instrument, in its place", () => MutateRequested?.Invoke()),
