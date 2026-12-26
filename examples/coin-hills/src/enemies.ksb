@@ -1,0 +1,69 @@
+' The enemies. Each one goes back and forth between two places of the map.
+DIM NEAR AS BYTE, SCREEN_X AS WORD
+
+' Kind, first and last column of tiles, and the row of tiles below their feet.
+enemies:
+  DATA 0, 11, 16, 9,   0, 26, 29, 7,   0, 36, 39, 9,   1, 46, 52, 6
+  DATA 0, 54, 57, 8,  1, 61, 67, 7,   0, 68, 72, 9,   0, 79, 83, 7
+  DATA 1, 84, 90, 5,  0, 88, 93, 9,   0, 105, 111, 9, 1, 112, 118, 8
+
+place_enemies:
+  NEAR = 0
+  RESTORE enemies
+  FOR I = 0 TO LAST_ENEMY
+    READ KIND(I), F, S, ROW
+    FIRST_X(I) = F * 16 : LAST_X(I) = S * 16 - 8
+    EX(I) = LAST_X(I) : EY(I) = ROW * 16 - 21
+    GOES_LEFT(I) = 1
+  NEXT
+  RETURN
+
+' Shows the enemies near the camera, moves them, and sees if the player touches one. They are in the order of their places
+' in the map, and never more than four are in sight. So it takes four in a row, and the others wait.
+run_enemies:
+  IF NEAR < LAST_ENEMY - 3 THEN
+    IF LAST_X(NEAR) + 24 < CAMERA THEN SPRITE (NEAR AND 3) + 1 OFF : NEAR = NEAR + 1
+  END IF
+  IF NEAR > 0 THEN
+    IF LAST_X(NEAR - 1) + 24 > CAMERA THEN NEAR = NEAR - 1
+  END IF
+  FOR I = NEAR TO NEAR + 3
+    S = (I AND 3) + 1
+    SCREEN_X = EX(I) - CAMERA + LEFT_EDGE           ' far to the left, this wraps around to a big number
+    IF SCREEN_X > 343 OR KIND(I) = GONE THEN
+      SPRITE S OFF
+    ELSE IF KIND(I) = FLAT THEN
+      SPRITE S, THINGS.FLAT, SCREEN_X, EY(I) + TOP_EDGE
+      REST(I) = REST(I) - 1
+      IF REST(I) = 0 THEN KIND(I) = GONE
+    ELSE
+      IF KIND(I) = BEE THEN
+        SPRITE S, THINGS.BEE(T / 4), SCREEN_X, EY(I) + TOP_EDGE
+      ELSE
+        SPRITE S, THINGS.SLIME(T / 16), SCREEN_X, EY(I) + TOP_EDGE
+      END IF
+      IF HIT(0, S) THEN GOSUB touch_enemy
+    END IF
+    IF GOES_LEFT(I) THEN
+      EX(I) = EX(I) - 1
+      IF EX(I) = FIRST_X(I) THEN GOES_LEFT(I) = 0
+    ELSE
+      EX(I) = EX(I) + 1
+      IF EX(I) = LAST_X(I) THEN GOES_LEFT(I) = 1
+    END IF
+  NEXT
+  RETURN
+
+' Landing on an enemy flattens it. Any other touch hurts, but not at the very edge of the pictures.
+touch_enemy:
+  IF X + 17 < EX(I) OR X > EX(I) + 17 THEN RETURN
+  IF SPEED > 0 AND Y + 8 < EY(I) THEN
+    KIND(I) = FLAT : REST(I) = 25
+    SPEED = -50
+    SCORE = SCORE + 5
+    SOUND STOMP
+    NEWS = 3
+  ELSE
+    HURT = 1
+  END IF
+  RETURN
