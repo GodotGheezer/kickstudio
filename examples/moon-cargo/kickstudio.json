@@ -1,0 +1,13 @@
+{
+  "formatVersion": 1,
+  "name": "Moon Cargo",
+  "entry": "src/main.ksb",
+  "outputDirectory": "build",
+  "outputName": "mooncargo",
+  "libraryDirectories": [],
+  "activeProfile": "Release",
+  "profiles": {
+    "Debug": { "defines": ["DEBUG"], "viceArguments": [], "kickArguments": [] },
+    "Release": { "defines": [], "viceArguments": [], "kickArguments": [] }
+  }
+}

@@ -1,0 +1,182 @@
+{
+  "formatVersion": 1,
+  "backgroundColor": 0,
+  "multiColor1": 11,
+  "multiColor2": 1,
+  "sprites": [
+    {
+      "name": "ship",
+      "multicolor": true,
+      "color": 14,
+      "data": "ACgAAKoAAr6AAv+AAteAAteAAr6ACqqgC6qQC6qQC6qQCqqgBVVQATxAATxABQBQBAAQDwDwAAAAAAAAAAAA"
+    },
+    {
+      "name": "flame_up0",
+      "multicolor": true,
+      "color": 7,
+      "data": "AAAAAAAAAAAAAAAAAAAAADwAAD4AAL4AAL4AADgAACgAACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    },
+    {
+      "name": "flame_up1",
+      "multicolor": true,
+      "color": 7,
+      "data": "AAAAAAAAAAAAAAAAAAAAADwAAL4AAL4AAD4AAL4AADgAADgAACgAAAgAACAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    },
+    {
+      "name": "flame_left0",
+      "multicolor": true,
+      "color": 7,
+      "data": "sAAAsAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    },
+    {
+      "name": "flame_left1",
+      "multicolor": true,
+      "color": 7,
+      "data": "MAAAsAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    },
+    {
+      "name": "flame_right0",
+      "multicolor": true,
+      "color": 7,
+      "data": "AAAOAAAOAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    },
+    {
+      "name": "flame_right1",
+      "multicolor": true,
+      "color": 7,
+      "data": "AAAMAAAOAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    },
+    {
+      "name": "flame_up_left0",
+      "multicolor": true,
+      "color": 7,
+      "data": "sAAAsAAAAAAAAAAAAAAAADwAAD4AAL4AAL4AADgAACgAACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    },
+    {
+      "name": "flame_up_left1",
+      "multicolor": true,
+      "color": 7,
+      "data": "MAAAsAAAAAAAAAAAAAAAADwAAL4AAL4AAD4AAL4AADgAADgAACgAAAgAACAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    },
+    {
+      "name": "flame_up_right0",
+      "multicolor": true,
+      "color": 7,
+      "data": "AAAOAAAOAAAAAAAAAAAAADwAAD4AAL4AAL4AADgAACgAACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    },
+    {
+      "name": "flame_up_right1",
+      "multicolor": true,
+      "color": 7,
+      "data": "AAAMAAAOAAAAAAAAAAAAADwAAL4AAL4AAD4AAL4AADgAADgAACgAAAgAACAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    },
+    {
+      "name": "hook",
+      "multicolor": true,
+      "color": 15,
+      "data": "AH0AA8PAAwDAAwDAA8PAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    },
+    {
+      "name": "loaded",
+      "multicolor": true,
+      "color": 8,
+      "data": "AH0AA8PAAwDAAwDACqqgC//QC1WQC2mQC2mQC2mQC2mQC2mQC1WQC6qQCVVQBVVQAAAAAAAAAAAAAAAAAAAA"
+    },
+    {
+      "name": "crate",
+      "multicolor": true,
+      "color": 8,
+      "data": "CqqgC//QC1WQC2mQC2mQC2mQC2mQC2mQC1WQC6qQCVVQBVVQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    },
+    {
+      "name": "rope",
+      "multicolor": false,
+      "color": 15,
+      "data": "AAAAAAAAAAAAAAAAAAAAABgAABgAABgAABgAABgAABgAABgAABgAABgAABgAABgAABgAABgAABgAABgAABgA"
+    },
+    {
+      "name": "boom0",
+      "multicolor": true,
+      "color": 7,
+      "data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACgAACoAAKoAAKIAACgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    },
+    {
+      "name": "boom1",
+      "multicolor": true,
+      "color": 7,
+      "data": "AAAAAAAAAAAAAAAAAAgAAAAAACoAAqqAAKqAAq6AAL4AAroAAqoAAKiAAKoAACgAACAAAAAAAAAAAAAAAAAA"
+    },
+    {
+      "name": "boom2",
+      "multicolor": true,
+      "color": 7,
+      "data": "AAAAAAAAACIAAioAAKqACqKACoKgCqKgAiCgCgIICgAgCgCoAqKgCoCgCiqACKqAAqoAAqIAACAAAAgAAAAA"
+    },
+    {
+      "name": "boom3",
+      "multicolor": true,
+      "color": 7,
+      "data": "AAAAAAgAAAAAACAgACAAAKqAAKgAAgIAAACAAAAIAAAAAAAAAACAAgAAAACAAIAAAoAAAAAAAgAAACAAAAAA"
+    },
+    {
+      "name": "boom4",
+      "multicolor": true,
+      "color": 7,
+      "data": "BAAAABAAAAQABQAQAAAAAAAAAAAAAAAAQAAAAAABAAAAAAAAAAAAQAAEAAAAAAAAQAAAAQBAEAAAAAAAAQAA"
+    }
+  ],
+  "animations": [
+    {
+      "name": "flame_up",
+      "frames": [
+        1,
+        2
+      ],
+      "fps": 8
+    },
+    {
+      "name": "flame_left",
+      "frames": [
+        3,
+        4
+      ],
+      "fps": 8
+    },
+    {
+      "name": "flame_right",
+      "frames": [
+        5,
+        6
+      ],
+      "fps": 8
+    },
+    {
+      "name": "flame_up_left",
+      "frames": [
+        7,
+        8
+      ],
+      "fps": 8
+    },
+    {
+      "name": "flame_up_right",
+      "frames": [
+        9,
+        10
+      ],
+      "fps": 8
+    },
+    {
+      "name": "boom",
+      "frames": [
+        15,
+        16,
+        17,
+        18,
+        19
+      ],
+      "fps": 8
+    }
+  ],
+  "objects": []
+}

@@ -1,0 +1,96 @@
+' The ship. Its place and speed are in 64ths of a pixel, so gravity can be very weak.
+CONST GRAVITY = 1, LIFT = 3, PUSH = 2
+CONST TOP_SPEED = 96
+CONST SAFE_SPEED = 44, SAFE_DRIFT = 24    ' a landing may be this fast, down and to the side
+CONST SHIP_HEIGHT = 18
+
+DIM X AS WORD, Y AS BYTE, FINE_X AS INTEGER, FINE_Y AS INTEGER, SPEED_X AS INTEGER, SPEED_Y AS INTEGER
+DIM FUEL AS WORD, LANDED AS BYTE, CRASHED AS BYTE
+DIM BURNS_UP AS BYTE, BURNS_LEFT AS BYTE, BURNS_RIGHT AS BYTE, FILLS AS BYTE
+
+new_ship:
+  X = HOME_X : Y = HOME_Y
+  FINE_X = X * 64 : FINE_Y = Y * 64
+  SPEED_X = 0 : SPEED_Y = 0
+  FUEL = FULL_TANK : LANDED = 1 : CRASHED = 0
+  GOSUB stop_engine
+  GOSUB new_crane
+  RETURN
+
+stop_engine:
+  BURNS_UP = 0 : BURNS_LEFT = 0 : BURNS_RIGHT = 0 : FILLS = 0
+  RETURN
+
+draw_ship:
+  SPRITE 0, THINGS.SHIP, X + LEFT_EDGE, Y + TOP_EDGE
+  IF BURNS_UP THEN
+    IF BURNS_LEFT THEN
+      SPRITE 1, THINGS.FLAME_UP_RIGHT(T / 4), X + LEFT_EDGE, Y + TOP_EDGE + 10
+    ELSE IF BURNS_RIGHT THEN
+      SPRITE 1, THINGS.FLAME_UP_LEFT(T / 4), X + LEFT_EDGE, Y + TOP_EDGE + 10
+    ELSE
+      SPRITE 1, THINGS.FLAME_UP(T / 4), X + LEFT_EDGE, Y + TOP_EDGE + 10
+    END IF
+  ELSE IF BURNS_LEFT THEN
+    SPRITE 1, THINGS.FLAME_RIGHT(T / 4), X + LEFT_EDGE, Y + TOP_EDGE + 10
+  ELSE IF BURNS_RIGHT THEN
+    SPRITE 1, THINGS.FLAME_LEFT(T / 4), X + LEFT_EDGE, Y + TOP_EDGE + 10
+  ELSE
+    SPRITE 1 OFF
+  END IF
+  RETURN
+
+move_ship:
+  GOSUB stop_engine
+  IF LANDED THEN GOTO on_the_ground
+  ' The ship touches rock or a gate. The dark gray of the maps doesn't count, so stars and gates that are off do no harm.
+  IF HITBG(0) THEN CRASHED = 1 : RETURN
+
+  IF FUEL > 0 THEN
+    IF JOY(2, FIRE) THEN GOTO hover
+    IF JOY(2, UP) THEN BURNS_UP = 1 : SPEED_Y = SPEED_Y - LIFT
+    IF JOY(2, LEFT) THEN BURNS_LEFT = 1 : SPEED_X = SPEED_X - PUSH
+    IF JOY(2, RIGHT) THEN BURNS_RIGHT = 1 : SPEED_X = SPEED_X + PUSH
+    IF BURNS_UP OR BURNS_LEFT OR BURNS_RIGHT THEN FUEL = FUEL - (T AND 1)        ' 1 in every second frame
+  END IF
+  SPEED_Y = SPEED_Y + GRAVITY
+
+fly:
+  IF SPEED_X > TOP_SPEED THEN SPEED_X = TOP_SPEED
+  IF SPEED_X < -TOP_SPEED THEN SPEED_X = -TOP_SPEED
+  IF SPEED_Y > TOP_SPEED THEN SPEED_Y = TOP_SPEED
+  IF SPEED_Y < -TOP_SPEED THEN SPEED_Y = -TOP_SPEED
+  FINE_X = FINE_X + SPEED_X : FINE_Y = FINE_Y + SPEED_Y
+  X = FINE_X / 64 : Y = FINE_Y / 64
+
+  ' Both feet on a pad?
+  IF SPEED_Y <= 0 THEN RETURN
+  ROW = (Y + SHIP_HEIGHT) / 8 + 1
+  IF TILE((X + 4) / 8, ROW) <> PAD THEN RETURN
+  IF TILE((X + 19) / 8, ROW) <> PAD THEN RETURN
+  IF SPEED_Y > SAFE_SPEED OR SPEED_X > SAFE_DRIFT OR SPEED_X < -SAFE_DRIFT THEN CRASHED = 1 : RETURN
+  LANDED = 1
+  Y = (ROW - 1) * 8 - SHIP_HEIGHT
+  FINE_Y = Y * 64
+  SPEED_X = 0 : SPEED_Y = 0
+  RETURN
+
+' While the button is down, the engine brings the ship to a stop and holds it there for the crane.
+hover:
+  BURNS_UP = 1
+  FUEL = FUEL - (T AND 1)
+  IF SPEED_X > 1 THEN SPEED_X = SPEED_X - 2 ELSE IF SPEED_X < -1 THEN SPEED_X = SPEED_X + 2 ELSE SPEED_X = 0
+  IF SPEED_Y > 1 THEN SPEED_Y = SPEED_Y - 2 ELSE IF SPEED_Y < -1 THEN SPEED_Y = SPEED_Y + 2 ELSE SPEED_Y = 0
+  GOTO fly
+
+on_the_ground:
+  IF FUEL < FULL_TANK THEN
+    FILLS = 1
+    FUEL = FUEL + 4
+    IF FUEL > FULL_TANK THEN FUEL = FULL_TANK
+  END IF
+  IF JOY(2, UP) THEN
+    LANDED = 0 : FILLS = 0 : BURNS_UP = 1
+    SPEED_Y = -16
+  END IF
+  RETURN

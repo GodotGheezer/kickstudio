@@ -309,6 +309,8 @@ drive:
 - `MUSIC` leaves held sounds alone, so turn them off yourself when a scene ends.
 - Any effect can be held. The [sound effects editor](sound-effects.md#held-effects) has the settings that suit one.
 
+`examples/moon-cargo` holds an engine, a crane, a pump and an alarm, all from one short file.
+
 ### Raster lines
 
 The C64 draws the picture line by line, from top to bottom. `ON RASTER line GOSUB label` runs a subroutine each time the picture gets to a line, while the rest of the program goes on. What it changes counts from that line down, so the screen can have several border and background colors, or a different charset at the bottom.

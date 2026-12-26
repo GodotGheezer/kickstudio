@@ -1,0 +1,93 @@
+' Moon Cargo: fly crates out of the caves. Joystick in port 2.
+' This file has the title and the game loop. Each part of the game has a file of its own, at the end.
+CONST LAST_CAVE = 4
+CONST SCREEN = 1024, COLORS = 55296
+CONST FULL_TANK = 1024, LOW_FUEL = 256
+
+DIM I AS BYTE, T AS BYTE, COLUMN AS BYTE, ROW AS BYTE, F AS BYTE
+DIM CAVE AS BYTE, SHIPS AS BYTE, SCORE AS WORD, BEST AS WORD
+DIM NEWS AS BYTE, LEVEL AS WORD
+
+BORDER 0 : BACKGROUND 0
+
+title:
+  GOSUB quiet
+  SPRITE OFF
+  PRINT "{white}";
+  DRAW TITLE
+  MUSIC ORBIT
+  PRINT AT 10, 13; "BRING ALL THE CRATES";
+  PRINT AT 10, 14; "TO THE BLUE LANDING";
+  PRINT AT 10, 15; "AND FLY HOME TO LAND";
+  PRINT AT 8, 18; "BEST"; BEST; "  LAST"; SCORE;
+  PRINT AT 15, 20; "PRESS FIRE";
+  WHILE JOY(2, FIRE) : VSYNC : WEND
+  WHILE NOT JOY(2, FIRE)
+    VSYNC
+    T = T + 1
+    SPRITE 0, THINGS.SHIP, 60 + T, 183
+    SPRITE 1, THINGS.FLAME_UP_LEFT(T / 4), 60 + T, 193
+  WEND
+  MUSIC OFF
+  SCORE = 0 : SHIPS = 3 : CAVE = 1
+
+next_cave:
+  GOSUB open_cave
+
+next_ship:
+  GOSUB new_ship
+  GOSUB show_status
+
+play:
+  VSYNC
+  GOSUB draw_ship
+  GOSUB draw_crane
+  GOSUB show_news
+  T = T + 1
+  GOSUB move_ship
+  GOSUB move_crane
+  GOSUB run_gates
+  GOSUB run_sounds
+  IF CRASHED THEN GOTO lose_ship
+  IF LANDED = 0 OR CRATES > 0 THEN GOTO play
+
+' Every crate is home, and the ship has landed.
+  GOSUB quiet
+  SOUND DONE
+  SCORE = SCORE + FUEL / 8
+  GOSUB draw_ship
+  PRINT AT 0, 0; "CAVE DONE! SCORE"; SCORE; "         ";
+  GOSUB wait_a_moment
+  CAVE = CAVE + 1
+  IF CAVE <= LAST_CAVE THEN GOTO next_cave
+  PRINT AT 0, 0; "ALL CARGO IS HOME. WELL DONE, PILOT!    ";
+  GOSUB wait_a_moment
+  GOTO game_over
+
+lose_ship:
+  GOSUB quiet
+  SOUND CRASH
+  GOSUB lose_crate
+  FOR I = 0 TO 49
+    VSYNC
+    IF I < 30 THEN SPRITE 0, THINGS.BOOM(I / 6), X + LEFT_EDGE, Y + TOP_EDGE ELSE SPRITE 0 OFF
+  NEXT
+  SHIPS = SHIPS - 1
+  IF SHIPS > 0 THEN GOTO next_ship
+  GOSUB show_status
+  PRINT AT 0, 0; "GAME OVER! SCORE"; SCORE; "          ";
+  GOSUB wait_a_moment
+
+game_over:
+  IF SCORE > BEST THEN BEST = SCORE
+  GOTO title
+
+wait_a_moment:
+  FOR I = 1 TO 150 : VSYNC : NEXT
+  RETURN
+
+INCLUDE "status.ksb"
+INCLUDE "caves.ksb"
+INCLUDE "ship.ksb"
+INCLUDE "crane.ksb"
+INCLUDE "sounds.ksb"
