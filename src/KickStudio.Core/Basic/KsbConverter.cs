@@ -79,7 +79,8 @@ public sealed partial class KsbConverter
         }
 
         _hasCmd = source.HasCmd;
-        Write(source.Statements);
+        WriteProgram(source.Statements);
+        CheckRasters();
         _code.SourceLine = 0;
         _code.Add("jmp rt_end");
         _names.CheckFunctions();
@@ -413,7 +414,7 @@ public sealed partial class KsbConverter
     // The index of the first DATA item after each label.
     private readonly Dictionary<string, int> _dataLabels = new(StringComparer.Ordinal);
 
-    private static string LabelOf(string name) => "lbl_" + KsbNames.LabelPart(name);
+    internal static string LabelOf(string name) => "lbl_" + KsbNames.LabelPart(name);
 
     private bool CheckTarget(KsbTarget target)
     {
@@ -639,6 +640,9 @@ public sealed partial class KsbConverter
                 break;
             case KsbOn on:
                 WriteOn(on);
+                break;
+            case KsbRaster raster:
+                WriteRaster(raster);
                 break;
             case KsbReturn:
                 _code.Add("rts");

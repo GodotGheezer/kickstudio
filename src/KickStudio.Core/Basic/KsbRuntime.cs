@@ -351,6 +351,13 @@ internal sealed class KsbRuntime
 
     private static (string[] Needs, string Code) Find(string routine) => Routines.TryGetValue(routine, out var own) ? own : KsbLibrary.Routines[routine];
 
+    /// <summary>The source of a routine with all it needs.</summary>
+    public static string SourceOf(string routine)
+    {
+        var (needs, code) = Find(routine);
+        return string.Join('\n', needs.Select(SourceOf).Prepend(code));
+    }
+
     /// <summary>The source of the routines in use that can be anywhere in memory.</summary>
     public IEnumerable<string> Source()
     {

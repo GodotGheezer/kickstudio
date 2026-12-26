@@ -21,7 +21,7 @@ internal sealed class KsbSprites(KsbGame game)
     private const int SecondList = 32;
 
     /// <summary>The first raster line where a sprite can't be seen any more, and where interrupts between sprites end.</summary>
-    private const int Bottom = 250;
+    public const int Bottom = 250;
 
     private readonly string _count = game.SpriteCount.ToString(CultureInfo.InvariantCulture);
 
@@ -111,7 +111,7 @@ internal sealed class KsbSprites(KsbGame game)
         return sb.ToString();
     }
 
-    /// <summary>Sorting, for VSYNC, and what the interrupts do.</summary>
+    /// <summary>Sorting, for VSYNC, and what the interrupts do. The code of <see cref="KsbLines"/> has to follow it.</summary>
     public string Share()
     {
         var sb = new StringBuilder();
@@ -262,6 +262,7 @@ internal sealed class KsbSprites(KsbGame game)
                         cpx rt_sprites_end
                         beq !out+
                 {(game.Scroll ? "        lda rt_split\n        beq !+\n        lda VIC_RASTER\n        clc\n        adc #4\n        cmp rt_split_line\n        bcs !out+\n!:" : "")}
+                {(game.Rasters.Any ? "        lda VIC_RASTER\n        clc\n        adc #4\n        cmp rt_raster_start\n        bcs !out+" : "")}
                         lda rt_list_y - {Hardware}, x
                         clc
                         adc #21
@@ -279,84 +280,10 @@ internal sealed class KsbSprites(KsbGame game)
             rt_first_bits: .byte 0, 1, 3, 7, 15, 31, 63, 127, 255
 
             rt_write_out:
-                    stx rt_sprites_next
-
-            // Does what is due at this raster line, and sets the interrupt for the next. At the start of a frame nothing is due.
-            rt_next_line:
-                    lda #$ff
-                    sta rt_line
-            {(game.Scroll ? SplitDue : "")}
-                    ldx rt_sprites_next
-                    cpx rt_sprites_end
-                    beq !set+
-                    lda rt_list_y - 8, x    // the one whose hardware sprite it takes
-                    clc
-                    adc #21
-                    bcs !set+
-                    cmp #{Bottom}
-                    bcs !set+
-                    cmp rt_line
-                    bcs !set+
-                    sta rt_line
-                    tay
-                    lda rt_between
-                    beq !set+
-                    lda VIC_CONTROL1
-                    bmi !end+
-                    lda VIC_RASTER
-                    cmp #{Bottom}
-                    bcs !end+
-                    adc #1
-                    cmp rt_line
-                    bcc !set+
-                    iny                     // that sprite is still on its last line
-            !:      cpy VIC_RASTER
-                    beq !+
-                    bcs !-
-            !:      txa
-                    and #7
-                    tay
-                    lda rt_write_low, y
-                    sta rt_write_jump + 1
-                    lda rt_write_high, y
-                    sta rt_write_jump + 2
-            rt_write_jump:
-                    jmp $ffff
-            !set:   lda rt_line
-                    cmp #$ff
-                    beq !end+
-                    sta VIC_RASTER
-                    lda #1
-                    sta rt_between
-                    rts
-            !end:   lda #$fc
-                    sta VIC_RASTER
-                    lda #0
-                    sta rt_between
-                    rts
+                    stx rt_sprites_next     // rt_next_line follows
             """);
         return sb.ToString();
     }
-
-    // The rows around a map come first: a sprite can wait for a line or two, but they can't.
-    private const string SplitDue = """
-                lda rt_split
-                beq !+
-                lda rt_split_line
-                sta rt_line
-                lda rt_between
-                beq !+
-                lda VIC_CONTROL1
-                bmi !+
-                lda VIC_RASTER
-                clc
-                adc #2
-                cmp rt_split_line
-                bcc !+
-                lda rt_split
-                jmp rt_scroll_split
-        !:
-        """;
 
     /// <summary>
     /// HIT with boxes instead of the VIC-II, which only knows its eight sprites. A box is as big as what is drawn in the
@@ -507,11 +434,5 @@ internal sealed class KsbSprites(KsbGame game)
         yield return ("rt_sprites_next", 1);        // the next one to show
         yield return ("rt_sprites_new_end", 1);
         yield return ("rt_sprites_ready", 1);
-        yield return ("rt_between", 1);             // 1 when the next interrupt comes before the end of the picture
-        yield return ("rt_line", 1);
-        if (game.Scroll)
-        {
-            yield return ("rt_split_line", 1);
-        }
     }
 }

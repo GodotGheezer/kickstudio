@@ -176,6 +176,8 @@ play:
 | `SOUND name ON`, `SOUND name OFF` | Holds a sound effect for as long as something happens, and lets it go. See [Sounds that last](#sounds-that-last) |
 | `JOY(port, direction)` | True while the joystick is held. The direction is `UP`, `DOWN`, `LEFT`, `RIGHT` or `FIRE` |
 | `VSYNC` | Waits for the next frame, 50 a second on PAL and 60 on NTSC. A game loop with it runs at a steady speed |
+| `ON RASTER line GOSUB label` | Runs a subroutine whenever the picture gets to a line. See [Raster lines](#raster-lines) |
+| `ON RASTER OFF label`, `ON RASTER OFF` | Stops one of them, or all |
 | `RANDOM(n)` | A random whole number from 0 to `n` - 1 |
 | `BORDER c`, `BACKGROUND c` | Sets a colour, 0 to 15 |
 | `PRINT AT column, row; ...` | Prints at a place on the screen, counted from 0. End with `;` to stay on that line |
@@ -260,6 +262,44 @@ drive:
 - Each of the three voices holds one effect.
 - `MUSIC` leaves held sounds alone, so turn them off yourself when a scene ends.
 - Any effect can be held. The [sound effects editor](sound-effects.md#held-effects) has the settings that suit one.
+
+### Raster lines
+
+The C64 draws the picture line by line, from top to bottom. `ON RASTER line GOSUB label` runs a subroutine each time the picture gets to a line, while the rest of the program goes on. What it changes counts from that line down, so the screen can have several border and background colours, or a different charset at the bottom.
+
+```
+DIM Y AS BYTE, DOWN AS BYTE
+Y = 80
+
+wave:
+  VSYNC
+  IF DOWN THEN Y = Y + 1 ELSE Y = Y - 1
+  IF Y = 60 THEN DOWN = 1
+  IF Y = 180 THEN DOWN = 0
+  ON RASTER Y GOSUB sea
+  ON RASTER 249 GOSUB sky
+  GOTO wave
+
+sea:
+  BORDER 6 : BACKGROUND 6
+  RETURN
+
+sky:
+  BORDER 14 : BACKGROUND 14
+  RETURN
+```
+
+Set the colour for the top of the screen at the bottom of the frame before, as `sky` does here.
+
+- The lines go from 16 to 249. The first row of text begins at line 51, and each row has 8 lines, so row `R` begins at `51 + R * 8`. On NTSC, the lines above 40 may come too late.
+- A change of line works from the next frame on. A line that you work out can also be 0, or below the picture, to skip the subroutine.
+- Each label has one line. `ON RASTER` with the same label again moves it. You can use as many labels as you like, but leave about 12 lines between them.
+- The subroutine can use `POKE`, `BORDER`, `BACKGROUND`, `IF`, loops, `GOTO`, `GOSUB`, `ASM` and variables with a type. Decimal numbers, text and the other commands don't work there, and it has to be outside the [parts](#parts-that-load-while-the-program-runs).
+- Keep it short, and set colours first. Everything else waits until its `RETURN`, and so do the lines below it.
+- A `BYTE` is the safe way to pass numbers to it. A `WORD` or `INTEGER` changes in two steps, and the subroutine can run between them.
+- With sprites next to the line, the change can come up to half a line late. More than 8 sprites may flicker where a sprite is used again near the line.
+- The colours can flicker while the program uses a disk file or loads a part.
+- In an `ASM` block, zero page of your own isn't kept for the rest of the program.
 
 ### Changing a map
 

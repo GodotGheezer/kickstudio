@@ -67,7 +67,13 @@ internal sealed class KsbGame
     public bool Parts { get; set; }
 
     /// <summary>Whether the program needs the frame interrupt.</summary>
-    public bool HasInterrupt => Sprites || Hits || Vsync || Sound || Scroll;
+    public bool HasInterrupt => Sprites || Hits || Vsync || Sound || Scroll || Rasters.Any;
+
+    /// <summary>The subroutines of ON RASTER.</summary>
+    public KsbRasters Rasters { get; } = new();
+
+    /// <summary>True when interrupts at different lines of the picture take turns, so one place has to know which is next.</summary>
+    public bool HasLines => IsShared || Rasters.Any;
 
     /// <summary>What happens before the first line of the program, after the variables are cleared.</summary>
     public string Start()
@@ -126,7 +132,7 @@ internal sealed class KsbGame
                 pla
                 sta CPU_PORT
                 jmp KERNAL_IRQ
-        """ : string.Empty) + (Scroll || IsShared ? """
+        """ : string.Empty) + (Scroll || HasLines ? """
 
         rt_interrupt_exit:              // the way out for the ones between the rows
                 pla
@@ -179,8 +185,9 @@ internal sealed class KsbGame
                 // Runs once a frame, below the text.
                 rt_frame_interrupt:
                         asl VIC_IRQ_STATUS
-                {(IsShared ? "        lda rt_between\n        beq !+\n        jsr rt_next_line\n        jmp rt_interrupt_exit\n!:" : Scroll ? "        lda rt_split\n        beq !+\n        jmp rt_scroll_split\n!:" : "")}
+                {(HasLines ? "        lda rt_between\n        beq !+\n        jsr rt_next_line\n        jmp rt_interrupt_exit\n!:" : Scroll ? "        lda rt_split\n        beq !+\n        jmp rt_scroll_split\n!:" : "")}
                         inc rt_frame
+                {(Rasters.Any ? KsbRasters.NewFrame(Rasters.Count) : "")}
                 """);
             if (Hits)
             {
@@ -196,9 +203,9 @@ internal sealed class KsbGame
                 sb.AppendLine("        jsr rt_scroll_frame");
             }
 
-            else if (IsShared)
+            else if (HasLines)
             {
-                sb.AppendLine("        jsr rt_sprites_first\n        cli                     // what follows can be interrupted again");
+                sb.AppendLine($"        jsr {(IsShared ? "rt_sprites_first" : "rt_next_line")}\n        cli                     // what follows can be interrupted again");
             }
 
             if (Sprites && !IsShared)
@@ -234,8 +241,8 @@ internal sealed class KsbGame
 
         if (Scroll)
         {
-            sb.AppendLine(KsbScroll.Interrupt(IsShared));
-            sb.AppendLine(KsbScroll.Shared(IsShared));
+            sb.AppendLine(KsbScroll.Interrupt(HasLines, IsShared));
+            sb.AppendLine(KsbScroll.Shared(HasLines));
             if (Parts)
             {
                 sb.AppendLine(KsbScroll.Freeze);
@@ -281,6 +288,16 @@ internal sealed class KsbGame
         if (IsShared)
         {
             sb.AppendLine(sprites.Share());
+        }
+
+        if (HasLines)
+        {
+            sb.AppendLine(new KsbLines(this).Code());
+        }
+
+        if (Rasters.Any)
+        {
+            sb.AppendLine(Rasters.Routines(this));
         }
 
         if (Boxes)
@@ -506,6 +523,14 @@ internal sealed class KsbGame
         foreach (var (name, size) in KsbTiles.Variables(TileCells))
         {
             Add(Tiles, name, size);
+        }
+
+        Add(HasLines, "rt_between", 1);     // 1 when the next interrupt comes before the end of the picture
+        Add(HasLines, "rt_line", 1);
+        Add(HasLines && Scroll, "rt_split_line", 1);
+        foreach (var (name, size) in Rasters.Variables())
+        {
+            Add(Rasters.Any, name, size);
         }
 
         foreach (var (name, size) in new KsbSprites(this).Variables())
