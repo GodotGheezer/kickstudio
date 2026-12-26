@@ -65,9 +65,8 @@ internal sealed partial class KsbSaves
             // Closes the files. A is for ST.
             rt_game_finish:
                     pha
-                    jsr KERNAL_CLRCHN
-                    lda #SAVE_FILE
-                    jsr KERNAL_CLOSE
+                    jsr rt_game_close
+                    jsr rt_drive_ready
                     lda #SAVE_COMMANDS
                     jsr KERNAL_CLOSE
             {{(hasOutput ? "        lda #0\n        sta rt_channel" : "")}}
@@ -94,9 +93,9 @@ internal sealed partial class KsbSaves
             !:      ldx #SAVE_FILE
                     jsr KERNAL_CHKIN
                     bcs !bad+
-                    jsr KERNAL_CHRIN
+                    jsr rt_drive_get
                     pha
-                    jsr KERNAL_CHRIN
+                    jsr rt_drive_get
                     tax
                     pla
                     cmp #<SAVE_ID
@@ -104,7 +103,7 @@ internal sealed partial class KsbSaves
                     cpx #>SAVE_ID
                     bne !none-
                     jsr rt_game_first
-            !loop:  jsr KERNAL_CHRIN
+            !loop:  jsr rt_drive_get
                     ldy #0
                     sta (rt_a), y
                     jsr KERNAL_READST
@@ -140,27 +139,29 @@ internal sealed partial class KsbSaves
                     ldx rt_game_drive
                     ldy #14
                     jsr KERNAL_SETLFS
+                    jsr rt_drive_ready
                     jsr KERNAL_OPEN
                     bcs rt_game_no_drive
             // The number that the drive says, as two digits: $62 is 62.
             rt_game_status:
                     jsr KERNAL_CLRCHN
+                    jsr rt_drive_ready      // it does what it was told
                     ldx #SAVE_COMMANDS
                     jsr KERNAL_CHKIN
                     bcs rt_game_no_drive
-                    jsr KERNAL_CHRIN
+                    jsr rt_drive_get
                     asl
                     asl
                     asl
                     asl
                     sta rt_t
-                    jsr KERNAL_CHRIN
+                    jsr rt_drive_get
                     and #$0f
                     ora rt_t
                     pha
             !:      jsr KERNAL_READST       // the rest of the message
                     bne !+
-                    jsr KERNAL_CHRIN
+                    jsr rt_drive_get
                     jmp !-
             !:      asl                     // carry set: the drive is gone
                     php
@@ -170,7 +171,13 @@ internal sealed partial class KsbSaves
             rt_game_no_drive:
                     rts
             rt_game_close:
+                    jsr rt_drive_ready
                     jsr KERNAL_CLRCHN
+                    lda rt_game_drive       // the KERNAL would wait until the drive has written the end of the file, so
+                    jsr KERNAL_LISTEN       // this closes it there first
+                    lda #$ee
+                    jsr KERNAL_SECOND
+                    jsr rt_drive_ready
                     lda #SAVE_FILE
                     jmp KERNAL_CLOSE
             // The name at A and Y goes to rt_ptr, and its length to A.
@@ -214,17 +221,19 @@ internal sealed partial class KsbSaves
                         jsr KERNAL_CHKOUT
                         bcs !bad+
                         lda #<SAVE_ID
-                        jsr KERNAL_CHROUT
+                        jsr rt_drive_put
                         lda #>SAVE_ID
-                        jsr KERNAL_CHROUT
+                        jsr rt_drive_put
                         jsr rt_game_first
                 !loop:  ldy #0
                         lda (rt_a), y
-                        jsr KERNAL_CHROUT
+                        jsr rt_drive_put
                         jsr KERNAL_READST
                         bne !full+
                         jsr rt_game_next_byte
                         bcc !loop-
+                        lda #0                  // one more, to tell the drive that it is the last
+                        jsr rt_drive_put_last
                         jsr rt_game_close
                         jsr rt_game_status
                         bcs !bad+

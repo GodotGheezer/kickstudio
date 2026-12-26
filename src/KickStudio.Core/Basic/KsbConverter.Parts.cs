@@ -145,6 +145,7 @@ public sealed partial class KsbConverter
         if (Storage == KsbPartStorage.Disk)
         {
             _runtime.Use("rt_file_error");
+            _runtime.Use(KsbDrive.Load);
         }
 
         return [$"lda #{index + 1}", "jsr rt_part_load"];

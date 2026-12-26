@@ -654,6 +654,9 @@ public sealed class KsbPartsTests : IDisposable
         DIM LEVEL AS BYTE, SCORES(9) AS WORD, MAP(400) AS WORD, LIVES AS INTEGER, I AS BYTE, N AS WORD, BAD AS WORD, FIRST AS BYTE
         FOR I = 0 TO {sprites - 1} : SPRITE I, HERO.SHIP_BODY, 40 + (I AND 7) * 30, 90 + I * 6 : NEXT : VSYNC
         POKE $D017, 255
+        DIM T AS BYTE, LAST AS BYTE, GAP AS BYTE, MOST AS BYTE
+        POKE $DD04, $C8 : POKE $DD05, $4C : POKE $DD06, 255 : POKE $DD07, 255 : POKE $DD0F, $51 : POKE $DD0E, $11
+        LAST = PEEK($DD06)
         ON RASTER 60 GOSUB look
         ON RASTER 140 GOSUB look
         LEVEL = 77 : LOAD GAME LEVEL, SCORES(), MAP(), SPEED, LIVES
@@ -673,14 +676,19 @@ public sealed class KsbPartsTests : IDisposable
         END
         look:
           N = N + 1
+          T = PEEK($DD06) : GAP = LAST - T : LAST = T
+          IF GAP > MOST THEN MOST = GAP
           RETURN
-        """, OutputFormat.D64, [20], async (session, next, ct) =>
+        """, OutputFormat.D64, [23], async (session, next, ct) =>
     {
         await next();
         var labels = _project.Language.LoadDebugInfo(_project).Labels;
         async Task<int> Byte(string name) => (await session.ReadMemoryAsync((ushort)labels.First(l => l.Name == name).Address, (ushort)labels.First(l => l.Name == name).Address, ct))[0];
         Assert.Equal((0, 0, 64), (await Byte("var_bad"), await Byte("var_level") - 3, await Byte("var_first")));
         Assert.True(await Byte("var_n") > 0);
+
+        // A timer counts the frames. The interrupts, and with them the music, never have to wait for the drive.
+        Assert.InRange(await Byte("var_most"), 1, 2);
 
         // The sprites are back.
         Assert.Equal(255, (await session.ReadMemoryAsync(0xd015, 0xd015, ct))[0]);

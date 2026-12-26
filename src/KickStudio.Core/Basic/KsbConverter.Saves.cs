@@ -48,6 +48,16 @@ public sealed partial class KsbConverter
         _hasSaveGame |= !save.Load;
         _game.InterruptsCartridge |= SavesToFlash;
         _game.UsesDisk = !SavesToFlash;
+        if (_game.UsesDisk)
+        {
+            _runtime.Use(KsbDrive.Ready);
+            _runtime.Use(KsbDrive.Get);
+            if (!save.Load)
+            {
+                _runtime.Use(KsbDrive.Put);
+            }
+        }
+
         _code.Add(save.Load ? "jsr rt_game_load" : "jsr rt_game_save");
     }
 }
