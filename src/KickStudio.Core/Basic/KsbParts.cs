@@ -143,6 +143,11 @@ internal sealed class KsbParts
             stop.AddRange(["        lda #0                  // no sprites while their pictures change", "        sta rt_sprite_on", "        sta VIC_SPRITE_ENABLE"]);
         }
 
+        if (game.Scroll)
+        {
+            stop.Add("        jsr rt_scroll_freeze    // the map may be in the part that goes");
+        }
+
         if (game.Flags)
         {
             stop.AddRange(["        lda #0", "        sta rt_flag_table", "        sta rt_flag_table + 1"]);

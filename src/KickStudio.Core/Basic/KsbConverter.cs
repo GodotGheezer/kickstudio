@@ -70,6 +70,7 @@ public sealed partial class KsbConverter
     {
         FindLabels(source.Statements);
         ReadParts(source);
+        FindScrolling(source);
         if (_data.Count > 0)
         {
             Restore("data_start");
@@ -259,7 +260,7 @@ public sealed partial class KsbConverter
         output.Text(string.Empty);
         output.Text("BasicUpstart2(start)");
         // The show and draw macros only show as a call in the code, so their size is added.
-        new KsbLayout([.. UsedIncludes(source).Except(_partFiles.Includes)], _partFiles, start, (program, program.EstimatedSize), (support, support.EstimatedSize + _macroSizes.Values.Sum()), Variables(), _runtime.HasText).Write(output);
+        new KsbLayout([.. UsedIncludes(source).Except(_partFiles.Includes)], _partFiles, start, (program, program.EstimatedSize), (support, support.EstimatedSize + _macroSizes.Values.Sum()), Variables(), _runtime.HasText, _game.Scroll).Write(output);
         return output.ToOutput() with { Parts = _partFiles.Files };
     }
 
@@ -281,14 +282,16 @@ public sealed partial class KsbConverter
             || (assembly.Length > 0 && System.Text.RegularExpressions.Regex.IsMatch(assembly, $@"(?<!\w){System.Text.RegularExpressions.Regex.Escape(i.Label)}(?![a-z0-9])", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant)))];
     }
 
-    private static IEnumerable<KsbAsm> AsmBlocks(IEnumerable<KsbStatement> statements) => statements.SelectMany(s => s switch
+    private static IEnumerable<KsbAsm> AsmBlocks(IEnumerable<KsbStatement> statements) => All(statements).OfType<KsbAsm>();
+
+    /// <summary>Statements with those inside them.</summary>
+    private static IEnumerable<KsbStatement> All(IEnumerable<KsbStatement> statements) => statements.SelectMany(s => All(s switch
     {
-        KsbAsm asm => [asm],
-        KsbIf i => AsmBlocks(i.Then.Concat(i.Else ?? [])),
-        KsbFor f => AsmBlocks(f.Body),
-        KsbWhile w => AsmBlocks(w.Body),
-        _ => Enumerable.Empty<KsbAsm>(),
-    });
+        KsbIf i => i.Then.Concat(i.Else ?? []),
+        KsbFor f => f.Body,
+        KsbWhile w => w.Body,
+        _ => [],
+    }).Prepend(s));
 
     // ----- Labels and DATA -----
 
@@ -699,6 +702,9 @@ public sealed partial class KsbConverter
                     _code.Add($"lda #{effect}", "jsr rt_sound");
                 }
 
+                break;
+            case KsbScrollTo scroll:
+                WriteScroll(scroll);
                 break;
             case KsbVsync:
                 _game.Vsync = true;
@@ -1147,6 +1153,12 @@ public sealed partial class KsbConverter
             return;
         }
 
+        if (_game.Scroll && picture.Include.Reserved.Any(r => r.Start < 0x4000 && r.End >= KsbScroll.SecondScreen))
+        {
+            _names.Error($"{show.Picture.Name} is where SCROLL has its second screen, $3c00 to $3fff. Give it the address $6000.", show.Picture.Span);
+            return;
+        }
+
         _game.Display = true;
         _game.Bitmaps |= picture.IsBitmap;
         _used.Add(picture.Include);
@@ -1162,6 +1174,7 @@ public sealed partial class KsbConverter
             .. LoadPartOf(picture.Include).Select(l => "        " + l),
             "        lda #$0b                // the screen is off until the picture is there",
             "        sta VIC_CONTROL1",
+            .. StopScrolling(),
             .. SetBitmap(picture.IsBitmap),
             $"        {id}_show()",
             "        rts",
@@ -1173,6 +1186,49 @@ public sealed partial class KsbConverter
     /// <summary>Tells the interrupt whether a bitmap is on, if the program has any.</summary>
     private IEnumerable<string> SetBitmap(bool shown) => _game.Bitmaps ? [$"        lda #{(shown ? 1 : 0)}", "        sta rt_bitmap"] : [];
 
+    private IEnumerable<string> StopScrolling() => _game.Scroll ? ["        jsr rt_scroll_off"] : [];
+
+    /// <summary>Whether SCROLL has something to do. That decides how maps are drawn, so it has to be known first.</summary>
+    private void FindScrolling(KsbSource source)
+    {
+        var statements = All(source.Statements).ToList();
+        if (statements.OfType<KsbScrollTo>().FirstOrDefault() is not { } first)
+        {
+            return;
+        }
+
+        var maps = statements.OfType<KsbDraw>().Select(d => _assets.Maps.GetValueOrDefault(d.Map.Name)).OfType<KsbMap>().ToList();
+        _game.Scroll = maps.Any(KsbScroll.IsNeeded);
+        if (!_game.Scroll)
+        {
+            _names.Warning(maps.Count == 0 ? "SCROLL moves a map from DRAW, and the program draws none, so it does nothing."
+                : "SCROLL moves a map that is bigger than the screen, and the program draws none, so it does nothing.", first.Span);
+        }
+    }
+
+    private void WriteScroll(KsbScrollTo scroll)
+    {
+        var x = _names.BindWhole(scroll.X);
+        var y = scroll.Y is null ? new KsbConstantValue(0) : _names.BindWhole(scroll.Y);
+        if (!_game.Scroll)
+        {
+            return;
+        }
+
+        _generator.Pass((x, "rt_a", "rt_a + 1"), (y, "rt_b", "rt_b + 1"));
+        foreach (var (value, place) in new[] { (x, "rt_a"), (y, "rt_b") })
+        {
+            // Left of the map or above it is its edge.
+            if (value.Minimum < 0)
+            {
+                _code.Add($"lda {place} + 1", "bpl !+", "lda #0", $"sta {place}", $"sta {place} + 1");
+                _code.Text("!:");
+            }
+        }
+
+        _code.Add("jsr rt_scroll_to_place");
+    }
+
     private void WriteDraw(KsbDraw draw)
     {
         if (Find(_assets.Maps, draw.Map, "map") is not { } map)
@@ -1181,9 +1237,16 @@ public sealed partial class KsbConverter
         }
 
         var row = draw.Row is null ? 0 : _names.Constant(draw.Row, "The row to draw a map at has to be a fixed number.") ?? 0;
-        if (map.Problem is not null)
+        var scroll = _game.Scroll && KsbScroll.IsNeeded(map) ? new KsbScroll(map, row) : null;
+        if ((scroll is null ? map.Problem : KsbScroll.Problem(map)) is { } problem)
         {
-            _names.Error($"{draw.Map.Name} {map.Problem}.", draw.Map.Span);
+            _names.Error($"{draw.Map.Name} {problem}.", draw.Map.Span);
+            return;
+        }
+
+        if (scroll is not null && row != 0 && map.FullRows > 25)
+        {
+            _names.Error($"{draw.Map.Name} has {map.FullRows} rows, so it scrolls up and down too and needs the whole screen. It has to start at row 0.", draw.Row!.Span);
             return;
         }
 
@@ -1204,8 +1267,16 @@ public sealed partial class KsbConverter
         var name = string.Create(CultureInfo.InvariantCulture, $"draw_{id}_{row}");
         var charset = map.Charset?.Label.ToUpperInvariant();
         _drawings[name] = Draw;
-        _macroSizes[name] = map.CodeSize;
+        _macroSizes[name] = scroll is null ? map.CodeSize : 0;
         _code.Add($"jsr {name}");
+        if (scroll is not null)
+        {
+            _game.ScrollColors |= scroll.HasColors;
+            if (scroll.Divides)
+            {
+                _runtime.Use("rt_div16");
+            }
+        }
 
         string Draw()
         {
@@ -1214,6 +1285,7 @@ public sealed partial class KsbConverter
                 $"{name}:",
             };
             lines.AddRange(LoadPartOf(map.Include).Select(l => "        " + l));
+            lines.AddRange(StopScrolling());
             lines.AddRange(
             [
                 "        lda #$0b                // the screen is off until the map is there",
@@ -1248,6 +1320,15 @@ public sealed partial class KsbConverter
             }
 
             lines.AddRange(SetBitmap(false));
+            if (scroll is not null)
+            {
+                lines.AddRange(scroll.Draw(charset is null ? "$05" : $"{charset}_D018", charset is null ? string.Empty : $" | ({charset}_MULTICOLOR << 4)", charset is null ? string.Empty : $" | ({charset}_ECM << 6)", _game.Flags));
+                lines.Add("        rts");
+                lines.Add(string.Empty);
+                lines.Add(scroll.Routines(_game.Flags));
+                return string.Join('\n', lines);
+            }
+
             lines.Add($"        {id}_draw({KsbGenerator.Hex(KsbGame.Screen + (40 * row))}, {KsbGenerator.Hex(0xd800 + (40 * row))})");
             Set(charset is null ? "$1b" : $"$1b | ({charset}_ECM << 6)", "VIC_CONTROL1");
             lines.Add("        rts");

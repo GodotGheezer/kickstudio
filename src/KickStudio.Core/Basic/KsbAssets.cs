@@ -43,7 +43,16 @@ public sealed record KsbPicture(KsbInclude Include, bool IsBitmap, KsbInclude? C
 /// <param name="HasFlags">Whether some tile has flags.</param>
 /// <param name="CodeSize">The size of its draw macro.</param>
 /// <param name="Problem">Why DRAW can't draw it, or null.</param>
-public sealed record KsbMap(KsbInclude Include, KsbInclude? Charset, int Rows, bool HasFlags, int CodeSize, string? Problem);
+/// <param name="Tiles">The map itself.</param>
+/// <param name="Color">The colour of every character in the map, or null when there are several.</param>
+public sealed record KsbMap(KsbInclude Include, KsbInclude? Charset, int Rows, bool HasFlags, int CodeSize, string? Problem, TileMap Tiles, int? Color)
+{
+    /// <summary>The width of the whole map in characters.</summary>
+    public int Columns => Tiles.MapWidth * Tiles.TileWidth;
+
+    /// <summary>The height of the whole map in characters.</summary>
+    public int FullRows => Tiles.MapHeight * Tiles.TileHeight;
+}
 
 /// <param name="Label">The constant with the tune's number.</param>
 /// <param name="Song">The song it is in, when the project has several.</param>
@@ -179,7 +188,9 @@ public sealed class KsbAssets
                 Math.Min(TileMapExporter.DrawSize(map).Rows * map.TileHeight, TileMapExporter.ScreenRows),
                 assembly.Contains("x_char_flags:", StringComparison.Ordinal),
                 KsbCode.SizeOf(assembly),
-                TileMapExporter.CanDraw(map) ? null : "is too big to draw at once. Store it by rows, or use fewer tiles");
+                TileMapExporter.CanDraw(map) ? null : "is too big to draw at once. Store it by rows, or use fewer tiles",
+                map,
+                OnlyColor(map, map.CharsetPath(path)));
         });
         Each(project, PetsciiScreen.Extension, path =>
         {
@@ -200,6 +211,14 @@ public sealed class KsbAssets
                     : reserved.Any(r => r.End >= KsbConverter.EndOfMemory) ? "is above $cfff, where a BASIC program can't read its colours. Give it the address $6000"
                     : null);
         });
+    }
+
+    /// <summary>The colour that everything in a map has, or null.</summary>
+    private static int? OnlyColor(TileMap map, string? charsetPath)
+    {
+        var set = map.ColorMode == TileColorMode.Charset && File.Exists(charsetPath) ? CharSet.Load(charsetPath) : null;
+        var colors = map.Map.Distinct().SelectMany(t => Enumerable.Range(0, map.TileSize).Select(k => map.CellColor(t, k, set))).Distinct().Take(2).ToList();
+        return colors.Count == 1 ? colors[0] : null;
     }
 
     private void ReadSound(KickProject project)
@@ -304,7 +323,7 @@ public sealed class KsbAssets
         .. _sheets.SelectMany(s => s.Value.Sprites.Select(p => ($"{s.Key}.{p.Name.ToUpperInvariant()}", "Sprite", false))),
         .. _sheets.SelectMany(s => s.Value.Animations.Select(a => ($"{s.Key}.{a.Name.ToUpperInvariant()}", $"Animation with {a.Frames.Count} frames: {s.Key}.{a.Name.ToUpperInvariant()}(F)", false))),
         .. _pictures.Select(p => (p.Key, p.Value.IsBitmap ? "Bitmap, for SHOW" : "PETSCII screen, for SHOW", false)),
-        .. _maps.Select(m => (m.Key, $"Map of {m.Value.Rows} rows, for DRAW", false)),
+        .. _maps.Select(m => (m.Key, $"Map of {m.Value.Columns} x {m.Value.FullRows} characters, for DRAW", false)),
         .. _tunes.Keys.Select(t => (t, "Tune, for MUSIC", false)),
         .. _effects.Keys.Select(e => (e, "Sound effect, for SOUND", false)),
         .. _sheets.Keys.Select(s => (s, "Sprite sheet, for PART", true)),

@@ -29,11 +29,17 @@ internal sealed class KsbGame
 
     public bool Flags { get; set; }
 
+    /// <summary>True when the program draws a map that SCROLL can move.</summary>
+    public bool Scroll { get; set; }
+
+    /// <summary>True when such a map has more than one colour.</summary>
+    public bool ScrollColors { get; set; }
+
     /// <summary>True when the program has parts.</summary>
     public bool Parts { get; set; }
 
     /// <summary>Whether the program needs the frame interrupt.</summary>
-    public bool HasInterrupt => Sprites || Hits || Vsync || Sound;
+    public bool HasInterrupt => Sprites || Hits || Vsync || Sound || Scroll;
 
     /// <summary>What happens before the first line of the program, after the variables are cleared.</summary>
     public string Start()
@@ -77,7 +83,7 @@ internal sealed class KsbGame
     }
 
     /// <summary>The way into the interrupt, which has to stay below BASIC's ROM: that can be there when it comes.</summary>
-    public string Interrupt() => HasInterrupt ? """
+    public string Interrupt() => (HasInterrupt ? """
         rt_interrupt:
                 lda CPU_PORT
                 pha
@@ -87,7 +93,15 @@ internal sealed class KsbGame
                 pla
                 sta CPU_PORT
                 jmp KERNAL_IRQ
-        """ : string.Empty;
+        """ : string.Empty) + (Scroll ? """
+
+        rt_interrupt_exit:              // the way out for the ones between the rows
+                pla
+                pla
+                pla
+                sta CPU_PORT
+                jmp KERNAL_IRQ_EXIT
+        """ : string.Empty);
 
     /// <summary>What has to be turned off before the program goes back to READY.</summary>
     public string End()
@@ -132,6 +146,7 @@ internal sealed class KsbGame
                 // Runs once a frame, below the text.
                 rt_frame_interrupt:
                         asl VIC_IRQ_STATUS
+                {(Scroll ? "        lda rt_split\n        beq !+\n        jmp rt_scroll_split\n!:" : "")}
                         inc rt_frame
                 """);
             if (Hits)
@@ -141,6 +156,11 @@ internal sealed class KsbGame
                 {
                     sb.AppendLine(Vsync ? $"        lda {register}\n        ora {name} + 1\n        sta {name} + 1" : $"        lda {register}\n        sta {name}");
                 }
+            }
+
+            if (Scroll)
+            {
+                sb.AppendLine("        jsr rt_scroll_frame");
             }
 
             if (Sprites)
@@ -154,6 +174,7 @@ internal sealed class KsbGame
                             sta VIC_SPRITE0_Y, y
                             lda rt_sprite_pointer, x
                             sta {KsbGenerator.Hex(Screen + 0x3f8)}, x
+                    {(Scroll ? $"        sta {KsbGenerator.Hex(KsbScroll.SecondScreen + 0x3f8)}, x" : "")}
                             lda rt_sprite_color, x
                             sta VIC_SPRITE0_COLOR, x
                             dey
@@ -171,6 +192,16 @@ internal sealed class KsbGame
             }
 
             sb.AppendLine($"{(Sound ? "        jsr sound_play" : "")}\n        rts");
+        }
+
+        if (Scroll)
+        {
+            sb.AppendLine(KsbScroll.Interrupt);
+            sb.AppendLine(KsbScroll.Shared);
+            if (Parts)
+            {
+                sb.AppendLine(KsbScroll.Freeze);
+            }
         }
 
         if (Vsync)
@@ -208,7 +239,26 @@ internal sealed class KsbGame
 
                 // Sets sprite X: x in rt_a, y and pointer in rt_b, colour in rt_r with bit 7 for multicolour. The interrupt shows it.
                 rt_sprite:
-                        sei
+                        lsr rt_a + 1
+                        lda rt_sprite_high
+                        ora rt_bits, x
+                        bcs !+
+                        eor rt_bits, x
+                !:      sta rt_a + 1
+                        lda rt_r
+                        asl
+                        lda rt_sprite_multicolor
+                        ora rt_bits, x
+                        bcs !+
+                        eor rt_bits, x
+                !:      tay
+                        lda rt_sprite_on
+                        ora rt_bits, x
+                        sei                     // all of it changes at once
+                        sty rt_sprite_multicolor
+                        sta rt_sprite_on
+                        lda rt_a + 1
+                        sta rt_sprite_high
                         lda rt_a
                         sta rt_sprite_x, x
                         lda rt_b
@@ -217,21 +267,6 @@ internal sealed class KsbGame
                         sta rt_sprite_pointer, x
                         lda rt_r
                         sta rt_sprite_color, x
-                        lda rt_sprite_on
-                        ora rt_bits, x
-                        sta rt_sprite_on
-                        lsr rt_a + 1
-                        lda rt_sprite_high
-                        ora rt_bits, x
-                        bcs !+
-                        eor rt_bits, x
-                !:      sta rt_sprite_high
-                        asl rt_r
-                        lda rt_sprite_multicolor
-                        ora rt_bits, x
-                        bcs !+
-                        eor rt_bits, x
-                !:      sta rt_sprite_multicolor
                         cli
                         rts
                 """);
@@ -323,6 +358,7 @@ internal sealed class KsbGame
 
                 // The flags of the tile on screen at column A, row Y, or 0 when nothing is drawn there.
                 rt_flags:
+                {(Scroll ? FlagsOfScroll : "")}
                         cpy #25
                         bcs !none+
                         adc rt_rows_low, y
@@ -350,6 +386,19 @@ internal sealed class KsbGame
         return Clean(sb);
     }
 
+    // A map that scrolls has the flags of its own tiles, wherever they are. Places are two bytes then.
+    private const string FlagsOfScroll = """
+                lda rt_scroll_map
+                beq !+
+        rt_scroll_flags:
+                jmp $ffff               // DRAW fills in the map's own routine
+        !:      lda rt_a + 1
+                ora rt_b + 1
+                bne !none+
+                lda rt_a
+                ldy rt_b
+        """;
+
     /// <summary>The variables these parts need.</summary>
     public string Variables()
     {
@@ -371,6 +420,12 @@ internal sealed class KsbGame
         Add(Random, "rt_seed", 2);
         Add(Flags, "rt_flag_table", 2);
         Add(Bitmaps, "rt_bitmap", 1);
+        foreach (var (name, size) in KsbScroll.Variables)
+        {
+            Add(Scroll, name, size);
+        }
+
+        Add(ScrollColors, "rt_scroll_shadow", 1000);
         foreach (var name in new[] { "x", "y", "pointer", "color" })
         {
             Add(Sprites, "rt_sprite_" + name, 8);

@@ -108,6 +108,9 @@ internal sealed record KsbShow(KsbSpan Span, KsbTarget Picture) : KsbStatement(S
 
 internal sealed record KsbDraw(KsbSpan Span, KsbTarget Map, KsbExpression? Row) : KsbStatement(Span);
 
+/// <summary>SCROLL: which pixel of the map goes to the corner.</summary>
+internal sealed record KsbScrollTo(KsbSpan Span, KsbExpression X, KsbExpression? Y) : KsbStatement(Span);
+
 /// <param name="Tune">The tune to start, or null to stop the music.</param>
 internal sealed record KsbMusic(KsbSpan Span, KsbTarget? Tune) : KsbStatement(Span);
 
