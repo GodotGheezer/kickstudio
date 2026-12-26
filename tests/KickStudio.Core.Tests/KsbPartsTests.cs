@@ -654,7 +654,7 @@ public sealed class KsbPartsTests : IDisposable
         DIM LEVEL AS BYTE, SCORES(9) AS WORD, MAP(400) AS WORD, LIVES AS INTEGER, I AS BYTE, N AS WORD, BAD AS WORD, FIRST AS BYTE
         FOR I = 0 TO {sprites - 1} : SPRITE I, HERO.SHIP_BODY, 40 + (I AND 7) * 30, 90 + I * 6 : NEXT : VSYNC
         POKE $D017, 255
-        DIM T AS BYTE, LAST AS BYTE, GAP AS BYTE, MOST AS BYTE
+        DIM T AS BYTE, LAST AS BYTE, GAP AS BYTE, MOST AS BYTE, LINE AS BYTE, LATEST AS BYTE
         POKE $DD04, $C8 : POKE $DD05, $4C : POKE $DD06, 255 : POKE $DD07, 255 : POKE $DD0F, $51 : POKE $DD0E, $11
         LAST = PEEK($DD06)
         ON RASTER 60 GOSUB look
@@ -678,6 +678,7 @@ public sealed class KsbPartsTests : IDisposable
           N = N + 1
           T = PEEK($DD06) : GAP = LAST - T : LAST = T
           IF GAP > MOST THEN MOST = GAP
+          LINE = PEEK($D012) : IF LINE > LATEST THEN LATEST = LINE
           RETURN
         """, OutputFormat.D64, [23], async (session, next, ct) =>
     {
@@ -689,6 +690,9 @@ public sealed class KsbPartsTests : IDisposable
 
         // A timer counts the frames. The interrupts, and with them the music, never have to wait for the drive.
         Assert.InRange(await Byte("var_most"), 1, 2);
+
+        // Neither does what ON RASTER does, so the picture doesn't flicker. A line or two are the time until LATEST is read.
+        Assert.InRange(await Byte("var_latest"), 139, 143);
 
         // The sprites are back.
         Assert.Equal(255, (await session.ReadMemoryAsync(0xd015, 0xd015, ct))[0]);

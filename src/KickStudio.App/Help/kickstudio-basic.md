@@ -344,7 +344,7 @@ Set the color for the top of the screen at the bottom of the frame before, as `s
 - Keep it short, and set colors first. Everything else waits until its `RETURN`, and so do the lines below it.
 - A `BYTE` is the safe way to pass numbers to it. A `WORD` or `INTEGER` changes in two steps, and the subroutine can run between them.
 - With sprites next to the line, the change can come up to half a line late. More than 8 sprites may flicker where a sprite is used again near the line.
-- The colors can flicker while the program uses a disk file or loads a part.
+- The colors can flicker while the program uses `OPEN`, `PRINT#` or `INPUT#` with the disk drive. With `SAVE GAME`, `LOAD GAME` and `LOAD PART` they stay in place, but these take a little longer when the lines are close together.
 - In an `ASM` block, zero page of your own isn't kept for the rest of the program.
 
 ### Changing a map
