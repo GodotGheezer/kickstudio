@@ -22,7 +22,8 @@ public sealed record KsbInclude(string Label, string File, int VideoSize, IReadO
     public bool IsFixed { get; init; }
 }
 
-public sealed record KsbSpriteImage(string Name, int Color, bool Multicolor);
+/// <param name="Box">Left, top, width and height of what is drawn in it.</param>
+public sealed record KsbSpriteImage(string Name, int Color, bool Multicolor, (int Left, int Top, int Width, int Height) Box);
 
 /// <param name="Frames">The sprites of the animation, as indexes into the sheet.</param>
 public sealed record KsbAnimation(string Name, IReadOnlyList<int> Frames);
@@ -166,7 +167,7 @@ public sealed class KsbAssets
             var include = Include(path, SpriteSheet.Extension, (sheet.Sprites.Count * 64) + DataOf(SpriteExporter.ToAssembly(sheet, "x", "x", "x")), sheet.Sprites.Count * 64, address: sheet.Address);
             _sheets[Name(include)] = new KsbSpriteSheet(
                 include,
-                [.. sheet.Sprites.Select((s, i) => new KsbSpriteImage(names[i], s.Color, s.Multicolor))],
+                [.. sheet.Sprites.Select((s, i) => new KsbSpriteImage(names[i], s.Color, s.Multicolor, BoxOf(s)))],
                 [.. sheet.Animations.Select((a, i) => new KsbAnimation(animationNames[i], [.. a.Frames.Where(f => f >= 0 && f < sheet.Sprites.Count)]))]);
         });
         Each(project, CharSet.Extension, path =>
@@ -211,6 +212,29 @@ public sealed class KsbAssets
                     : reserved.Any(r => r.End >= KsbConverter.EndOfMemory) ? "is above $cfff, where a BASIC program can't read its colours. Give it the address $6000"
                     : null);
         });
+    }
+
+    /// <summary>The box around the pixels of a sprite. One without any has a box of no size, which nothing touches.</summary>
+    private static (int Left, int Top, int Width, int Height) BoxOf(Sprite sprite)
+    {
+        var rows = Enumerable.Range(0, Sprite.Height).Select(r => (sprite.Data[r * 3] << 16) | (sprite.Data[(r * 3) + 1] << 8) | sprite.Data[(r * 3) + 2]).ToList();
+        var all = rows.Aggregate(0, (a, b) => a | b);
+        if (all == 0)
+        {
+            return default;
+        }
+
+        var left = System.Numerics.BitOperations.LeadingZeroCount((uint)all) - 8;
+        var right = 24 - System.Numerics.BitOperations.TrailingZeroCount(all);
+        if (sprite.Multicolor)
+        {
+            // Pixels are two wide.
+            left &= ~1;
+            right = (right + 1) & ~1;
+        }
+
+        var top = rows.FindIndex(r => r != 0);
+        return (left, top, right - left, rows.FindLastIndex(r => r != 0) - top + 1);
     }
 
     /// <summary>The colour that everything in a map has, or null.</summary>

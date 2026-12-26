@@ -71,6 +71,7 @@ public sealed partial class KsbConverter
         FindLabels(source.Statements);
         ReadParts(source);
         FindScrolling(source);
+        CountSprites(source);
         if (_data.Count > 0)
         {
             Restore("data_start");
@@ -1021,12 +1022,68 @@ public sealed partial class KsbConverter
             : $"There is no {kind} {name.Name}. The project has {string.Join(", ", known.Take(8))}{(known.Count > 8 ? $" and {known.Count - 8} more" : string.Empty)}.", name.Span);
     }
 
+    /// <summary>Finds out how many sprites there are, which decides how all of them work.</summary>
+    private void CountSprites(KsbSource source)
+    {
+        if (source.LastSprite is { } last && _names.Constant(last, "The number of the last sprite has to be fixed.") is { } number)
+        {
+            if (number is < 0 or >= KsbSprites.Most)
+            {
+                _names.Error($"DIM SPRITE goes up to {KsbSprites.Most - 1}, which is {KsbSprites.Most} sprites.", last.Span);
+                number = KsbSprites.Most - 1;
+            }
+
+            _game.SpriteCount = Math.Max(number + 1, KsbSprites.Hardware);
+            _game.Sprites = true;
+            if (_game.IsShared && !All(source.Statements).OfType<KsbVsync>().Any())
+            {
+                _names.Warning("With more than 8 sprites, they show and move at VSYNC, and the program has none.", last.Span);
+            }
+        }
+
+        _game.Boxes = source.Hits.Two || (source.Hits.One && _game.IsShared);
+    }
+
+    /// <summary>The number of an image's box, for HIT.</summary>
+    private int BoxOf(KsbSpriteImage image)
+    {
+        if (image.Box.Width == 0)
+        {
+            return 0;
+        }
+
+        var index = _game.BoxList.IndexOf(image.Box);
+        if (index < 0 && _game.BoxList.Count == 256)
+        {
+            index = 255;        // more sizes than fit in a byte
+        }
+        else if (index < 0)
+        {
+            index = _game.BoxList.Count;
+            _game.BoxList.Add(image.Box);
+        }
+
+        return index;
+    }
+
     private void WriteSpriteOff(KsbSpriteOff off)
     {
         _game.Sprites = true;
         if (off.Number is null)
         {
-            _code.Add("lda #0", "sta rt_sprite_on");
+            _code.Add(_game.IsShared || _game.Boxes ? ["jsr rt_sprites_off"] : ["lda #0", "sta rt_sprite_on"]);
+            return;
+        }
+
+        if (_game.IsShared || _game.Boxes)
+        {
+            if (_names.BindSprite(off.Number) is { } any)
+            {
+                _generator.Byte(any);
+                _code.Add(_game.IsShared ? ["tax"] : ["and #7", "tax"]);
+                _code.Add("jsr rt_sprite_off");
+            }
+
             return;
         }
 
@@ -1105,6 +1162,10 @@ public sealed partial class KsbConverter
         {
             _generator.Pass((x, "rt_a", "rt_a + 1"), (y, "rt_b", null), (number, "rt_t", null));
             _code.Add($"lda #{upper}_{image!.Name.ToUpperInvariant()}_POINTER", "sta rt_b + 1", $"lda #{Attribute(image)}", "sta rt_r");
+            if (_game.Boxes)
+            {
+                _code.Add($"lda #{BoxOf(image)}", "sta rt_box");
+            }
         }
         else
         {
@@ -1119,6 +1180,11 @@ public sealed partial class KsbConverter
             _tables[table + "_attributes"] = [.. animation.Frames.Select(f => Attribute(sheet.Sprites[f]))];
             _generator.Pass((x, "rt_a", "rt_a + 1"), (y, "rt_b", null), (number, "rt_t", null), (wrapped, "rt_r", null));
             _code.Add("ldy rt_r", $"lda {table}_frames, y", "sta rt_b + 1", $"lda {table}_attributes, y", "sta rt_r");
+            if (_game.Boxes)
+            {
+                _tables[table + "_boxes"] = [.. animation.Frames.Select(f => BoxOf(sheet.Sprites[f]))];
+                _code.Add($"lda {table}_boxes, y", "sta rt_box");
+            }
         }
 
         if (sheet.Sprites.Any(s => s.Multicolor))
@@ -1132,7 +1198,7 @@ public sealed partial class KsbConverter
         }
         else
         {
-            _code.Add("lda rt_t", "and #7", "tax");
+            _code.Add(_game.IsShared ? ["ldx rt_t"] : ["lda rt_t", "and #7", "tax"]);
         }
 
         _code.Add("jsr rt_sprite");

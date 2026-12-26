@@ -14,7 +14,23 @@ internal sealed class KsbGame
 
     public bool Sprites { get; set; }
 
+    /// <summary>How many sprites the program has: 8, or more from DIM SPRITE.</summary>
+    public int SpriteCount { get; set; } = KsbSprites.Hardware;
+
+    /// <summary>True when the sprites have to share the 8 of the C64.</summary>
+    public bool IsShared => SpriteCount > KsbSprites.Hardware;
+
+    /// <summary>Whether HIT works with boxes, which every sprite then has.</summary>
+    public bool Boxes { get; set; }
+
+    /// <summary>The boxes of the pictures: left, top, width and height. The first stands for no box.</summary>
+    public List<(int Left, int Top, int Width, int Height)> BoxList { get; } = [(0, 0, 0, 0)];
+
+    /// <summary>True when the VIC-II's own collisions are used.</summary>
     public bool Hits { get; set; }
+
+    /// <summary>Whether HIT(n) works with boxes.</summary>
+    public bool HitsAny { get; set; }
 
     public bool Vsync { get; set; }
 
@@ -56,6 +72,11 @@ internal sealed class KsbGame
                 """);
         }
 
+        if (IsShared)
+        {
+            sb.AppendLine(new KsbSprites(this).Start());
+        }
+
         if (HasInterrupt)
         {
             sb.AppendLine($"""
@@ -93,7 +114,7 @@ internal sealed class KsbGame
                 pla
                 sta CPU_PORT
                 jmp KERNAL_IRQ
-        """ : string.Empty) + (Scroll ? """
+        """ : string.Empty) + (Scroll || IsShared ? """
 
         rt_interrupt_exit:              // the way out for the ones between the rows
                 pla
@@ -146,7 +167,7 @@ internal sealed class KsbGame
                 // Runs once a frame, below the text.
                 rt_frame_interrupt:
                         asl VIC_IRQ_STATUS
-                {(Scroll ? "        lda rt_split\n        beq !+\n        jmp rt_scroll_split\n!:" : "")}
+                {(IsShared ? "        lda rt_between\n        beq !+\n        jsr rt_next_line\n        jmp rt_interrupt_exit\n!:" : Scroll ? "        lda rt_split\n        beq !+\n        jmp rt_scroll_split\n!:" : "")}
                         inc rt_frame
                 """);
             if (Hits)
@@ -163,7 +184,12 @@ internal sealed class KsbGame
                 sb.AppendLine("        jsr rt_scroll_frame");
             }
 
-            if (Sprites)
+            else if (IsShared)
+            {
+                sb.AppendLine("        jsr rt_sprites_first\n        cli                     // what follows can be interrupted again");
+            }
+
+            if (Sprites && !IsShared)
             {
                 sb.AppendLine($"""
                             ldx #7
@@ -196,8 +222,8 @@ internal sealed class KsbGame
 
         if (Scroll)
         {
-            sb.AppendLine(KsbScroll.Interrupt);
-            sb.AppendLine(KsbScroll.Shared);
+            sb.AppendLine(KsbScroll.Interrupt(IsShared));
+            sb.AppendLine(KsbScroll.Shared(IsShared));
             if (Parts)
             {
                 sb.AppendLine(KsbScroll.Freeze);
@@ -211,6 +237,7 @@ internal sealed class KsbGame
                 // Waits for the next frame.
                 rt_vsync:
                 {(Random ? "        jsr rt_shuffle" : "")}
+                {(IsShared ? "        jsr rt_sprites_sort" : "")}
                         lda rt_frame
                 !:      cmp rt_frame
                         beq !-
@@ -233,12 +260,29 @@ internal sealed class KsbGame
             sb.AppendLine("        rts");
         }
 
-        if (Sprites)
+        var sprites = new KsbSprites(this);
+        if (IsShared || Boxes)
         {
-            sb.AppendLine("""
+            sb.AppendLine(sprites.Set());
+        }
+
+        if (IsShared)
+        {
+            sb.AppendLine(sprites.Share());
+        }
+
+        if (Boxes)
+        {
+            sb.AppendLine(sprites.Hit(BoxList, HitsAny));
+        }
+
+        if (Sprites && !IsShared)
+        {
+            sb.AppendLine($"""
 
                 // Sets sprite X: x in rt_a, y and pointer in rt_b, colour in rt_r with bit 7 for multicolour. The interrupt shows it.
                 rt_sprite:
+                {(Boxes ? "        lda rt_box\n        sta rt_sprite_box, x\n        lda rt_a + 1\n        and #1\n        sta rt_sprite_x_high, x" : "")}
                         lsr rt_a + 1
                         lda rt_sprite_high
                         ora rt_bits, x
@@ -426,14 +470,11 @@ internal sealed class KsbGame
         }
 
         Add(ScrollColors, "rt_scroll_shadow", 1000);
-        foreach (var name in new[] { "x", "y", "pointer", "color" })
+        foreach (var (name, size) in new KsbSprites(this).Variables())
         {
-            Add(Sprites, "rt_sprite_" + name, 8);
+            Add(Sprites, name, size);
         }
 
-        Add(Sprites, "rt_sprite_high", 1);
-        Add(Sprites, "rt_sprite_multicolor", 1);
-        Add(Sprites, "rt_sprite_on", 1);
         return Clean(sb);
     }
 

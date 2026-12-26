@@ -158,6 +158,12 @@ internal sealed class KsbSource
     /// <summary>Every PART line, in order. Several can add to one part.</summary>
     public List<KsbPart> Parts { get; } = [];
 
+    /// <summary>The highest sprite number from DIM SPRITE, or null for the eight that every program has.</summary>
+    public KsbExpression? LastSprite { get; set; }
+
+    /// <summary>True when HIT is used for one sprite, and for two.</summary>
+    public (bool One, bool Two) Hits { get; set; }
+
     /// <summary>True when CMD can send what PRINT writes to a file.</summary>
     public bool HasCmd { get; set; }
 }
