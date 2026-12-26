@@ -124,7 +124,7 @@ CLOSE 1
 | `LOAD name, 8, 1` | Loads data to the address it was saved from |
 | `LOAD name, 8` | Loads another program in place of this one and runs it |
 | `SAVE name, 8, first, last` | Saves the memory from one address to another |
-| `SAVE GAME ...`, `LOAD GAME ...` | Keep variables in an EasyFlash cartridge. See [Saving on an EasyFlash](#saving-on-an-easyflash) |
+| `SAVE GAME ...`, `LOAD GAME ...` | Keep variables on a disk or in an EasyFlash cartridge. See [Saved games](#saved-games) |
 
 To have a disk to write to, choose **D64** in **Build > Project Options**. A full build makes a new disk image, so files that the program wrote are gone after it.
 
@@ -136,13 +136,13 @@ Choose **CRT** in **Build > Project Options** and one of these types. The cartri
 | --- | --- |
 | Normal 8K | 8,046 bytes for the program with its assets |
 | Magic Desk | A program of any size |
-| EasyFlash | A program of any size, and [saved games](#saving-on-an-easyflash) |
+| EasyFlash | A program of any size, and [saved games](#saving-on-an-easyflash) in the cartridge |
 
 Real EasyFlash cartridges are written with EasyProg on the C64. Hold RUN/STOP or the Commodore key while the C64 starts to skip the cartridge and get to `READY`.
 
-### Saving on an EasyFlash
+## Saved games
 
-An EasyFlash can keep high scores and saved games in the cartridge itself, without a disk:
+`SAVE GAME` and `LOAD GAME` keep high scores and saved games. They are the same for every output type: an EasyFlash has the saves in the cartridge itself, and all others write a file to the disk.
 
 ```
 DIM LEVEL AS BYTE, LIVES AS BYTE, SCORES(9) AS WORD
@@ -156,6 +156,17 @@ next_level:
 ```
 
 `LOAD GAME` changes nothing when there is no saved game, so put in what a new game begins with first. The rules for both commands are under [SAVE GAME and LOAD GAME](basic-keywords.md#save-game-and-load-game).
+
+### Saving on a disk
+
+- The file is on the drive that the program came from, or on drive 8. It has the name of the program with `.SAV` behind it.
+- A save first goes to a file that ends in `.NEW`, and only takes the place of the one before when all of it is there. So nothing is lost when the disk is full or the C64 is switched off in between. The disk needs room for two saves.
+- With a 1541, saving takes about 5 seconds, or 15 for 4,000 bytes. Loading takes less than a second, or 9 for 4,000 bytes. The program waits meanwhile. The music goes on, but not evenly.
+- All sprites are hidden while the drive works, and come back after it.
+- `CLOSE` your own files on that drive first. Its command channel closes them all.
+- A full build makes a new D64, so saves from the game before are gone after it.
+
+### Saving on an EasyFlash
 
 - **Save when something is worth saving**, such as at the end of a level or when the player asks for it, and never in every frame. Flash memory wears out: each of its 64 KB blocks can be erased at least 100,000 times.
 - KickStudio makes that last. A save goes behind the one before, in turns in two blocks, and a block is only erased when it is full. With up to 58 bytes that is after 1,024 saves, and with 4,000 bytes after 16. Even with 4,000 bytes and a save every minute, it takes years of play without a break.

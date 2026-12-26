@@ -9,7 +9,7 @@ namespace KickStudio.Core.Basic;
 /// </summary>
 /// <param name="items">The variables, in the order they are saved.</param>
 /// <param name="program">The name of the program, so it doesn't load the saves of another one.</param>
-internal sealed class KsbSaves(IReadOnlyList<KsbVariable> items, string program)
+internal sealed partial class KsbSaves(IReadOnlyList<KsbVariable> items, string program)
 {
     /// <summary>The first of the banks with the saves.</summary>
     public const int FirstBank = 56;
@@ -52,15 +52,66 @@ internal sealed class KsbSaves(IReadOnlyList<KsbVariable> items, string program)
         }
     }
 
-    /// <summary>The routines. They stay below $8000, where the cartridge shows up.</summary>
+    private const string Walk = """
+        // Goes through the bytes of the variables: rt_a is the place of the next one. Carry set: that was the last.
+        rt_game_first:
+                ldx #0
+        rt_game_item:
+                stx rt_game_at
+                lda rt_game_low, x
+                sta rt_a
+                lda rt_game_high, x
+                sta rt_a + 1
+                lda rt_game_length_low, x
+                sta rt_b
+                lda rt_game_length_high, x
+                sta rt_b + 1
+                ldy #0
+                clc
+                rts
+        rt_game_next_byte:
+                inc rt_a
+                bne !+
+                inc rt_a + 1
+        !:      lda rt_b
+                bne !+
+                dec rt_b + 1
+        !:      dec rt_b
+                lda rt_b
+                ora rt_b + 1
+                clc
+                bne !+
+                ldx rt_game_at
+                inx
+                cpx #rt_game_high - rt_game_low
+                bcc rt_game_item
+        !:      rts
+        """;
+
+    /// <summary>Where the variables are and how long, and the number of the one that <see cref="Walk"/> is at.</summary>
+    private string Tables
+    {
+        get
+        {
+            // The two halves of the numbers in a short array are apart, but next to each other.
+            string Each(string half, Func<KsbVariable, string> value) => string.Join(", ", items.Select(v => half + value(v)));
+            static string Place(KsbVariable v) => v.IsSplit ? v.Label + "_lo" : v.Label;
+            static string Length(KsbVariable v) => string.Create(CultureInfo.InvariantCulture, $"{v.ItemSize * v.Count}");
+            return $"""
+                rt_game_low: .byte {Each("<", Place)}
+                rt_game_high: .byte {Each(">", Place)}
+                rt_game_length_low: .byte {Each("<", Length)}
+                rt_game_length_high: .byte {Each(">", Length)}
+                rt_game_at: .byte 0
+                """;
+        }
+    }
+
+    /// <summary>The routines for an EasyFlash. They stay below $8000, where the cartridge shows up.</summary>
     /// <param name="hasInterrupt">True when an interrupt can come that has to turn the cartridge off for itself.</param>
     /// <param name="saves">True when the program has SAVE GAME, and not only LOAD GAME.</param>
     public string Routines(bool hasInterrupt, bool saves)
     {
-        // The two halves of the numbers in a short array are apart, but next to each other.
-        var places = items.Select(v => v.IsSplit ? v.Label + "_lo" : v.Label).ToList();
-        string Each(Func<int, string> item) => string.Join(", ", items.Select((_, i) => item(i)));
-        string Length(int i, string half) => string.Create(CultureInfo.InvariantCulture, $"{half}{items[i].ItemSize * items[i].Count}");
         var code = $$"""
             // The saves are in the last banks of the cartridge, in two halves of 64 KB: the chip at $8000 and the one at $a000.
             // Each save has a slot. It begins with a number for this program, a checksum, and a number that counts the saves.
@@ -105,39 +156,7 @@ internal sealed class KsbSaves(IReadOnlyList<KsbVariable> items, string program)
                     sta $de02
                     rts
 
-            // Goes through the bytes of the variables: rt_a is the place of the next one. Carry set: that was the last.
-            rt_game_first:
-                    ldx #0
-            rt_game_item:
-                    stx rt_game_at
-                    lda rt_game_low, x
-                    sta rt_a
-                    lda rt_game_high, x
-                    sta rt_a + 1
-                    lda rt_game_length_low, x
-                    sta rt_b
-                    lda rt_game_length_high, x
-                    sta rt_b + 1
-                    ldy #0
-                    clc
-                    rts
-            rt_game_next_byte:
-                    inc rt_a
-                    bne !+
-                    inc rt_a + 1
-            !:      lda rt_b
-                    bne !+
-                    dec rt_b + 1
-            !:      dec rt_b
-                    lda rt_b
-                    ora rt_b + 1
-                    clc
-                    bne !+
-                    ldx rt_game_at
-                    inx
-                    cpx #{{items.Count}}
-                    bcc rt_game_item
-            !:      rts
+            {{Walk}}
 
             // Finds the last save. Carry clear: it is at rt_ptr in the bank rt_t. Carry set: there is none.
             rt_game_find:
@@ -267,11 +286,7 @@ internal sealed class KsbSaves(IReadOnlyList<KsbVariable> items, string program)
                     adc rt_r + 1
                     sta rt_r + 1
                     rts
-            rt_game_low: .byte {{Each(i => "<" + places[i])}}
-            rt_game_high: .byte {{Each(i => ">" + places[i])}}
-            rt_game_length_low: .byte {{Each(i => Length(i, "<"))}}
-            rt_game_length_high: .byte {{Each(i => Length(i, ">"))}}
-            rt_game_at: .byte 0             // the variable
+            {{Tables}}
             rt_game_side: .byte 0           // the half: $80 or $a0
             rt_game_number: .word 0         // the number of the save
             rt_game_found: .byte 0, 0, 0

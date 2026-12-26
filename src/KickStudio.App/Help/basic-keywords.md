@@ -393,7 +393,7 @@ A file has a number from 1 to 127 that you choose, and all commands use that num
 
 `OPEN` begins to use a file. For a disk file, take 2 to 14 as the channel. Behind the name goes `,S,W` to write a new file of texts and numbers, or nothing to read one. `@0:` in front of the name replaces a file that is there. `OPEN 15, 8, 15` opens the drive's command channel, which also tells what went wrong.
 
-Always `CLOSE` a file that you write, or its end is lost.
+Always `CLOSE` a file that you write, or its end is lost. Hide all sprites with `SPRITE OFF` and wait for a `VSYNC` before you use the disk drive: sprites take time that the C64 needs to talk to it, and the program can stop there for good. `SAVE GAME`, `LOAD GAME` and `LOAD PART` hide them by themselves.
 
 ```
 OPEN 1, 8, 2, "@0:SCORES,S,W"
@@ -435,7 +435,7 @@ Writes the memory from one address up to and including another to a file, for `L
 
 `SAVE GAME variable, ...`, `LOAD GAME variable, ...`
 
-Keep a few variables in the cartridge itself, for high scores or a game to go on with later. The project's output has to be a **CRT** with the type **EasyFlash**. The variables can be numbers of every type. `SCORES()` with empty parentheses is a whole array.
+Keep a few variables for high scores, or for a game to go on with later. With an **EasyFlash** cartridge as the project's output, they are in the cartridge itself. With every other output type, they are in a file on the disk. The variables can be numbers of every type. `SCORES()` with empty parentheses is a whole array.
 
 ```
 DIM LEVEL AS BYTE, SCORES(9) AS WORD
@@ -448,13 +448,13 @@ SAVE GAME LEVEL, SCORES()
 IF ST <> 0 THEN PRINT "NOT SAVED"
 ```
 
-- `ST` is 0 when it worked. After `LOAD GAME`, 64 means that there is no saved game yet, and the variables keep what they had. After `SAVE GAME`, 128 means that the cartridge couldn't be written.
+- `ST` is 0 when it worked. After `LOAD GAME`, 64 means that there is no saved game yet, and the variables keep what they had. After `SAVE GAME`, 128 means that it couldn't be written: the disk is full or write-protected, there is no disk, or the cartridge doesn't work. After `LOAD GAME`, 128 means that there is no drive or no disk, or that the disk is damaged. When the damage is inside the file, some variables may have changed.
 - There is one saved game. To have several, save arrays with one item for each.
 - Every `SAVE GAME` and `LOAD GAME` in the program needs the same variables in the same order. When a new version of your program has others, or other sizes, it doesn't load the old ones. Neither does it when the project's output name changes.
 - Text can't be saved. Put its characters in an array of `BYTE` with `ASC`, and make a text from them again with `CHR$`.
 - Up to 8,186 bytes can be saved. A `BYTE` takes 1, a `WORD` or `INTEGER` 2 and a decimal number 5.
 
-See [Saving on an EasyFlash](kickstudio-basic.md#saving-on-an-easyflash) for when to save and how long the cartridge lasts.
+See [Saved games](kickstudio-basic.md#saved-games) for when to save, on a [disk](kickstudio-basic.md#saving-on-a-disk) and on an [EasyFlash](kickstudio-basic.md#saving-on-an-easyflash).
 
 ## Graphics
 

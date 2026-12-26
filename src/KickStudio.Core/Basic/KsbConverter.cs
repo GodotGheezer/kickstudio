@@ -144,6 +144,11 @@ public sealed partial class KsbConverter
                     stx rt_stack
             """);
         start.Source(_partFiles.Start());
+        if (_saves is not null && !SavesToFlash)
+        {
+            start.Source(KsbSaves.DiskStart);
+        }
+
         var always = UsedIncludes(source).Except(_partFiles.Includes).ToList();
         if (always.Find(i => i.IsHigh) is { } high)
         {
@@ -246,7 +251,7 @@ public sealed partial class KsbConverter
                     .fill 36, 0
             rt_saved_end:
             """);
-        foreach (var part in _runtime.LowSource().Prepend(_saves?.Routines(_game.HasInterrupt, _hasSaveGame) ?? string.Empty).Prepend(_partFiles.Routines(_game)).Prepend(_game.Interrupt()).Where(p => p.Length > 0))
+        foreach (var part in _runtime.LowSource().Prepend(SaveRoutines()).Prepend(_partFiles.Routines(_game)).Prepend(_game.Interrupt()).Where(p => p.Length > 0))
         {
             start.Text(string.Empty);
             start.Source(part);
@@ -304,7 +309,7 @@ public sealed partial class KsbConverter
         // The show and draw macros only show as a call in the code, so their size is added.
         new KsbLayout(always, _partFiles, start, (program, program.EstimatedSize), (support, support.EstimatedSize + _macroSizes.Values.Sum()), Variables(), _runtime.HasText, _game.Scroll).Write(output);
         var converted = output.ToOutput();
-        return converted with { Lines = [.. converted.Lines.Select(_text.Place)], Files = _text.Paths, SavesGames = _hasSaveGame, Parts = _partFiles.Files, PartNames = [.. _parts.Select(p => p.Name.Name)] };
+        return converted with { Lines = [.. converted.Lines.Select(_text.Place)], Files = _text.Paths, SavesGames = _hasSaveGame && SavesToFlash, Parts = _partFiles.Files, PartNames = [.. _parts.Select(p => p.Name.Name)] };
     }
 
     private void WriteTexts(KsbCode code, int part)

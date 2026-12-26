@@ -69,6 +69,12 @@ internal sealed class KsbGame
     /// <summary>True when an interrupt can come while an EasyFlash is in the way of the program's memory.</summary>
     public bool InterruptsCartridge { get; set; }
 
+    /// <summary>True when the program saves games on a disk. Sprites are hidden meanwhile, as they take the time that the KERNAL needs.</summary>
+    public bool UsesDisk { get; set; }
+
+    /// <summary>True when the interrupt has to look at rt_sprites_hidden.</summary>
+    public bool HidesSprites => Sprites && UsesDisk;
+
     /// <summary>Whether the program needs the frame interrupt.</summary>
     public bool HasInterrupt => Sprites || Hits || Vsync || Sound || Scroll || Rasters.Any;
 
@@ -269,6 +275,7 @@ internal sealed class KsbGame
                             sta VIC_SPRITE_MULTICOLOR
                             lda rt_sprite_on
                     {(Bitmaps ? "        ldx rt_bitmap           // no sprites over a bitmap\n        beq !+\n        lda #0\n!:" : "")}
+                    {(HidesSprites ? "        ldx rt_sprites_hidden\n        beq !+\n        lda #0\n!:" : "")}
                             sta VIC_SPRITE_ENABLE
                     """);
             }
@@ -544,6 +551,7 @@ internal sealed class KsbGame
 
         Add(HasInterrupt, "rt_frame", 1);
         Add(HasInterrupt && InterruptsCartridge, "rt_cartridge", 1);
+        Add(HidesSprites, "rt_sprites_hidden", 1);
         Add(Parts, "rt_part", 1);
         Add(Parts, "rt_part_file", 1);
         Add(Parts, "rt_part_last", 1);

@@ -10,22 +10,20 @@ public sealed partial class KsbConverter
     private KsbSaves? _saves;
     private bool _hasSaveGame;
 
+    /// <summary>True for an EasyFlash, which has the saves itself. All other programs save to a disk.</summary>
+    private bool SavesToFlash => Storage == KsbPartStorage.EasyFlash;
+
+    private string SaveRoutines() =>
+        _saves is null ? string.Empty
+        : SavesToFlash ? _saves.Routines(_game.HasInterrupt, _hasSaveGame)
+        : _saves.DiskRoutines(_hasSaveGame, _runtime.HasOutput, _game.HidesSprites);
+
     private void WriteSaveGame(KsbSaveGame save)
     {
-        var word = save.Load ? "LOAD GAME" : "SAVE GAME";
         var variables = save.Items.Select(i => _names.BindSaved(i.Name, i.IsArray, save.Load)).OfType<KsbVariable>().ToList();
         if (_savedGame is null)
         {
             _savedGame = save;
-            if (_forExport)
-            {
-                _names.Error($"{word} needs the cartridge that KickStudio makes from a .ksb file, so this program can't be exported.", save.Span);
-            }
-            else if (_assets.PartStorage != KsbPartStorage.EasyFlash)
-            {
-                _names.Error($"{word} needs an EasyFlash cartridge. In Build > Project Options, choose CRT with the type EasyFlash. On a disk, OPEN and PRINT# can write a file instead.", save.Span);
-            }
-
             var size = KsbSaves.SizeOf(variables);
             if (size > KsbSaves.MostBytes)
             {
@@ -48,7 +46,8 @@ public sealed partial class KsbConverter
         }
 
         _hasSaveGame |= !save.Load;
-        _game.InterruptsCartridge = true;
+        _game.InterruptsCartridge |= SavesToFlash;
+        _game.UsesDisk = !SavesToFlash;
         _code.Add(save.Load ? "jsr rt_game_load" : "jsr rt_game_save");
     }
 }

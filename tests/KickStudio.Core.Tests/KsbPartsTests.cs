@@ -548,13 +548,20 @@ public sealed class KsbPartsTests : IDisposable
     }
 
     [Theory]
-    [InlineData(OutputFormat.D64, CartridgeType.EasyFlash)]
-    [InlineData(OutputFormat.Crt, CartridgeType.MagicDesk)]
-    public void SavedGamesNeedAnEasyFlash(OutputFormat format, CartridgeType cartridge)
+    [InlineData(OutputFormat.Prg, CartridgeType.EasyFlash, false)]
+    [InlineData(OutputFormat.D64, CartridgeType.EasyFlash, false)]
+    [InlineData(OutputFormat.Crt, CartridgeType.MagicDesk, false)]
+    [InlineData(OutputFormat.Crt, CartridgeType.EasyFlash, true)]
+    public void SavedGamesGoToADiskWithoutAnEasyFlash(OutputFormat format, CartridgeType cartridge, bool flash)
     {
         _project.Manifest.Target.Format = format;
         _project.Manifest.Target.Cartridge = cartridge;
-        Assert.Equal("SAVE GAME needs an EasyFlash cartridge. In Build > Project Options, choose CRT with the type EasyFlash. On a disk, OPEN and PRINT# can write a file instead.", Error("X = 1 : SAVE GAME X"));
+        var result = Convert("X = 1 : SAVE GAME X");
+        Assert.Empty(result.Diagnostics);
+        Assert.Equal(flash, result.Output!.SavesGames);
+        Assert.Equal(flash, result.Output.Text.Contains("SAVE_BANK", StringComparison.Ordinal));
+        Assert.Equal(!flash, result.Output.Text.Contains("SAVE_FILE", StringComparison.Ordinal));
+        Assert.Empty(KsbConverter.Convert("X = 1 : SAVE GAME X", _project.EntryPath, KsbAssets.Read(_project), forExport: true).Diagnostics);
     }
 
     [Fact]
@@ -636,6 +643,68 @@ public sealed class KsbPartsTests : IDisposable
         }
 
         File.WriteAllBytes(image, [.. crt]);
+    });
+
+    /// <summary>With sprites, music and raster lines, which all want the time that the KERNAL needs for the drive.</summary>
+    [Theory]
+    [InlineData(8)]
+    [InlineData(16)]
+    public async Task GamesCanBeSavedOnADisk(int sprites) => await Debug($"""
+        {(sprites > 8 ? $"DIM SPRITE({sprites - 1})" : "MUSIC MENU.GAME")}
+        DIM LEVEL AS BYTE, SCORES(9) AS WORD, MAP(400) AS WORD, LIVES AS INTEGER, I AS BYTE, N AS WORD, BAD AS WORD, FIRST AS BYTE
+        FOR I = 0 TO {sprites - 1} : SPRITE I, HERO.SHIP_BODY, 40 + (I AND 7) * 30, 90 + I * 6 : NEXT : VSYNC
+        POKE $D017, 255
+        ON RASTER 60 GOSUB look
+        ON RASTER 140 GOSUB look
+        LEVEL = 77 : LOAD GAME LEVEL, SCORES(), MAP(), SPEED, LIVES
+        FIRST = ST : IF LEVEL <> 77 THEN BAD = 1000
+        FOR I = 1 TO 3
+          LEVEL = I : LIVES = -I : SPEED = I + 0.5 : SCORES(9) = I * 1000 : MAP(0) = I : MAP(400) = I * 7
+          SAVE GAME LEVEL, SCORES(), MAP(), SPEED, LIVES
+          IF ST <> 0 THEN BAD = BAD OR 1
+          LEVEL = 0 : LIVES = 0 : SPEED = 0 : SCORES(9) = 0 : MAP(0) = 0 : MAP(400) = 0
+          LOAD GAME LEVEL, SCORES(), MAP(), SPEED, LIVES
+          IF ST <> 0 THEN BAD = BAD OR 2
+          IF LEVEL <> I OR LIVES + I <> 0 OR SPEED <> I + 0.5 THEN BAD = BAD OR 4
+          IF SCORES(9) <> I * 1000 OR MAP(0) <> I OR MAP(400) <> I * 7 THEN BAD = BAD OR 8
+        NEXT
+        VSYNC : VSYNC
+        BORDER 0
+        END
+        look:
+          N = N + 1
+          RETURN
+        """, OutputFormat.D64, [20], async (session, next, ct) =>
+    {
+        await next();
+        var labels = _project.Language.LoadDebugInfo(_project).Labels;
+        async Task<int> Byte(string name) => (await session.ReadMemoryAsync((ushort)labels.First(l => l.Name == name).Address, (ushort)labels.First(l => l.Name == name).Address, ct))[0];
+        Assert.Equal((0, 0, 64), (await Byte("var_bad"), await Byte("var_level") - 3, await Byte("var_first")));
+        Assert.True(await Byte("var_n") > 0);
+
+        // The sprites are back.
+        Assert.Equal(255, (await session.ReadMemoryAsync(0xd015, 0xd015, ct))[0]);
+    });
+
+    [Fact]
+    public async Task AFullDiskKeepsTheSaveBefore() => await Debug("""
+        DIM LEVEL AS BYTE, MAP(1500) AS WORD, FIRST AS BYTE, SECOND AS BYTE, THIRD AS BYTE
+        LEVEL = 1 : SAVE GAME LEVEL, MAP() : FIRST = ST
+        LEVEL = 2 : SAVE GAME LEVEL, MAP() : SECOND = ST
+        LOAD GAME LEVEL, MAP() : THIRD = ST
+        BORDER 0
+        """, OutputFormat.D64, [5], async (session, next, ct) =>
+    {
+        await next();
+        var labels = _project.Language.LoadDebugInfo(_project).Labels;
+        async Task<int> Byte(string name) => (await session.ReadMemoryAsync((ushort)labels.First(l => l.Name == name).Address, (ushort)labels.First(l => l.Name == name).Address, ct))[0];
+        Assert.Equal((0, 128, 0, 1), (await Byte("var_first"), await Byte("var_second"), await Byte("var_third"), await Byte("var_level")));
+    }, prepare: image =>
+    {
+        // Only track 1 has free blocks, enough for one save.
+        var disk = File.ReadAllBytes(image);
+        disk.AsSpan(0x16500 + 8, 34 * 4).Clear();
+        File.WriteAllBytes(image, disk);
     });
 
     private async Task Debug(string program, OutputFormat format, IEnumerable<int> breakpoints, Func<DebugSession, Func<Task<PauseInfo>>, CancellationToken, Task> check, CartridgeType cartridge = CartridgeType.MagicDesk, Action<string>? prepare = null)
