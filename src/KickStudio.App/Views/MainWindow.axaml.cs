@@ -637,7 +637,7 @@ public partial class MainWindow : Window
 
         try
         {
-            var result = KsbConverter.Convert(File.ReadAllText(_project.EntryPath), _project.EntryPath, KsbAssets.Read(_project), forExport: true);
+            var result = KsbConverter.Convert(_project, forExport: true);
             if (result.Output is not { } output)
             {
                 ApplyDiagnostics(result.Diagnostics);
@@ -960,7 +960,8 @@ public partial class MainWindow : Window
 
         var line = text.GetLineByOffset(start);
         var isBasic = language == ProjectLanguage.KickStudioBasic && !KsbCompletion.IsInAsmBlock(text, caret);
-        if (isBasic && KsbCompletion.IsInTextOrComment(text.GetText(line.Offset, start - line.Offset)))
+        var including = isBasic && _project is not null && KsbCompletion.IsIncludeLine(text.GetText(line.Offset, start - line.Offset));
+        if (isBasic && !including && KsbCompletion.IsInTextOrComment(text.GetText(line.Offset, start - line.Offset)))
         {
             return;
         }
@@ -978,12 +979,13 @@ public partial class MainWindow : Window
         }
 
         var importing = ImportLine().IsMatch(text.GetText(line.Offset, start - line.Offset));
-        if (prefix.Length < 2 && c != '.' && c != '#' && !importing)
+        if (prefix.Length < 2 && c != '.' && c != '#' && !importing && !including)
         {
             return;
         }
 
-        var items = (isBasic ? KsbCompletion.For(prefix, _project is null ? [] : RefreshAssetSymbols().BasicNames.Where(n => !n.IsPartOnly || KsbCompletion.IsPartLine(text.GetText(line.Offset, start - line.Offset))).Select(n => (n.Name, n.Description)))
+        var items = (including ? KsbCompletion.ForIncludes(prefix, _project!, _current!.Path)
+            : isBasic ? KsbCompletion.For(prefix, _project is null ? [] : RefreshAssetSymbols().BasicNames.Where(n => !n.IsPartOnly || KsbCompletion.IsPartLine(text.GetText(line.Offset, start - line.Offset))).Select(n => (n.Name, n.Description)))
             : _project is null
             ? KickAssCompletionData.For(prefix)
             : importing

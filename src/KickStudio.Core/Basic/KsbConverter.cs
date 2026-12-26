@@ -1,6 +1,7 @@
 using System.Globalization;
 using KickStudio.Core.Assets;
 using KickStudio.Core.Build;
+using KickStudio.Core.Projects;
 
 namespace KickStudio.Core.Basic;
 
@@ -10,8 +11,7 @@ public sealed partial class KsbConverter
     /// <summary>The first address the program can't use: the VIC-II, SID and CIA registers are here.</summary>
     public const int EndOfMemory = 0xd000;
 
-    private readonly string _path;
-    private readonly string[] _lines;
+    private readonly KsbProgramText _text;
     private readonly List<Diagnostic> _diagnostics;
     private readonly KsbCode _code = new();
     private readonly KsbRuntime _runtime = new();
@@ -37,13 +37,12 @@ public sealed partial class KsbConverter
     private readonly Dictionary<string, int> _macroSizes = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<int>> _tables = new(StringComparer.Ordinal);
 
-    private KsbConverter(KsbSource source, string text, string path, KsbAssets assets, List<Diagnostic> diagnostics)
+    private KsbConverter(KsbSource source, KsbProgramText text, KsbAssets assets, List<Diagnostic> diagnostics)
     {
-        _path = path;
-        _lines = text.Split('\n').Select(l => l.TrimEnd('\r')).ToArray();
+        _text = text;
         _diagnostics = diagnostics;
         _generator = new KsbGenerator(_code, _runtime);
-        _names = new KsbNames(source, path, diagnostics);
+        _names = new KsbNames(source, text, diagnostics);
         _assets = assets;
         _game = _names.Game;
     }
@@ -56,14 +55,26 @@ public sealed partial class KsbConverter
     /// <param name="path">Its file, for the diagnostics.</param>
     /// <param name="assets">The assets that commands can use.</param>
     /// <param name="forExport">True for a copy to go on working with, instead of a file in the build folder.</param>
-    public static Result Convert(string text, string path, KsbAssets? assets = null, bool forExport = false)
+    /// <param name="files">Gets the files that the program includes.</param>
+    public static Result Convert(string text, string path, KsbAssets? assets = null, bool forExport = false, KsbFiles? files = null)
     {
         var diagnostics = new List<Diagnostic>();
-        var source = KsbParser.Parse(text, path, diagnostics);
-        var converter = new KsbConverter(source, text, path, assets ?? KsbAssets.None, diagnostics) { _forExport = forExport };
+        var program = KsbProgramText.Read(text, path, files ?? KsbFiles.OnDisk, diagnostics);
+        var source = KsbParser.Parse(program, diagnostics);
+        var converter = new KsbConverter(source, program, assets ?? KsbAssets.None, diagnostics) { _forExport = forExport };
         converter.Write(source);
         var hasErrors = diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error);
-        return new Result(hasErrors ? null : converter.Assemble(source), [.. diagnostics.OrderBy(d => d.Line).ThenBy(d => d.Column)]);
+        return new Result(hasErrors ? null : converter.Assemble(source), [.. diagnostics.OrderBy(d => d.Line).ThenBy(d => d.Column).Select(program.Place)]);
+    }
+
+    /// <summary>Converts a project's program, with the files it includes.</summary>
+    /// <param name="project">The project.</param>
+    /// <param name="replacements">Unsaved editor text: original path to temporary file path.</param>
+    /// <param name="forExport">True for a copy to go on working with, instead of a file in the build folder.</param>
+    public static Result Convert(KickProject project, IReadOnlyDictionary<string, string>? replacements = null, bool forExport = false)
+    {
+        var path = project.EntryPath;
+        return Convert(File.ReadAllText(replacements?.GetValueOrDefault(path) ?? path), path, KsbAssets.Read(project), forExport, KsbFiles.Of(project, replacements));
     }
 
     private void Write(KsbSource source)
@@ -271,7 +282,7 @@ public sealed partial class KsbConverter
         }
 
         var output = new KsbCode();
-        output.Text($"// Made by KickStudio from {Path.GetFileName(_path)}.{(_forExport ? string.Empty : " Every build writes this file again.")}");
+        output.Text($"// Made by KickStudio from {Path.GetFileName(_text.Paths[0])}.{(_forExport ? string.Empty : " Every build writes this file again.")}");
         output.Text($"#import \"{HardwareSource.FileName}\"");
         output.Text(string.Empty);
         output.Source(KsbRuntime.ZeroPage);
@@ -292,7 +303,8 @@ public sealed partial class KsbConverter
         output.Text("BasicUpstart2(start)");
         // The show and draw macros only show as a call in the code, so their size is added.
         new KsbLayout(always, _partFiles, start, (program, program.EstimatedSize), (support, support.EstimatedSize + _macroSizes.Values.Sum()), Variables(), _runtime.HasText, _game.Scroll).Write(output);
-        return output.ToOutput() with { SavesGames = _hasSaveGame, Parts = _partFiles.Files, PartNames = [.. _parts.Select(p => p.Name.Name)] };
+        var converted = output.ToOutput();
+        return converted with { Lines = [.. converted.Lines.Select(_text.Place)], Files = _text.Paths, SavesGames = _hasSaveGame, Parts = _partFiles.Files, PartNames = [.. _parts.Select(p => p.Name.Name)] };
     }
 
     private void WriteTexts(KsbCode code, int part)
@@ -360,7 +372,7 @@ public sealed partial class KsbConverter
                     case KsbLabel label:
                         if (!_labels.TryAdd(label.Name, label.Span))
                         {
-                            _names.Error($"There is a {(char.IsAsciiDigit(label.Name[0]) ? "line" : "label")} {label.Name} already, on line {_labels[label.Name].Line} of the file.", label.Span);
+                            _names.Error($"There is a {(char.IsAsciiDigit(label.Name[0]) ? "line" : "label")} {label.Name} already, on {_text.Describe(_labels[label.Name].Line, label.Span.Line)}.", label.Span);
                         }
 
                         if (part is not null)
@@ -581,11 +593,16 @@ public sealed partial class KsbConverter
     private void Begin(int line)
     {
         _code.SourceLine = line;
-        if (line > _commentedLine && line <= _lines.Length)
+        if (line > _commentedLine && line <= _text.Lines.Count)
         {
-            _commentedLine = line;
             _code.Text(string.Empty);
-            _code.Text("        // " + _lines[line - 1].Trim());
+            if (_text.FileOf(line) is var file && file != _text.FileOf(Math.Max(1, _commentedLine)))
+            {
+                _code.Text($"        // ----- {Path.GetFileName(file)} -----");
+            }
+
+            _commentedLine = line;
+            _code.Text("        // " + _text.Lines[line - 1].Trim());
         }
     }
 

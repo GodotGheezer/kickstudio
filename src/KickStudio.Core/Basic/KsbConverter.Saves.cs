@@ -44,7 +44,7 @@ public sealed partial class KsbConverter
         }
         else if (!save.Items.Select(i => i.Name.Name).SequenceEqual(_savedGame.Items.Select(i => i.Name.Name)))
         {
-            _names.Error($"Every SAVE GAME and LOAD GAME needs the same variables in the same order. Line {_savedGame.Span.Line} has {string.Join(", ", _savedGame.Items.Select(i => i.Name.Name + (i.IsArray ? "()" : string.Empty)))}.", save.Span);
+            _names.Error($"Every SAVE GAME and LOAD GAME needs the same variables in the same order. L{_text.Describe(_savedGame.Span.Line, save.Span.Line)[1..]} has {string.Join(", ", _savedGame.Items.Select(i => i.Name.Name + (i.IsArray ? "()" : string.Empty)))}.", save.Span);
         }
 
         _hasSaveGame |= !save.Load;

@@ -4,7 +4,7 @@ Every word of KickStudio BASIC, with what goes behind it, what it does exactly, 
 
 In the descriptions, small words such as `number` stand for something you fill in. Square brackets mean that you can leave a piece out: `DRAW map [, row]`. Wherever a number goes, a calculation can go too, unless the description says that it has to be fixed. A fixed number is one that KickStudio knows when it builds the program, such as `40`, a `CONST`, or `SIZE * 2`.
 
-The keywords are in groups: [variables](#variables-and-values), [decisions and loops](#decisions-and-loops), [jumps](#jumps-and-subroutines), [the screen and the keyboard](#screen-and-keyboard), [data](#fixed-data), [numbers](#functions-for-numbers), [text](#functions-for-text), [memory](#memory-and-machine-code), [files](#files), [saved games](#saved-games), [graphics](#graphics), [sprites](#sprites), [sound](#sound), [time and controls](#time-and-controls) and [parts](#parts).
+The keywords are in groups: [variables](#variables-and-values), [decisions and loops](#decisions-and-loops), [jumps](#jumps-and-subroutines), [the screen and the keyboard](#screen-and-keyboard), [data](#fixed-data), [numbers](#functions-for-numbers), [text](#functions-for-text), [memory](#memory-and-machine-code), [files](#files), [saved games](#saved-games), [graphics](#graphics), [sprites](#sprites), [sound](#sound), [time and controls](#time-and-controls) [parts](#parts) and [programs of several files](#several-files).
 
 ## Variables and values
 
@@ -587,6 +587,44 @@ Puts assets in a file of their own that loads when the program needs it. `WOLF_*
 `LOAD PART name`
 
 Loads a part in place of the one before it. Nothing happens when it is in memory already.
+
+## Several files
+
+### INCLUDE
+
+`INCLUDE "file.ksb"`
+
+Puts another .ksb file in the program, as if its text were written at this line. A game can then have a file for the player, one for the enemies and one for the sounds:
+
+```
+play:
+  VSYNC
+  GOSUB move_player
+  GOSUB move_enemies
+  GOTO play
+
+INCLUDE "player.ksb"
+INCLUDE "enemies.ksb"
+```
+
+The file `player.ksb` then has the subroutine, with the names it needs:
+
+```
+CONST SPEED = 2
+DIM PLAYER_X AS WORD
+
+move_player:
+  IF JOY(2, RIGHT) THEN PLAYER_X = PLAYER_X + SPEED
+  RETURN
+```
+
+- The line can only have the `INCLUDE`, with a line number before it or a comment after it. It can't be in an `IF` line, because the files are put together before the program runs.
+- All files share their variables, arrays, constants, labels, functions and parts. Two files can't have a label with the same name.
+- The program runs from the top to the bottom, also through included files. Put files with subroutines after an `END`, or after a `GOTO` that goes back to the main loop as above, so that the program doesn't run into them. A file with only `CONST` and `DIM` lines can be at the top.
+- `DATA` lines are read in the order the files are included.
+- A file can include others. Each file is in the program once: another `INCLUDE` of the same file does nothing, so every file can include what it needs.
+- KickStudio looks in the folder of the file with the `INCLUDE`, then in the project folder and the library folders of **Build > Project Options**. A name can have a folder, such as `"lib/enemies.ksb"`.
+- For Kick Assembler source, use `#import "file.asm"` in an `ASM` block.
 
 ## Notes in the program
 

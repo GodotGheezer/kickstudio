@@ -64,12 +64,12 @@ public sealed class KickProject
     /// The same project with a generated Kick Assembler file as its entry. What the file imports is also looked for in the
     /// folder of the program it was made from. Not for saving.
     /// </summary>
-    internal KickProject WithGeneratedEntry(string path, IReadOnlyList<Basic.KsbPartFile>? parts = null, bool savesGames = false)
+    internal KickProject WithGeneratedEntry(string path, Basic.KsbOutput converted)
     {
         var manifest = ProjectManifest.FromJson(Manifest.ToJson());
         manifest.Entry = path;
-        manifest.LibraryDirectories.Insert(0, Path.GetDirectoryName(EntryPath)!);
-        return new KickProject(RootDirectory, manifest) { IsConverted = true, Parts = parts ?? [], SavesGames = savesGames };
+        manifest.LibraryDirectories.InsertRange(0, converted.Files.Prepend(EntryPath).Select(f => Path.GetDirectoryName(f)!).Distinct());
+        return new KickProject(RootDirectory, manifest) { IsConverted = true, Parts = converted.Parts, SavesGames = converted.SavesGames };
     }
 
     /// <summary>True when the entry was made from a program in another language, which then needs help to start from a cartridge.</summary>

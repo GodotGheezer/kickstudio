@@ -661,6 +661,13 @@ public class MainWindowTests
             Assert.Contains(TypeAndComplete(window, "\nPART A = HE"), d => d.Text == "HERO");
             window.Completion?.Close();
 
+            // The other .ksb files after INCLUDE, by their path from this one.
+            var folder = Path.GetDirectoryName(KickProject.Load(dir).EntryPath)!;
+            Directory.CreateDirectory(Path.Combine(folder, "lib"));
+            File.WriteAllText(Path.Combine(folder, "lib", "enemies.ksb"), string.Empty);
+            Assert.Equal("lib/enemies.ksb", Assert.Single(TypeAndComplete(window, "\nINCLUDE \"e")).Text);
+            window.Completion?.Close();
+
             // Nothing inside a text or a comment, and assembly code between ASM and END ASM.
             foreach (var c in "\nPRINT \"SPRITE\" ' SPRITE")
             {

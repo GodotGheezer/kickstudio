@@ -24,6 +24,13 @@ public sealed partial class KsbHelpTests : IDisposable
         ExampleProjectTests.Copy(Path.Combine(ExampleProjectTests.FindExamples(), "alien-dodge", "assets"), Path.Combine(_dir, "assets"));
         project.Manifest.Target.Format = OutputFormat.Crt;
         project.Manifest.Target.Cartridge = CartridgeType.EasyFlash;
+
+        // What the example for INCLUDE includes.
+        foreach (var (name, content) in new[] { ("player.ksb", "move_player: BORDER 1 : RETURN"), ("enemies.ksb", "move_enemies: BORDER 2 : RETURN") })
+        {
+            File.WriteAllText(Path.Combine(Path.GetDirectoryName(project.EntryPath)!, name), content);
+        }
+
         var text = Example().Matches(Page)[number].Groups["code"].Value;
         Assert.Empty(KsbConverter.Convert(text, project.EntryPath, KsbAssets.Read(project)).Diagnostics.Select(d => $"{d.Line}: {d.Message}\n{text}"));
     }

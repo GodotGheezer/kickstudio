@@ -415,6 +415,12 @@ wait_for_fire:
 - A part can have code without assets, and several blocks of code.
 - KickStudio doesn't know the size of macros and imports in an `ASM` block. Put blocks with those outside the parts.
 
+## Programs of several files
+
+`INCLUDE "enemies.ksb"` puts another .ksb file in the program at that line. The files share all variables, constants and labels, and each is in the program once.
+
+Choose **File > New File** to make one. The project still has one entry file, which includes the others. Mistakes show in the file they are in, breakpoints work in all of them, and renaming a file in KickStudio changes the `INCLUDE` lines too. See [INCLUDE](basic-keywords.md#include) for where to put the line.
+
 ## Assembly code
 
 Everything between `ASM` and `END ASM`, each on a line of its own, goes to Kick Assembler as it is:

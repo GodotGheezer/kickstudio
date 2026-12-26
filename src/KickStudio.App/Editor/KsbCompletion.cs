@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using AvaloniaEdit.Document;
 using KickStudio.Core.Basic;
+using KickStudio.Core.Projects;
 
 namespace KickStudio.App.Editor;
 
@@ -24,6 +25,7 @@ public static partial class KsbCompletion
         ("GET", "GET text\nThe key that is pressed, or empty text. GET#file, text reads one character of a file"),
         ("HIT", "HIT(sprite)\nTrue when the sprite touches another sprite. HIT(a, b) tells about two of them"),
         ("HITBG", "HITBG(sprite)\nTrue when the sprite touches the picture behind it"),
+        ("INCLUDE", "INCLUDE \"enemies.ksb\"\nPuts another .ksb file in the program at this line. Its variables, constants and labels are shared"),
         ("INPUT", "INPUT \"question\"; variable\nAsks for text or numbers. INPUT#file, variable reads a line of a file"),
         ("JOY", "JOY(port, direction)\nTrue while the joystick is held. The port is 1 or 2, the direction UP, DOWN, LEFT, RIGHT or FIRE"),
         ("LEFT$", "LEFT$(text, count)\nThe first characters of a text"),
@@ -67,6 +69,19 @@ public static partial class KsbCompletion
     /// <summary>True on a PART line, where names stand for whole sheets, charsets and songs too.</summary>
     public static bool IsPartLine(string lineBeforeCaret) => PartLine().IsMatch(lineBeforeCaret);
 
+    /// <summary>True right after the quote of an INCLUDE line, where a file name goes.</summary>
+    public static bool IsIncludeLine(string lineBeforeCaret) => IncludeLine().IsMatch(lineBeforeCaret);
+
+    /// <summary>The project's other .ksb files, by their path from the folder of the file that is open.</summary>
+    public static IEnumerable<KickAssCompletionData> ForIncludes(string prefix, KickProject project, string path)
+    {
+        var folder = Path.GetDirectoryName(path)!;
+        return ProjectFiles.KsbFiles(project)
+            .Where(f => !f.Equals(path, StringComparison.OrdinalIgnoreCase) && !f.Equals(project.EntryPath, StringComparison.OrdinalIgnoreCase))
+            .Where(f => Path.GetFileName(f).StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            .Select(f => new KickAssCompletionData(Path.GetRelativePath(folder, f).Replace('\\', '/'), "A KickStudio BASIC file in this project"));
+    }
+
     /// <summary>True inside a text or a comment, where nothing needs completing.</summary>
     public static bool IsInTextOrComment(string lineBeforeCaret) =>
         TextOrComment().IsMatch(Quoted().Replace(lineBeforeCaret, string.Empty));
@@ -88,6 +103,9 @@ public static partial class KsbCompletion
 
     [GeneratedRegex(@"^\s*PART\b.*=", RegexOptions.IgnoreCase)]
     private static partial Regex PartLine();
+
+    [GeneratedRegex(@"^\s*\d*\s*INCLUDE\s*""$", RegexOptions.IgnoreCase)]
+    private static partial Regex IncludeLine();
 
     [GeneratedRegex("\"[^\"]*\"")]
     private static partial Regex Quoted();

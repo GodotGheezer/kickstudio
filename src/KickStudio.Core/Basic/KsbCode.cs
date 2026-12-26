@@ -189,7 +189,11 @@ internal sealed class KsbCode
 /// <summary>Where a generated line came from.</summary>
 /// <param name="Line">The line in the .ksb file, or 0 when it belongs to none.</param>
 /// <param name="IsAssembly">True for a line of an ASM block, which is the same text at the same columns.</param>
-public readonly record struct KsbLineSource(int Line, bool IsAssembly);
+public readonly record struct KsbLineSource(int Line, bool IsAssembly)
+{
+    /// <summary>The included file it is in, or null for the program's own file.</summary>
+    public string? File { get; init; }
+}
 
 /// <param name="Text">Kick Assembler source.</param>
 /// <param name="Lines">The origin of each line of <paramref name="Text"/>.</param>
@@ -197,6 +201,9 @@ public sealed record KsbOutput(string Text, IReadOnlyList<KsbLineSource> Lines)
 {
     /// <summary>The files the program loads its parts from, which Kick Assembler writes.</summary>
     public IReadOnlyList<KsbPartFile> Parts { get; init; } = [];
+
+    /// <summary>The program's file and the ones it includes.</summary>
+    public IReadOnlyList<string> Files { get; init; } = [];
 
     /// <summary>True when the last banks of the cartridge have to stay free, because the program saves games there.</summary>
     public bool SavesGames { get; init; }
