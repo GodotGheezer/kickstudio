@@ -219,7 +219,7 @@ public sealed class KsbConverterTests
             </Block>
             </Segment>
             </C64debugger>
-            """).WithSourceLines(generated, source, [5, 5, 0, 6]);
+            """).WithSourceLines(generated, [new(source, 5), new(source, 5), null, new(source, 6)]);
 
         Assert.True(info.StepsByLine);
         Assert.Equal([0x0810, 0x081b], info.FindAddresses(source, 5));

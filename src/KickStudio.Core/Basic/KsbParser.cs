@@ -9,7 +9,7 @@ internal sealed partial class KsbParser
     /// <summary>Words that begin a statement or join its parts. They can't be names.</summary>
     public static readonly IReadOnlyList<string> StatementWords =
     [
-        "ASM", "CONST", "DATA", "DIM", "ELSE", "END", "ENDIF", "FOR", "GOSUB", "GOTO", "IF", "LET", "NEXT", "ON", "POKE", "PRINT",
+        "ASM", "CONST", "DATA", "DIM", "ELSE", "END", "ENDIF", "FOR", "GOSUB", "GOTO", "IF", "INCLUDE", "LET", "NEXT", "ON", "POKE", "PRINT",
         "READ", "REM", "RESTORE", "RETURN", "STEP", "STOP", "SYS", "THEN", "TO", "WAIT", "WEND", "WHILE", "AS",
         "AT", "BACKGROUND", "BORDER", "DRAW", "MUSIC", "OFF", "SCROLL", "SHOW", "SOUND", "SPRITE", "VSYNC",
         "CLOSE", "CLR", "CMD", "DEF", "FN", "GET", "INPUT", "LOAD", "OPEN", "PART", "RASTER", "RUN", "SAVE",
@@ -33,7 +33,7 @@ internal sealed partial class KsbParser
 
     private static readonly HashSet<string> Reserved = [.. StatementWords, .. TypeWords, .. OperatorWords, .. Functions, .. NotYet, .. Never];
 
-    private readonly string _path;
+    private readonly KsbProgramText _text;
     private readonly List<Diagnostic> _diagnostics;
     private readonly KsbSource _source = new();
     private readonly Stack<Frame> _frames = new();
@@ -42,9 +42,9 @@ internal sealed partial class KsbParser
     private int _line;
     private bool _wrongClose;
 
-    private KsbParser(string path, List<Diagnostic> diagnostics)
+    private KsbParser(KsbProgramText text, List<Diagnostic> diagnostics)
     {
-        _path = path;
+        _text = text;
         _diagnostics = diagnostics;
         _frames.Push(new Frame(null, _source.Statements));
     }
@@ -55,16 +55,10 @@ internal sealed partial class KsbParser
 
     private bool AtStatementEnd => AtEnd || Current.Is(":") || Current.Is("ELSE");
 
-    [GeneratedRegex(@"^\s*asm\s*('.*)?$", RegexOptions.IgnoreCase)]
-    private static partial Regex AsmLine();
-
-    [GeneratedRegex(@"^\s*end\s+asm\s*('.*)?$", RegexOptions.IgnoreCase)]
-    private static partial Regex EndAsmLine();
-
-    public static KsbSource Parse(string text, string path, List<Diagnostic> diagnostics)
+    public static KsbSource Parse(KsbProgramText text, List<Diagnostic> diagnostics)
     {
-        var parser = new KsbParser(path, diagnostics);
-        parser.Read(text.Split('\n').Select(l => l.TrimEnd('\r')).ToArray());
+        var parser = new KsbParser(text, diagnostics);
+        parser.Read([.. text.Lines]);
         return parser._source;
     }
 
@@ -73,9 +67,9 @@ internal sealed partial class KsbParser
         for (var n = 0; n < lines.Length; n++)
         {
             _line = n + 1;
-            if (AsmLine().IsMatch(lines[n]))
+            if (KsbProgramText.AsmLine().IsMatch(lines[n]))
             {
-                var end = Array.FindIndex(lines, n + 1, l => EndAsmLine().IsMatch(l));
+                var end = Array.FindIndex(lines, n + 1, l => KsbProgramText.EndAsmLine().IsMatch(l));
                 var span = LineSpan(lines[n]);
                 if (end < 0)
                 {
@@ -171,6 +165,9 @@ internal sealed partial class KsbParser
             case "DIM":
                 ReadDim();
                 break;
+            case "INCLUDE":
+                // The lines that are right have been replaced by the file already.
+                throw new KsbSyntaxException("INCLUDE needs a line of its own, with the name of a file in quotes, such as INCLUDE \"enemies.ksb\".", span);
             case "CONST":
                 do
                 {
@@ -503,7 +500,7 @@ internal sealed partial class KsbParser
     {
         if (_frames.Peek().Statement is { } outer)
         {
-            throw new KsbSyntaxException(outer is KsbPartCode ? $"The PART on line {outer.Span.Line} needs its END PART first." : $"The code of a part can't be inside a {_frames.Peek().Name}.", span);
+            throw new KsbSyntaxException(outer is KsbPartCode ? $"The PART on {_text.Describe(outer.Span.Line, _line)} needs its END PART first." : $"The code of a part can't be inside a {_frames.Peek().Name}.", span);
         }
 
         var code = new KsbPartCode(span, new KsbTarget(SpanOf(name), name.Text), []);
@@ -567,7 +564,7 @@ internal sealed partial class KsbParser
         return top.Statement is null || !_frames.Any(f => f.Name == opener)
             ? $"{word} without {opener}."
             : top.OneLine ? $"This {word} is inside a one-line IF, but its {opener} is outside. Use IF ... END IF around the whole loop, or GOTO."
-            : $"The {top.Name} on line {top.Statement.Span.Line} needs its {top.Closer} before this {word}.";
+            : $"The {top.Name} on {_text.Describe(top.Statement.Span.Line, _line)} needs its {top.Closer} before this {word}.";
     }
 
     private void ReadOn(KsbSpan span)
@@ -1018,7 +1015,7 @@ internal sealed partial class KsbParser
     private void Add(KsbStatement statement) => _frames.Peek().Body.Add(statement);
 
     private void Error(string message, KsbSpan span) =>
-        _diagnostics.Add(new Diagnostic(DiagnosticSeverity.Error, message, _path, span.Line, span.Column, span.Line, span.EndColumn));
+        _diagnostics.Add(new Diagnostic(DiagnosticSeverity.Error, message, _text.FileOf(span.Line), span.Line, span.Column, span.Line, span.EndColumn));
 
     /// <summary>An open block: the statement and the list its statements go into.</summary>
     private sealed class Frame(KsbStatement? statement, List<KsbStatement> body)

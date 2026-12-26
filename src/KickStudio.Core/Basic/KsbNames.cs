@@ -5,7 +5,7 @@ namespace KickStudio.Core.Basic;
 /// <summary>The variables and constants of a program. Turns expressions into <see cref="KsbValue"/>s and reports what is wrong with them.</summary>
 internal sealed partial class KsbNames
 {
-    private readonly string _path;
+    private readonly KsbProgramText _text;
     private readonly List<Diagnostic> _diagnostics;
     private readonly Dictionary<string, KsbVariable> _variables = new(StringComparer.Ordinal);
     private readonly Dictionary<string, KsbValue> _constants = new(StringComparer.Ordinal);
@@ -17,9 +17,9 @@ internal sealed partial class KsbNames
     // While the formula of DEF FN is read, the variable that stands for its value.
     private (string Name, KsbVariable Variable)? _parameter;
 
-    public KsbNames(KsbSource source, string path, List<Diagnostic> diagnostics)
+    public KsbNames(KsbSource source, KsbProgramText text, List<Diagnostic> diagnostics)
     {
-        _path = path;
+        _text = text;
         _diagnostics = diagnostics;
         foreach (var constant in source.Constants)
         {
@@ -785,5 +785,5 @@ internal sealed partial class KsbNames
     public void Warning(string message, KsbSpan span) => Report(DiagnosticSeverity.Warning, message, span);
 
     private void Report(DiagnosticSeverity severity, string message, KsbSpan span) =>
-        _diagnostics.Add(new Diagnostic(severity, message, _path, span.Line, span.Column, span.Line, span.EndColumn));
+        _diagnostics.Add(new Diagnostic(severity, message, _text.FileOf(span.Line), span.Line, span.Column, span.Line, span.EndColumn));
 }

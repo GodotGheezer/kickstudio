@@ -99,6 +99,14 @@ public static partial class ProjectFiles
     /// <summary>The project's source files, outside the build folder.</summary>
     public static IEnumerable<string> SourceFiles(KickProject project) => ProjectFilesWhere(project, IsSource);
 
+    /// <summary>The files that can import or include others: the source files, and programs in KickStudio BASIC.</summary>
+    private static IEnumerable<string> ImportingFiles(KickProject project) => ProjectFilesWhere(project, f => IsSource(f) || IsKsb(f));
+
+    /// <summary>The project's files in KickStudio BASIC, outside the build folder.</summary>
+    public static IEnumerable<string> KsbFiles(KickProject project) => ProjectFilesWhere(project, IsKsb);
+
+    private static bool IsKsb(string path) => Languages.ProjectLanguage.ForFile(path) == Languages.ProjectLanguage.KickStudioBasic;
+
     private static IEnumerable<string> ProjectFilesWhere(KickProject project, Func<string, bool> predicate)
     {
         var output = project.OutputDirectory + Path.DirectorySeparatorChar;
@@ -124,7 +132,7 @@ public static partial class ProjectFiles
             references.DiskFiles.AddRange(project.Manifest.Target.DiskFiles.Where(f => IsSongProgram(project, f, path)));
         }
 
-        foreach (var source in SourceFiles(project))
+        foreach (var source in ImportingFiles(project))
         {
             string text;
             try
@@ -142,7 +150,7 @@ public static partial class ProjectFiles
                 references.Imports.Add(new FileReference(source, imports));
             }
 
-            if (label is not null)
+            if (label is not null && IsSource(source))
             {
                 var uses = LabelRegex(label).Count(text);
                 if (uses > 0)
@@ -346,7 +354,7 @@ public static partial class ProjectFiles
 
         var labelRegex = newLabels.Count + newNames.Count > 0 ? CodeRegex([.. newNames.Keys], [.. newLabels.Keys]) : null;
         var newFileName = Path.GetFileName(newPath);
-        foreach (var source in SourceFiles(project))
+        foreach (var source in ImportingFiles(project))
         {
             var text = File.ReadAllText(source);
             var updated = text;
@@ -365,7 +373,7 @@ public static partial class ProjectFiles
                 updated = songInclude.Replace(updated, _ => newStem + ".song.asm");
             }
 
-            if (labelRegex is not null)
+            if (labelRegex is not null && IsSource(source))
             {
                 // All at once, so that a new label is not taken for another asset's old one.
                 updated = labelRegex.Replace(updated, m => (m.Groups["name"].Success ? newNames : newLabels)[m.Value]);
@@ -446,7 +454,7 @@ public static partial class ProjectFiles
         var folders = new List<string> { Path.GetDirectoryName(source) ?? project.RootDirectory, project.RootDirectory };
         folders.AddRange(project.Manifest.LibraryDirectories.Select(project.Resolve));
         var result = new List<Match>();
-        foreach (Match match in ImportRegex().Matches(text))
+        foreach (Match match in (IsKsb(source) ? KsbImportRegex() : ImportRegex()).Matches(text))
         {
             var written = match.Groups["path"].Value;
             foreach (var folder in folders)
@@ -481,6 +489,10 @@ public static partial class ProjectFiles
     /// <summary>#import "x", #importif COND "x", #include "x", .import source "x" (and binary, c64, text).</summary>
     [GeneratedRegex(@"(?:#import(?:if\b[^""\r\n]*)?|#include|\.import\s+\w+)\s*""(?<path>[^""\r\n]+)""", RegexOptions.IgnoreCase)]
     private static partial Regex ImportRegex();
+
+    /// <summary>INCLUDE "x" in KickStudio BASIC, and what its ASM blocks import.</summary>
+    [GeneratedRegex(@"(?:^[ \t]*\d*[ \t]*INCLUDE|#import(?:if\b[^""\r\n]*)?|\.import\s+\w+)\s*""(?<path>[^""\r\n]+)""", RegexOptions.IgnoreCase | RegexOptions.Multiline)]
+    private static partial Regex KsbImportRegex();
 
     /// <summary>
     /// A file's labels in code: the label itself (hero), labels that start with it (hero_walk) and the upper case

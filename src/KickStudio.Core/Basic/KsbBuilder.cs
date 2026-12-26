@@ -7,7 +7,7 @@ namespace KickStudio.Core.Basic;
 
 /// <summary>
 /// Builds a .ksb project: converts the program to Kick Assembler source in the build folder, has Kick Assembler build that,
-/// and brings its messages back to the lines of the .ksb file.
+/// and brings its messages back to the lines of the .ksb files.
 /// </summary>
 /// <param name="assembler">Builds the converted program.</param>
 public sealed class KsbBuilder(IProjectBuilder assembler) : IProjectBuilder
@@ -47,7 +47,7 @@ public sealed class KsbBuilder(IProjectBuilder assembler) : IProjectBuilder
             return Failed(new Diagnostic(DiagnosticSeverity.Error, $"The entry file {project.Manifest.Entry} was not found.", project.ManifestPath, 1, 1, 1, 1));
         }
 
-        var converted = KsbConverter.Convert(await File.ReadAllTextAsync(replacements?.GetValueOrDefault(path) ?? path, cancellationToken).ConfigureAwait(false), path, KsbAssets.Read(project));
+        var converted = await Task.Run(() => KsbConverter.Convert(project, replacements), cancellationToken).ConfigureAwait(false);
         if (converted.Output is not { } output)
         {
             return Failed([.. converted.Diagnostics]);
@@ -64,9 +64,9 @@ public sealed class KsbBuilder(IProjectBuilder assembler) : IProjectBuilder
         await File.WriteAllTextAsync(generated, output.Text, cancellationToken).ConfigureAwait(false);
 
         var result = await assembler.BuildAsync(
-            project.WithGeneratedEntry(generated, output.Parts, output.SavesGames),
+            project.WithGeneratedEntry(generated, output),
             mode,
-            replacements?.Where(r => !DebugInfo.SamePath(r.Key, path)).ToDictionary(),
+            replacements?.Where(r => !output.Files.Any(f => DebugInfo.SamePath(r.Key, f))).ToDictionary(),
             onOutputLine,
             cancellationToken).ConfigureAwait(false);
         return result with { Diagnostics = [.. converted.Diagnostics, .. result.Diagnostics.Select(d => ToSource(d, generated, path, output.Lines)).Distinct()] };
@@ -74,12 +74,12 @@ public sealed class KsbBuilder(IProjectBuilder assembler) : IProjectBuilder
         static BuildResult Failed(params IReadOnlyList<Diagnostic> diagnostics) => new(false, 1, string.Empty, diagnostics, null, TimeSpan.Zero);
     }
 
-    /// <summary>The debug information of the last build, by line of the .ksb file.</summary>
+    /// <summary>The debug information of the last build, by line of the .ksb files.</summary>
     public static DebugInfo LoadDebugInfo(KickProject project)
     {
         var info = DebugInfo.Load(project.DebugDumpPath);
-        return KsbConverter.Convert(File.ReadAllText(project.EntryPath), project.EntryPath, KsbAssets.Read(project)).Output is { } output
-            ? WithParts(info, output).WithSourceLines(GeneratedPath(project), project.EntryPath, [.. output.Lines.Select(l => l.Line)])
+        return KsbConverter.Convert(project).Output is { } output
+            ? WithParts(info, output).WithSourceLines(GeneratedPath(project), [.. output.Lines.Select(l => l.Line > 0 ? new SourceLocation(l.File ?? project.EntryPath, l.Line) : null)])
             : info;
     }
 
@@ -97,6 +97,7 @@ public sealed class KsbBuilder(IProjectBuilder assembler) : IProjectBuilder
         }
 
         var line = diagnostic.Line >= 1 && diagnostic.Line <= lines.Count ? lines[diagnostic.Line - 1] : default;
+        source = line.File ?? source;
         return line.IsAssembly
             ? diagnostic with { FilePath = source, Line = line.Line, EndLine = Math.Max(line.Line, line.Line + diagnostic.EndLine - diagnostic.Line) }
             : diagnostic with { FilePath = source, Line = Math.Max(1, line.Line), Column = 1, EndLine = Math.Max(1, line.Line), EndColumn = 1 };

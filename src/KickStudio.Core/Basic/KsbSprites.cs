@@ -206,6 +206,7 @@ internal sealed class KsbSprites(KsbGame game)
                     sta rt_sprites_ready
             !:
             {(game.Bitmaps ? "        lda rt_bitmap           // no sprites over a bitmap\n        beq !+\n        lda rt_sprites_end\n        sta rt_sprites_next\n        lda #0\n        sta VIC_SPRITE_ENABLE\n        jmp rt_next_line\n!:" : "")}
+            {(game.HidesSprites ? "        lda rt_sprites_hidden   // none while the disk drive works\n        beq !+\n        lda rt_sprites_end\n        sta rt_sprites_next\n        lda #0\n        sta VIC_SPRITE_ENABLE\n        jmp rt_next_line\n!:" : "")}
                     ldx rt_sprites_shown
                     ldy #0
             !:      cpx rt_sprites_end

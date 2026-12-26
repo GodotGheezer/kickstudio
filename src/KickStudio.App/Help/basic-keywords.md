@@ -4,7 +4,7 @@ Every word of KickStudio BASIC, with what goes behind it, what it does exactly, 
 
 In the descriptions, small words such as `number` stand for something you fill in. Square brackets mean that you can leave a piece out: `DRAW map [, row]`. Wherever a number goes, a calculation can go too, unless the description says that it has to be fixed. A fixed number is one that KickStudio knows when it builds the program, such as `40`, a `CONST`, or `SIZE * 2`.
 
-The keywords are in groups: [variables](#variables-and-values), [decisions and loops](#decisions-and-loops), [jumps](#jumps-and-subroutines), [the screen and the keyboard](#screen-and-keyboard), [data](#fixed-data), [numbers](#functions-for-numbers), [text](#functions-for-text), [memory](#memory-and-machine-code), [files](#files), [saved games](#saved-games), [graphics](#graphics), [sprites](#sprites), [sound](#sound), [time and controls](#time-and-controls) and [parts](#parts).
+The keywords are in groups: [variables](#variables-and-values), [decisions and loops](#decisions-and-loops), [jumps](#jumps-and-subroutines), [the screen and the keyboard](#screen-and-keyboard), [data](#fixed-data), [numbers](#functions-for-numbers), [text](#functions-for-text), [memory](#memory-and-machine-code), [files](#files), [saved games](#saved-games), [graphics](#graphics), [sprites](#sprites), [sound](#sound), [time and controls](#time-and-controls) [parts](#parts) and [programs of several files](#several-files).
 
 ## Variables and values
 
@@ -393,7 +393,7 @@ A file has a number from 1 to 127 that you choose, and all commands use that num
 
 `OPEN` begins to use a file. For a disk file, take 2 to 14 as the channel. Behind the name goes `,S,W` to write a new file of texts and numbers, or nothing to read one. `@0:` in front of the name replaces a file that is there. `OPEN 15, 8, 15` opens the drive's command channel, which also tells what went wrong.
 
-Always `CLOSE` a file that you write, or its end is lost.
+Always `CLOSE` a file that you write, or its end is lost. Hide all sprites with `SPRITE OFF` and wait for a `VSYNC` before you use the disk drive: sprites take time that the C64 needs to talk to it, and the program can stop there for good. `SAVE GAME`, `LOAD GAME` and `LOAD PART` hide them by themselves.
 
 ```
 OPEN 1, 8, 2, "@0:SCORES,S,W"
@@ -435,7 +435,7 @@ Writes the memory from one address up to and including another to a file, for `L
 
 `SAVE GAME variable, ...`, `LOAD GAME variable, ...`
 
-Keep a few variables in the cartridge itself, for high scores or a game to go on with later. The project's output has to be a **CRT** with the type **EasyFlash**. The variables can be numbers of every type. `SCORES()` with empty parentheses is a whole array.
+Keep a few variables for high scores, or for a game to go on with later. With an **EasyFlash** cartridge as the project's output, they are in the cartridge itself. With every other output type, they are in a file on the disk. The variables can be numbers of every type. `SCORES()` with empty parentheses is a whole array.
 
 ```
 DIM LEVEL AS BYTE, SCORES(9) AS WORD
@@ -448,13 +448,13 @@ SAVE GAME LEVEL, SCORES()
 IF ST <> 0 THEN PRINT "NOT SAVED"
 ```
 
-- `ST` is 0 when it worked. After `LOAD GAME`, 64 means that there is no saved game yet, and the variables keep what they had. After `SAVE GAME`, 128 means that the cartridge couldn't be written.
+- `ST` is 0 when it worked. After `LOAD GAME`, 64 means that there is no saved game yet, and the variables keep what they had. After `SAVE GAME`, 128 means that it couldn't be written: the disk is full or write-protected, there is no disk, or the cartridge doesn't work. After `LOAD GAME`, 128 means that there is no drive or no disk, or that the disk is damaged. When the damage is inside the file, some variables may have changed.
 - There is one saved game. To have several, save arrays with one item for each.
 - Every `SAVE GAME` and `LOAD GAME` in the program needs the same variables in the same order. When a new version of your program has others, or other sizes, it doesn't load the old ones. Neither does it when the project's output name changes.
 - Text can't be saved. Put its characters in an array of `BYTE` with `ASC`, and make a text from them again with `CHR$`.
 - Up to 8,186 bytes can be saved. A `BYTE` takes 1, a `WORD` or `INTEGER` 2 and a decimal number 5.
 
-See [Saving on an EasyFlash](kickstudio-basic.md#saving-on-an-easyflash) for when to save and how long the cartridge lasts.
+See [Saved games](kickstudio-basic.md#saved-games) for when to save, on a [disk](kickstudio-basic.md#saving-on-a-disk) and on an [EasyFlash](kickstudio-basic.md#saving-on-an-easyflash).
 
 ## Graphics
 
@@ -587,6 +587,44 @@ Puts assets in a file of their own that loads when the program needs it. `WOLF_*
 `LOAD PART name`
 
 Loads a part in place of the one before it. Nothing happens when it is in memory already.
+
+## Several files
+
+### INCLUDE
+
+`INCLUDE "file.ksb"`
+
+Puts another .ksb file in the program, as if its text were written at this line. A game can then have a file for the player, one for the enemies and one for the sounds:
+
+```
+play:
+  VSYNC
+  GOSUB move_player
+  GOSUB move_enemies
+  GOTO play
+
+INCLUDE "player.ksb"
+INCLUDE "enemies.ksb"
+```
+
+The file `player.ksb` then has the subroutine, with the names it needs:
+
+```
+CONST SPEED = 2
+DIM PLAYER_X AS WORD
+
+move_player:
+  IF JOY(2, RIGHT) THEN PLAYER_X = PLAYER_X + SPEED
+  RETURN
+```
+
+- The line can only have the `INCLUDE`, with a line number before it or a comment after it. It can't be in an `IF` line, because the files are put together before the program runs.
+- All files share their variables, arrays, constants, labels, functions and parts. Two files can't have a label with the same name.
+- The program runs from the top to the bottom, also through included files. Put files with subroutines after an `END`, or after a `GOTO` that goes back to the main loop as above, so that the program doesn't run into them. A file with only `CONST` and `DIM` lines can be at the top.
+- `DATA` lines are read in the order the files are included.
+- A file can include others. Each file is in the program once: another `INCLUDE` of the same file does nothing, so every file can include what it needs.
+- KickStudio looks in the folder of the file with the `INCLUDE`, then in the project folder and the library folders of **Build > Project Options**. A name can have a folder, such as `"lib/enemies.ksb"`.
+- For Kick Assembler source, use `#import "file.asm"` in an `ASM` block.
 
 ## Notes in the program
 

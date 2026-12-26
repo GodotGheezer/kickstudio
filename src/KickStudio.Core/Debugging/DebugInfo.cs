@@ -141,15 +141,14 @@ public sealed class DebugInfo
         new([.. Lines.Select(l => l with { Overlay = overlays.Blocks.GetValueOrDefault(l.Block) })], [.. Labels], [.. Breakpoints], [.. Watchpoints]) { StepsByLine = StepsByLine, Overlays = overlays };
 
     /// <summary>
-    /// The same information for a program that was generated from another file, by line of that file. Instructions in a row
+    /// The same information for a program that was generated from other files, by line of those files. Instructions in a row
     /// that belong to one line become one piece. Generated code that belongs to no line is left out.
     /// </summary>
     /// <param name="generated">The generated Kick Assembler file.</param>
-    /// <param name="source">The file it was made from.</param>
-    /// <param name="sourceLines">For each generated line, the line in <paramref name="source"/>, or 0.</param>
-    public DebugInfo WithSourceLines(string generated, string source, IReadOnlyList<int> sourceLines)
+    /// <param name="sourceLines">For each generated line, the line it was made from, or null.</param>
+    public DebugInfo WithSourceLines(string generated, IReadOnlyList<SourceLocation?> sourceLines)
     {
-        source = NormalizePath(source);
+        var paths = sourceLines.OfType<SourceLocation>().Select(l => l.File).Distinct().ToDictionary(f => f, NormalizePath);
         var lines = new List<LineMapping>();
         foreach (var line in _byAddress.OrderBy(l => l.Overlay))
         {
@@ -172,7 +171,7 @@ public sealed class DebugInfo
 
         SourceLocation? Move(SourceLocation location) =>
             !SamePath(location.File, generated) ? location
-            : location.Line >= 1 && location.Line <= sourceLines.Count && sourceLines[location.Line - 1] > 0 ? new SourceLocation(source, sourceLines[location.Line - 1])
+            : location.Line >= 1 && location.Line <= sourceLines.Count && sourceLines[location.Line - 1] is { } source ? source with { File = paths[source.File] }
             : null;
     }
 

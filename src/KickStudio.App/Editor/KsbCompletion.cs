@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using AvaloniaEdit.Document;
 using KickStudio.Core.Basic;
+using KickStudio.Core.Projects;
 
 namespace KickStudio.App.Editor;
 
@@ -24,11 +25,12 @@ public static partial class KsbCompletion
         ("GET", "GET text\nThe key that is pressed, or empty text. GET#file, text reads one character of a file"),
         ("HIT", "HIT(sprite)\nTrue when the sprite touches another sprite. HIT(a, b) tells about two of them"),
         ("HITBG", "HITBG(sprite)\nTrue when the sprite touches the picture behind it"),
+        ("INCLUDE", "INCLUDE \"enemies.ksb\"\nPuts another .ksb file in the program at this line. Its variables, constants and labels are shared"),
         ("INPUT", "INPUT \"question\"; variable\nAsks for text or numbers. INPUT#file, variable reads a line of a file"),
         ("JOY", "JOY(port, direction)\nTrue while the joystick is held. The port is 1 or 2, the direction UP, DOWN, LEFT, RIGHT or FIRE"),
         ("LEFT$", "LEFT$(text, count)\nThe first characters of a text"),
         ("LEN", "LEN(text)\nHow many characters a text has"),
-        ("LOAD", "LOAD name, 8, 1\nLoads data to the address it was saved from. Without the 1, it loads another program and runs it\nLOAD PART name loads a part made with PART\nLOAD GAME variable, array() gets a saved game back from an EasyFlash. ST is 0 when there was one"),
+        ("LOAD", "LOAD name, 8, 1\nLoads data to the address it was saved from. Without the 1, it loads another program and runs it\nLOAD PART name loads a part made with PART\nLOAD GAME variable, array() gets a saved game back from the disk or an EasyFlash. ST is 0 when there was one"),
         ("MID$", "MID$(text, first, count)\nCharacters from the middle of a text. The first character is number 1"),
         ("MUSIC", "MUSIC tune, or MUSIC OFF\nStarts a tune, or stops the music"),
         ("OPEN", "OPEN file, device, channel, name\nOpens a file. OPEN 1, 8, 2, \"SCORES,S,W\" writes one to a disk"),
@@ -38,7 +40,7 @@ public static partial class KsbCompletion
         ("RASTER", "ON RASTER line GOSUB label\nRuns a subroutine whenever the picture gets to a line, 16 to 249. ON RASTER OFF label stops it, and ON RASTER OFF stops them all"),
         ("RIGHT$", "RIGHT$(text, count)\nThe last characters of a text"),
         ("RND", "RND(1)\nA random decimal number from 0 up to 1"),
-        ("SAVE", "SAVE name, 8, first, last\nSaves the memory from one address to another\nSAVE GAME variable, array() keeps variables in an EasyFlash. ST is 0 when it worked"),
+        ("SAVE", "SAVE name, 8, first, last\nSaves the memory from one address to another\nSAVE GAME variable, array() keeps variables on the disk or in an EasyFlash. ST is 0 when it worked"),
         ("SCROLL", "SCROLL x, y\nMoves the map from DRAW, so that its pixel x, y is in the top left corner. The y is 0 without one"),
         ("SHOW", "SHOW picture\nShows a PETSCII screen or a bitmap"),
         ("SOUND", "SOUND effect\nPlays a sound effect. SOUND effect ON holds it until SOUND effect OFF"),
@@ -67,6 +69,19 @@ public static partial class KsbCompletion
     /// <summary>True on a PART line, where names stand for whole sheets, charsets and songs too.</summary>
     public static bool IsPartLine(string lineBeforeCaret) => PartLine().IsMatch(lineBeforeCaret);
 
+    /// <summary>True right after the quote of an INCLUDE line, where a file name goes.</summary>
+    public static bool IsIncludeLine(string lineBeforeCaret) => IncludeLine().IsMatch(lineBeforeCaret);
+
+    /// <summary>The project's other .ksb files, by their path from the folder of the file that is open.</summary>
+    public static IEnumerable<KickAssCompletionData> ForIncludes(string prefix, KickProject project, string path)
+    {
+        var folder = Path.GetDirectoryName(path)!;
+        return ProjectFiles.KsbFiles(project)
+            .Where(f => !f.Equals(path, StringComparison.OrdinalIgnoreCase) && !f.Equals(project.EntryPath, StringComparison.OrdinalIgnoreCase))
+            .Where(f => Path.GetFileName(f).StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            .Select(f => new KickAssCompletionData(Path.GetRelativePath(folder, f).Replace('\\', '/'), "A KickStudio BASIC file in this project"));
+    }
+
     /// <summary>True inside a text or a comment, where nothing needs completing.</summary>
     public static bool IsInTextOrComment(string lineBeforeCaret) =>
         TextOrComment().IsMatch(Quoted().Replace(lineBeforeCaret, string.Empty));
@@ -88,6 +103,9 @@ public static partial class KsbCompletion
 
     [GeneratedRegex(@"^\s*PART\b.*=", RegexOptions.IgnoreCase)]
     private static partial Regex PartLine();
+
+    [GeneratedRegex(@"^\s*\d*\s*INCLUDE\s*""$", RegexOptions.IgnoreCase)]
+    private static partial Regex IncludeLine();
 
     [GeneratedRegex("\"[^\"]*\"")]
     private static partial Regex Quoted();
