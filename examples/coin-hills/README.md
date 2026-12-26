@@ -22,4 +22,4 @@ It runs at the full frame rate on PAL and NTSC. Now and then it misses a single 
 | `assets/music.song.json` | Tracker | `MUSIC HILLS` |
 | `assets/effects.sound.json` | Sound effects | `SOUND COIN`, `JUMP`, `STOMP`, `OUCH` and `WIN` |
 
-The tune and the sounds come from **Generate** in their editors.
+The sounds come from **Generate** in the sound effects editor. The tune was written for the game, note by note.
