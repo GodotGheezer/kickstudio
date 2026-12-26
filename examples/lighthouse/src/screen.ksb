@@ -1,0 +1,135 @@
+' The picture at the top, the text below it, and the keyboard.
+'
+' The picture takes 14 rows. In the empty row below it, ON RASTER switches the C64 from the bitmap to its text screen, and at
+' the bottom of the screen back again. So PRINT works below a picture, which has its own memory. The last row stays empty,
+' because the switch back is in the middle of it.
+
+CONST NAME_ROW = 15, FIRST_ROW = 16, LAST_ROW = 21, INPUT_ROW = 23
+CONST WIDTH = 39                 ' a full row of 40 would move the cursor down by itself
+CONST BLANK$ = "                                       "
+
+DIM P AS BYTE, SHOWN AS BYTE     ' the place to show, and the picture that is on the screen: 0 is none
+DIM ROW AS BYTE, COLUMN AS BYTE
+DIM FIRST AS BYTE, J AS BYTE, CODE AS BYTE, CAPITAL AS BYTE, CURSOR AS BYTE
+
+GOTO after_screen
+
+open_screen:
+  GOSUB hide_picture
+  BORDER 0 : BACKGROUND 0
+  PRINT CHR$(14); CHR$(8); "{light gray}{clr}";   ' small letters, and the Commodore key can't change that
+  FOR J = 0 TO 39 : POKE $07C0 + J, 0 : POKE $DBC0 + J, 0 : NEXT       ' the last row: see picture_mode
+  RETURN
+
+' Shows the picture of place P, unless it is on the screen already. The rows of text stay while it loads.
+show_picture:
+  IF SHOWN = P THEN RETURN
+  GOSUB hide_picture
+  ON P GOSUB show_beach, show_path, show_cottage, show_cave, show_yard, show_hall, show_lamp, show_title
+  SHOWN = P
+  ON RASTER 249 GOSUB picture_mode
+  ON RASTER 167 GOSUB text_mode
+  RETURN
+
+show_beach:   SHOW BEACH : RETURN
+show_path:    SHOW PATH : RETURN
+show_cottage: SHOW COTTAGE : RETURN
+show_cave:    SHOW CAVE : RETURN
+show_yard:    SHOW YARD : RETURN
+show_hall:    SHOW HALL : RETURN
+show_lamp:    SHOW LAMP : RETURN
+show_title:   SHOW TITLE : RETURN
+
+' Leaves the top of the screen black.
+hide_picture:
+  ON RASTER OFF
+  VSYNC : VSYNC
+  GOSUB text_mode
+  SHOWN = 0
+  RETURN
+
+' The VIC-II reads the bitmap at $e000 and its colors at $d000. It changes in the middle of the last row, and for a moment it
+' takes the characters of that row for colors. They are all 0, which is black, so nobody sees it.
+picture_mode:
+  POKE $DD00, PEEK($DD00) AND $FC : POKE $D018, $48 : POKE $D016, $18 : POKE $D011, $3B
+  RETURN
+
+' The VIC-II reads the text at $0400 and the C64's own small letters.
+text_mode:
+  POKE $D011, $1B : POKE $DD00, PEEK($DD00) OR 3 : POKE $D018, $17 : POKE $D016, $08
+  RETURN
+
+' Prints the name of a place, in S$, and the number of moves.
+print_name:
+  PRINT AT 0, NAME_ROW; BLANK$;
+  PRINT "{yellow}";
+  ROW = NAME_ROW : COLUMN = 0 : CAPITAL = 1
+  GOSUB say
+  GOSUB print_moves
+  ROW = FIRST_ROW : COLUMN = 0
+  RETURN
+
+print_moves:
+  IF MOVES > 0 THEN PRINT AT 29, NAME_ROW; "{gray}{shift-m}oves:"; MOVES;
+  PRINT "{light gray}";
+  RETURN
+
+clear_text:
+  FOR ROW = FIRST_ROW TO INPUT_ROW : PRINT AT 0, ROW; BLANK$; : NEXT
+  ROW = FIRST_ROW : COLUMN = 0
+  RETURN
+
+next_line:
+  IF COLUMN > 0 THEN ROW = ROW + 1 : COLUMN = 0
+  RETURN
+
+' Prints S$ behind the text before it. Words go to the next row when they don't fit, and sentences get a capital.
+say:
+  S$ = S$ + " "
+  FIRST = 1 : CAPITAL = 1
+  FOR J = 1 TO LEN(S$)
+    IF MID$(S$, J, 1) = " " THEN W$ = MID$(S$, FIRST, J - FIRST) : FIRST = J + 1 : GOSUB say_word
+  NEXT
+  RETURN
+
+say_word:
+  IF COLUMN + LEN(W$) > WIDTH THEN ROW = ROW + 1 : COLUMN = 0
+  IF ROW > LAST_ROW AND ROW < INPUT_ROW THEN GOSUB more
+  LAST$ = RIGHT$(W$, 1)
+  CODE = ASC(W$)
+  IF CAPITAL AND CODE >= ASC("A") AND CODE <= ASC("Z") THEN W$ = CHR$(CODE + 128) + MID$(W$, 2)
+  PRINT AT COLUMN, ROW; W$;
+  COLUMN = COLUMN + LEN(W$) + 1
+  CAPITAL = 0
+  IF LAST$ = "." OR LAST$ = "!" OR LAST$ = "?" THEN CAPITAL = 1
+  RETURN
+
+' The text is full: waits for a key and begins at its top again.
+more:
+  PRINT AT 0, INPUT_ROW; "{gray}{shift-p}ress a key for more{light gray}";
+  KEEP$ = K$ : GOSUB wait_key : K$ = KEEP$
+  GOSUB clear_text
+  RETURN
+
+' Waits for a key and puts it in K$. Letters come as if they were typed without SHIFT.
+wait_key:
+  GET K$ : IF K$ = "" THEN VSYNC : GOTO wait_key
+  CODE = ASC(K$)
+  IF CODE >= 193 AND CODE <= 218 THEN K$ = CHR$(CODE - 128)
+  RETURN
+
+' Reads a line into LINE$. INPUT would let the cursor walk all over the screen, so this takes the keys one by one.
+read_line:
+  LINE$ = ""
+  PRINT "{white}";
+  type:
+    PRINT AT 0, INPUT_ROW; "> "; LINE$; "{rvs on} {rvs off} ";
+    GOSUB wait_key
+    CODE = ASC(K$)
+    IF CODE = 20 AND LEN(LINE$) > 0 THEN LINE$ = LEFT$(LINE$, LEN(LINE$) - 1)
+    IF CODE >= 32 AND CODE <= 90 AND LEN(LINE$) < 34 THEN LINE$ = LINE$ + K$
+    IF CODE <> 13 THEN GOTO type
+  PRINT "{light gray}";
+  RETURN
+
+after_screen:

@@ -1,0 +1,110 @@
+' The places: what they look like and where you can go.
+
+' Where each place leads: north, south, east, west, up, down, in and out. 0 is nowhere.
+DIM EXITS(7, 7) AS BYTE
+
+exit_data:
+  DATA 2, 0, 0, 4, 2, 0, 4, 0          ' the beach
+  DATA 5, 1, 3, 0, 5, 1, 3, 0          ' the path
+  DATA 0, 0, 0, 2, 0, 0, 0, 2          ' the cottage
+  DATA 0, 0, 1, 0, 0, 0, 0, 1          ' the cave
+  DATA 6, 2, 0, 0, 0, 2, 6, 0          ' the yard
+  DATA 0, 5, 0, 0, 7, 0, 0, 5          ' the hall
+  DATA 0, 0, 0, 0, 0, 6, 0, 6          ' the lamp room
+
+read_exits:
+  RESTORE exit_data
+  FOR P = 1 TO 7
+    FOR I = 0 TO 7 : READ NUMBER : EXITS(P, I) = NUMBER : NEXT
+  NEXT
+  RETURN
+
+' Whether it is too dark to see: DARK is 1 in the cave without a burning lantern.
+check_light:
+  DARK = 0
+  IF PLACE <> CAVE_PLACE THEN RETURN
+  DARK = 1
+  P = WHERE(LANTERN - FIRST_THING)
+  IF DONE(LANTERN_LIT) AND (P = CARRIED OR P = CAVE_PLACE) THEN DARK = 0
+  RETURN
+
+' Shows the place where the player is, with everything in it.
+enter_place:
+  GOSUB clear_text
+  GOSUB check_light
+  IF DARK THEN
+    GOSUB hide_picture
+    S$ = "Darkness" : GOSUB print_name
+    S$ = "It is too dark to see anything here. You hear water drip into water. The way out is east." : GOSUB say
+    RETURN
+  END IF
+  P = PLACE
+  GOSUB show_picture
+  ON PLACE GOSUB at_beach, at_path, at_cottage, at_cave, at_yard, at_hall, at_lamp
+  GOSUB list_things
+  RETURN
+
+at_beach:
+  S$ = "The beach" : GOSUB print_name
+  S$ = "Your boat lies on the sand. A steep path goes up the cliff to the north. To the west is the mouth of a cave." : GOSUB say
+  RETURN
+
+at_path:
+  S$ = "The cliff path" : GOSUB print_name
+  S$ = "The wind pulls at the grass. The path goes north to the lighthouse and south to the beach. A cottage is to the east. There is a sign." : GOSUB say
+  RETURN
+
+at_cottage:
+  S$ = "The cottage" : GOSUB print_name
+  S$ = "The keeper's room. A fire burns, but nobody is here. There is a table, and a wall of books. The door is west." : GOSUB say
+  RETURN
+
+at_cave:
+  S$ = "The cave" : GOSUB print_name
+  S$ = "Your light dances on the wet walls and on a pool that the tide left behind. The way out is east." : GOSUB say
+  RETURN
+
+at_yard:
+  S$ = "The lighthouse yard" : GOSUB print_name
+  S$ = "The tower stands dark against the clouds. Its door is north. There is an old well, and the path goes south." : GOSUB say
+  IF DONE(DOOR_OPEN) THEN S$ = "The door is open." : GOSUB say
+  RETURN
+
+at_hall:
+  S$ = "The foot of the stairs" : GOSUB print_name
+  S$ = "Stairs wind up along the wall. In a case are the wheels of the clockwork that turns the light. The door is south." : GOSUB say
+  IF DONE(CLOCKWORK_RUNS) THEN S$ = "The clockwork is running." : GOSUB say
+  RETURN
+
+at_lamp:
+  S$ = "The lamp room" : GOSUB print_name
+  S$ = "Glass all around you, and black sea behind it. In the middle is the great lamp, with its oil tank beside it. The stairs go down." : GOSUB say
+  IF DONE(LAMP_LIT) THEN S$ = "The lamp burns." : GOSUB say
+  RETURN
+
+' Names the things that lie here.
+list_things:
+  LIST_PLACE = PLACE
+  GOSUB next_line
+  T$ = "You see "
+  GOSUB join_things
+  IF FOUND > 0 THEN S$ = T$ + "." : GOSUB say
+  RETURN
+
+' Puts the names of the things in LIST_PLACE behind T$.
+DIM LIST_PLACE AS BYTE, FOUND AS BYTE, DARK AS BYTE
+join_things:
+  FOUND = 0
+  FOR I = 0 TO LAST_THING - FIRST_THING
+    IF WHERE(I) = LIST_PLACE THEN
+      IF FOUND > 0 THEN T$ = T$ + ", "
+      T$ = T$ + THING$(I)
+      IF I = 0 AND DONE(LANTERN_LIT) THEN T$ = T$ + " (burning)"
+      FOUND = FOUND + 1
+    END IF
+  NEXT
+  RETURN
+
+DIM THING$(5)
+thing_data:
+  DATA a lantern, a letter, a rope, a brass key, a can of oil, a handle

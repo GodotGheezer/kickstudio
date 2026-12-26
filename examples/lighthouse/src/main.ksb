@@ -1,0 +1,116 @@
+' Lighthouse, a small text adventure in KickStudio BASIC.
+'
+' You type what to do in one or two words, such as "north" or "take rope". This file has the main loop and understands what
+' was typed. The others:
+'   things.ksb   what can be carried, and the state of the game
+'   screen.ksb   the picture at the top, the text below it, and the keyboard
+'   places.ksb   the places, with their pictures
+'   actions.ksb  what each command does
+
+INCLUDE "things.ksb"
+INCLUDE "screen.ksb"
+
+' Every picture is in a part of its own, because eight of them don't fit in memory together.
+PART PIC_TITLE = TITLE
+PART PIC_BEACH = BEACH
+PART PIC_PATH = PATH
+PART PIC_COTTAGE = COTTAGE
+PART PIC_CAVE = CAVE
+PART PIC_YARD = YARD
+PART PIC_HALL = HALL
+PART PIC_LAMP = LAMP
+
+DIM VERB AS BYTE, NOUN AS BYTE, NUMBER AS BYTE, I AS BYTE
+DIM WORD_START AS BYTE
+
+title:
+  GOSUB open_screen
+  P = TITLE_PLACE : GOSUB show_picture
+  MUSIC STORMY
+  GOSUB clear_text
+  S$ = "The Lighthouse" : GOSUB print_name
+  S$ = "Tonight the light on the island went out, and a ship is due before dawn. You have rowed over to see what is wrong." : GOSUB say
+  GOSUB next_line
+  S$ = "Press {shift-n} for a new game, or {shift-l} to load the saved one." : GOSUB say
+choose:
+  GOSUB wait_key
+  GOSUB new_game
+  IF K$ = "N" THEN GOSUB enter_place : GOTO play
+  IF K$ <> "L" THEN GOTO choose
+  GOSUB load_game
+  IF LOADED = 0 THEN S$ = "Press {shift-n} for a new game." : GOSUB say : GOTO choose
+
+play:
+  GOSUB read_line
+  IF LINE$ = "" THEN GOTO play
+  GOSUB understand
+  GOSUB clear_text
+  IF VERB = 0 THEN GOSUB not_understood : GOTO play
+  GOSUB do_it
+  IF OVER THEN GOTO the_end
+  GOTO play
+
+the_end:
+  GOSUB next_line
+  S$ = "Press a key to play again." : GOSUB say
+  GOSUB wait_key
+  RUN
+
+' Finds the first command and the first thing in LINE$. It passes over words it doesn't know, so "tie the rope to the well"
+' is the same as "tie rope".
+understand:
+  VERB = 0 : NOUN = 0
+  LINE$ = LINE$ + " "
+  WORD_START = 1
+  FOR I = 1 TO LEN(LINE$)
+    IF MID$(LINE$, I, 1) = " " THEN
+      WORD$ = MID$(LINE$, WORD_START, I - WORD_START)
+      WORD_START = I + 1
+      IF WORD$ <> "" THEN GOSUB find_word
+    END IF
+  NEXT
+  ' A thing or a direction can also be all there is.
+  IF VERB = 0 AND NOUN >= NORTH AND NOUN <= OUTSIDE THEN VERB = GO
+  RETURN
+
+' The first 6 letters of a word are enough. Numbers below 50 are commands, and the others are things and directions. The words
+' are in quotes because DATA would take one like ROPE, which is also a constant, as its number.
+find_word:
+  WORD$ = LEFT$(WORD$, 6)
+  RESTORE words
+  look_up:
+    READ KNOWN$, NUMBER
+    IF NUMBER = 0 THEN RETURN
+    IF KNOWN$ <> WORD$ THEN GOTO look_up
+  IF NUMBER < 50 THEN
+    IF VERB = 0 THEN VERB = NUMBER
+  ELSE
+    IF NOUN = 0 THEN NOUN = NUMBER
+  END IF
+  RETURN
+
+not_understood:
+  S$ = "You can't do that here. Type HELP to see what you can type." : GOSUB say
+  RETURN
+
+words:
+  DATA "GO", 1, "WALK", 1, "CLIMB", 1, "ENTER", 1, "LOOK", 2, "L", 2, "EXAMIN", 3, "X", 3, "READ", 3, "SEARCH", 3
+  DATA "TAKE", 4, "GET", 4, "DROP", 5, "INVENT", 6, "I", 6, "LIGHT", 7, "TIE", 8, "LOWER", 8, "THROW", 8
+  DATA "OPEN", 9, "UNLOCK", 9, "WIND", 10, "TURN", 10, "FILL", 11, "POUR", 11, "USE", 12, "PUT", 12, "SAVE", 13
+  DATA "LOAD", 14, "HELP", 15, "MUSIC", 16, "QUIT", 17, "WAIT", 18, "Z", 18
+  DATA "N", NORTH, "NORTH", NORTH, "S", SOUTH, "SOUTH", SOUTH, "E", EAST, "EAST", EAST, "W", WEST, "WEST", WEST
+  DATA "U", UPWARD, "UP", UPWARD, "UPSTAI", UPWARD, "D", DOWNWARD, "DOWN", DOWNWARD, "DOWNST", DOWNWARD
+  DATA "IN", INSIDE, "INSIDE", INSIDE, "OUT", OUTSIDE, "OUTSID", OUTSIDE
+  DATA "LANTER", LANTERN, "LETTER", LETTER, "NOTE", LETTER, "ROPE", ROPE, "KEY", KEY, "OIL", OIL, "CAN", OIL
+  DATA "HANDLE", HANDLE, "CRANK", HANDLE
+  DATA "BOAT", BOAT, "POOL", POOL, "WATER", POOL, "WELL", WELL, "DOOR", DOOR
+  DATA "CLOCKW", CLOCKWORK, "GEARS", CLOCKWORK, "WHEELS", CLOCKWORK, "WEIGHT", CLOCKWORK
+  DATA "LAMP", BIG_LAMP, "LENS", BIG_LAMP, "TANK", BIG_LAMP, "JUG", JUG
+  DATA "BOOKS", BOOKS, "BOOK", BOOKS, "SHELF", BOOKS, "SHELVE", BOOKS, "FIRE", HEARTH, "HEARTH", HEARTH
+  DATA "SIGN", SIGN, "SHIP", OCEAN, "SEA", OCEAN, "WINDOW", WINDOW, "CLOCK", CLOCK
+  DATA "TOWER", TOWER, "LIGHTH", TOWER, "STAIRS", STAIRS, "CAVE", CAVERN, "COTTAG", HOUSE, "TABLE", TABLE
+  DATA "PATH", TRAIL
+  DATA "END", 0
+
+INCLUDE "places.ksb"
+INCLUDE "actions.ksb"

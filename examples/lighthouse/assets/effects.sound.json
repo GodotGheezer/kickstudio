@@ -1,0 +1,345 @@
+{
+  "formatVersion": 1,
+  "effects": [
+    {
+      "name": "take",
+      "instrument": {
+        "name": "take",
+        "attackDecay": 6,
+        "sustainRelease": 185,
+        "wave": [
+          {
+            "wave": "triangle",
+            "note": 7,
+            "absolute": false
+          },
+          {
+            "wave": "triangle",
+            "note": 7,
+            "absolute": false
+          },
+          {
+            "wave": "triangle",
+            "note": 7,
+            "absolute": false
+          },
+          {
+            "wave": "triangle",
+            "note": 7,
+            "absolute": false
+          },
+          {
+            "wave": "triangle",
+            "note": 0,
+            "absolute": false
+          },
+          {
+            "wave": "triangle",
+            "note": 0,
+            "absolute": false
+          },
+          {
+            "wave": "triangle",
+            "note": 0,
+            "absolute": false
+          },
+          {
+            "wave": "triangle",
+            "note": 0,
+            "absolute": false
+          },
+          {
+            "wave": "triangle",
+            "note": 12,
+            "absolute": false
+          },
+          {
+            "wave": "triangle",
+            "note": 12,
+            "absolute": false
+          },
+          {
+            "wave": "triangle",
+            "note": 12,
+            "absolute": false
+          },
+          {
+            "wave": "triangle",
+            "note": 12,
+            "absolute": false
+          }
+        ],
+        "waveLoop": -1,
+        "pulseStart": 2048,
+        "pulseSpeed": 0,
+        "pulseLow": 512,
+        "pulseHigh": 3584,
+        "filter": "none",
+        "resonance": 0,
+        "cutoff": 128,
+        "cutoffSpeed": 0,
+        "vibratoDelay": 0,
+        "vibratoSpeed": 4,
+        "vibratoDepth": 0
+      },
+      "note": 62,
+      "voice": 2,
+      "gateFrames": 14,
+      "lengthFrames": 53,
+      "slide": 0,
+      "priority": 0
+    },
+    {
+      "name": "steps",
+      "instrument": {
+        "name": "steps",
+        "attackDecay": 5,
+        "sustainRelease": 5,
+        "wave": [
+          {
+            "wave": "noise",
+            "note": 18,
+            "absolute": false
+          },
+          {
+            "wave": "triangle",
+            "note": 3,
+            "absolute": false
+          },
+          {
+            "wave": "noise",
+            "note": 12,
+            "absolute": false
+          },
+          {
+            "wave": "triangle",
+            "note": 0,
+            "absolute": false
+          }
+        ],
+        "waveLoop": 0,
+        "pulseStart": 2048,
+        "pulseSpeed": 0,
+        "pulseLow": 512,
+        "pulseHigh": 3584,
+        "filter": "none",
+        "resonance": 0,
+        "cutoff": 128,
+        "cutoffSpeed": 0,
+        "vibratoDelay": 0,
+        "vibratoSpeed": 4,
+        "vibratoDepth": 0
+      },
+      "note": 35,
+      "voice": 2,
+      "gateFrames": 9,
+      "lengthFrames": 10,
+      "slide": -160,
+      "priority": 1
+    },
+    {
+      "name": "door",
+      "instrument": {
+        "name": "door",
+        "attackDecay": 5,
+        "sustainRelease": 5,
+        "wave": [
+          {
+            "wave": "noise",
+            "note": 20,
+            "absolute": false
+          },
+          {
+            "wave": "noise",
+            "note": 28,
+            "absolute": false
+          },
+          {
+            "wave": "triangle",
+            "note": 0,
+            "absolute": false
+          }
+        ],
+        "waveLoop": -1,
+        "pulseStart": 2048,
+        "pulseSpeed": 0,
+        "pulseLow": 512,
+        "pulseHigh": 3584,
+        "filter": "none",
+        "resonance": 0,
+        "cutoff": 128,
+        "cutoffSpeed": 0,
+        "vibratoDelay": 0,
+        "vibratoSpeed": 4,
+        "vibratoDepth": 0
+      },
+      "note": 43,
+      "voice": 2,
+      "gateFrames": 9,
+      "lengthFrames": 10,
+      "slide": 0,
+      "priority": 1
+    },
+    {
+      "name": "thunder",
+      "instrument": {
+        "name": "thunder",
+        "attackDecay": 6,
+        "sustainRelease": 170,
+        "wave": [
+          {
+            "wave": "noise",
+            "note": 26,
+            "absolute": false
+          },
+          {
+            "wave": "triangle",
+            "note": 0,
+            "absolute": false
+          },
+          {
+            "wave": "triangle",
+            "note": -2,
+            "absolute": false
+          },
+          {
+            "wave": "triangle",
+            "note": -4,
+            "absolute": false
+          },
+          {
+            "wave": "triangle",
+            "note": -6,
+            "absolute": false
+          },
+          {
+            "wave": "triangle",
+            "note": -8,
+            "absolute": false
+          },
+          {
+            "wave": "triangle",
+            "note": -10,
+            "absolute": false
+          },
+          {
+            "wave": "triangle",
+            "note": -12,
+            "absolute": false
+          },
+          {
+            "wave": "noise",
+            "note": 1,
+            "absolute": false
+          }
+        ],
+        "waveLoop": -1,
+        "pulseStart": 1400,
+        "pulseSpeed": 0,
+        "pulseLow": 512,
+        "pulseHigh": 3584,
+        "filter": "none",
+        "resonance": 0,
+        "cutoff": 128,
+        "cutoffSpeed": 0,
+        "vibratoDelay": 0,
+        "vibratoSpeed": 4,
+        "vibratoDepth": 0
+      },
+      "note": 50,
+      "voice": 2,
+      "gateFrames": 13,
+      "lengthFrames": 89,
+      "slide": -34,
+      "priority": 1
+    },
+    {
+      "name": "win",
+      "instrument": {
+        "name": "win",
+        "attackDecay": 6,
+        "sustainRelease": 185,
+        "wave": [
+          {
+            "wave": "triangle",
+            "note": 0,
+            "absolute": false
+          },
+          {
+            "wave": "triangle",
+            "note": 0,
+            "absolute": false
+          },
+          {
+            "wave": "triangle",
+            "note": 18,
+            "absolute": false
+          },
+          {
+            "wave": "triangle",
+            "note": 18,
+            "absolute": false
+          },
+          {
+            "wave": "triangle",
+            "note": 3,
+            "absolute": false
+          },
+          {
+            "wave": "triangle",
+            "note": 3,
+            "absolute": false
+          },
+          {
+            "wave": "triangle",
+            "note": 21,
+            "absolute": false
+          },
+          {
+            "wave": "triangle",
+            "note": 21,
+            "absolute": false
+          },
+          {
+            "wave": "triangle",
+            "note": 6,
+            "absolute": false
+          },
+          {
+            "wave": "triangle",
+            "note": 6,
+            "absolute": false
+          },
+          {
+            "wave": "triangle",
+            "note": 24,
+            "absolute": false
+          },
+          {
+            "wave": "triangle",
+            "note": 24,
+            "absolute": false
+          }
+        ],
+        "waveLoop": -1,
+        "pulseStart": 2048,
+        "pulseSpeed": 0,
+        "pulseLow": 512,
+        "pulseHigh": 3584,
+        "filter": "none",
+        "resonance": 0,
+        "cutoff": 128,
+        "cutoffSpeed": 0,
+        "vibratoDelay": 0,
+        "vibratoSpeed": 4,
+        "vibratoDepth": 0
+      },
+      "note": 59,
+      "voice": 2,
+      "gateFrames": 23,
+      "lengthFrames": 62,
+      "slide": 0,
+      "priority": 1
+    }
+  ]
+}

@@ -84,6 +84,9 @@ internal sealed class KsbGame
     /// <summary>True when interrupts at different lines of the picture take turns, so one place has to know which is next.</summary>
     public bool HasLines => IsShared || Rasters.Any;
 
+    /// <summary>True when the interrupt at the end of a frame lets others in, so the next one can come before it is done.</summary>
+    private bool CanNest => HasLines || Scroll;
+
     /// <summary>What happens before the first line of the program, after the variables are cleared.</summary>
     public string Start()
     {
@@ -280,7 +283,14 @@ internal sealed class KsbGame
                     """);
             }
 
-            sb.AppendLine($"{(Sound ? "        jsr sound_play" : "")}\n        rts");
+            sb.AppendLine(!Sound ? "        rts" : !CanNest ? "        jsr sound_play\n        rts" : """
+                        lda rt_playing          // this interrupt can come late, such as while the disk drive works, and
+                        bne !+                  // then the next one comes before the player is done with this frame
+                        inc rt_playing
+                        jsr sound_play
+                        dec rt_playing
+                !:      rts
+                """);
         }
 
         if (Scroll)
@@ -550,6 +560,7 @@ internal sealed class KsbGame
         }
 
         Add(HasInterrupt, "rt_frame", 1);
+        Add(Sound && CanNest, "rt_playing", 1);
         Add(HasInterrupt && InterruptsCartridge, "rt_cartridge", 1);
         Add(HidesSprites, "rt_sprites_hidden", 1);
         Add(Parts, "rt_part", 1);

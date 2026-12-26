@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "name": "Lighthouse",
+  "entry": "src/main.ksb",
+  "outputDirectory": "build",
+  "outputName": "lighthouse",
+  "libraryDirectories": [],
+  "target": { "format": "crt", "cartridge": "easyFlash", "cartridgeName": "Lighthouse" },
+  "activeProfile": "EasyFlash",
+  "profiles": {
+    "EasyFlash": { "defines": [], "viceArguments": [], "kickArguments": [], "format": "crt", "cartridge": "easyFlash" },
+    "Disk": { "defines": [], "viceArguments": [], "kickArguments": [], "format": "d64" }
+  }
+}
