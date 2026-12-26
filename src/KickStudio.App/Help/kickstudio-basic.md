@@ -173,6 +173,7 @@ play:
 | `TILE(column, row) = n` | Puts another tile there. See [Changing a map](#changing-a-map) |
 | `MUSIC name`, `MUSIC OFF` | Starts a tune, or stops the music |
 | `SOUND name` | Plays a sound effect |
+| `SOUND name ON`, `SOUND name OFF` | Holds a sound effect for as long as something happens, and lets it go. See [Sounds that last](#sounds-that-last) |
 | `JOY(port, direction)` | True while the joystick is held. The direction is `UP`, `DOWN`, `LEFT`, `RIGHT` or `FIRE` |
 | `VSYNC` | Waits for the next frame, 50 a second on PAL and 60 on NTSC. A game loop with it runs at a steady speed |
 | `RANDOM(n)` | A random whole number from 0 to `n` - 1 |
@@ -242,6 +243,23 @@ walk:
 - `PRINT` only works on the rows that stay.
 - The rows that stay flicker while the program uses a disk file.
 - `SCROLL` takes 1 KB from the memory for sprites and charsets, which leaves 7 KB.
+
+### Sounds that last
+
+`SOUND name` plays an effect for its length. For an engine or a lift, `SOUND name ON` keeps it sounding until `SOUND name OFF` fades it out.
+
+```
+drive:
+  VSYNC
+  IF JOY(2, UP) THEN SOUND ENGINE ON ELSE SOUND ENGINE OFF
+  GOTO drive
+```
+
+- You can use either in every frame. `ON` for a sound that is held already changes nothing, and neither does `OFF` for one that isn't.
+- Another effect can take its voice for a moment. The held one comes back after it.
+- Each of the three voices holds one effect.
+- `MUSIC` leaves held sounds alone, so turn them off yourself when a scene ends.
+- Any effect can be held. The [sound effects editor](sound-effects.md#held-effects) has the settings that suit one.
 
 ### Changing a map
 

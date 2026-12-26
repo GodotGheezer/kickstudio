@@ -321,7 +321,7 @@ internal sealed partial class KsbParser
                 Add(new KsbMusic(span, Accept("OFF") ? null : ReadAssetName("the name of a tune, or OFF")));
                 break;
             case "SOUND":
-                Add(new KsbSound(span, ReadAssetName("the name of a sound effect")));
+                Add(new KsbSound(span, ReadAssetName("the name of a sound effect"), Accept("ON") ? true : Accept("OFF") ? false : null));
                 break;
             case "VSYNC":
                 Add(new KsbVsync(span));

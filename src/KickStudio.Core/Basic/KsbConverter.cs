@@ -753,7 +753,8 @@ public sealed partial class KsbConverter
                 if (Find(_assets.Effects, sound.Effect, "sound effect") is { } effect)
                 {
                     UseSound();
-                    _code.Add($"lda #{effect}", "jsr rt_sound");
+                    _game.HeldSounds |= sound.On is not null;
+                    _code.Add($"lda #{effect}", sound.On switch { null => "jsr rt_sound", true => "jsr rt_sound_on", false => "jsr rt_sound_off" });
                 }
 
                 break;

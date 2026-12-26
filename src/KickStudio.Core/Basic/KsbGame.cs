@@ -45,6 +45,9 @@ internal sealed class KsbGame
 
     public bool Flags { get; set; }
 
+    /// <summary>True when a sound effect is held with SOUND ... ON.</summary>
+    public bool HeldSounds { get; set; }
+
     /// <summary>True when the program uses TILE.</summary>
     public bool Tiles { get; set; }
 
@@ -399,6 +402,22 @@ internal sealed class KsbGame
                 rt_sound:
                         sei
                         jsr sfx_play
+                        cli
+                        rts
+                """);
+        }
+
+        if (HeldSounds)
+        {
+            sb.AppendLine("""
+                rt_sound_on:
+                        sei
+                        jsr sfx_hold
+                        cli
+                        rts
+                rt_sound_off:
+                        sei
+                        jsr sfx_release
                         cli
                         rts
                 """);
