@@ -56,6 +56,21 @@ internal sealed class KsbCode
         }
     }
 
+    /// <summary>Notes that what follows is somewhere else in memory, too far away for a branch.</summary>
+    public void Gap() => _lines.Add(new Line(string.Empty, 0, UnknownSize) { IsGap = true });
+
+    /// <summary>Where the next line goes, for <see cref="Cut"/>.</summary>
+    public int Position => _lines.Count;
+
+    /// <summary>Takes out everything from a position on.</summary>
+    public KsbCode Cut(int position)
+    {
+        var piece = new KsbCode();
+        piece._lines.AddRange(_lines[position..]);
+        _lines.RemoveRange(position, _lines.Count - position);
+        return piece;
+    }
+
     /// <summary>Adds everything another piece has.</summary>
     public void Append(KsbCode other) => _lines.AddRange(other._lines);
 
@@ -63,7 +78,10 @@ internal sealed class KsbCode
     /// About how many bytes this takes in memory. It is exact or a little high for generated code, but the size of macros
     /// and imports in ASM blocks isn't known here.
     /// </summary>
-    public int EstimatedSize => _lines.Sum(l => l.IsPassedThrough ? SizeOf(l.Text) : l.Size);
+    public int EstimatedSize => _lines.Sum(l => l.IsPassedThrough ? SizeOf(l.Text) : l.IsGap ? 0 : l.Size);
+
+    /// <summary>True when it has lines from an ASM block.</summary>
+    public bool HasPassedThrough => _lines.Any(l => l.IsPassedThrough);
 
     private static readonly HashSet<string> ZeroPageNames = new(StringComparer.Ordinal)
     {
@@ -160,6 +178,8 @@ internal sealed class KsbCode
         public string? BranchTo { get; init; }
 
         public bool IsPassedThrough { get; init; }
+
+        public bool IsGap { get; init; }
     }
 }
 
@@ -174,4 +194,7 @@ public sealed record KsbOutput(string Text, IReadOnlyList<KsbLineSource> Lines)
 {
     /// <summary>The files the program loads its parts from, which Kick Assembler writes.</summary>
     public IReadOnlyList<KsbPartFile> Parts { get; init; } = [];
+
+    /// <summary>The names of the parts, in the order of their numbers, which begin at 1.</summary>
+    public IReadOnlyList<string> PartNames { get; init; } = [];
 }

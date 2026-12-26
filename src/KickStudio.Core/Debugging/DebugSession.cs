@@ -68,6 +68,7 @@ public sealed class DebugSession : IAsyncDisposable
     private CheckpointInfo? _lastHit;
     private PauseReason? _pendingReason;
     private int _silent;
+    private int _overlay;
     private Process? _vice;
 
     private DebugSession(ViceMonitorClient client, DebugInfo debugInfo)
@@ -192,13 +193,15 @@ public sealed class DebugSession : IAsyncDisposable
         Interlocked.Increment(ref _silent);
         try
         {
-            foreach (var (start, end) in DebugInfo.CodeOutsideLine(LastPause?.Cpu.PC ?? 0))
+            foreach (var (start, end, overlay) in DebugInfo.CodeOutsideLine(LastPause?.Cpu.PC ?? 0, _overlay))
             {
                 var info = await _client.SetCheckpointAsync(start, end, CheckpointOperation.Exec, ct: ct);
                 _stepCheckpoints.Add(info.Number);
-                if (stackPointer is { } sp)
+                var isShallow = stackPointer is { } sp ? string.Create(CultureInfo.InvariantCulture, $"SP >= ${sp:x2}") : null;
+                var isLoaded = OverlayCondition(overlay);
+                if ((isShallow is null || isLoaded is null ? isShallow ?? isLoaded : $"({isShallow}) && ({isLoaded})") is { } condition)
                 {
-                    await _client.SetConditionAsync(info.Number, string.Create(CultureInfo.InvariantCulture, $"SP >= ${sp:x2}"), ct);
+                    await _client.SetConditionAsync(info.Number, condition, ct);
                 }
             }
         }
@@ -346,12 +349,21 @@ public sealed class DebugSession : IAsyncDisposable
         var numbers = new List<uint>();
         foreach (var address in addresses)
         {
-            numbers.Add((await _client.SetCheckpointAsync(address, address, CheckpointOperation.Exec, ct: ct)).Number);
+            var number = (await _client.SetCheckpointAsync(address, address, CheckpointOperation.Exec, ct: ct)).Number;
+            numbers.Add(number);
+            if (OverlayCondition(DebugInfo.OverlayOf(location.File, location.Line, address)) is { } condition)
+            {
+                await TrySetConditionAsync(number, condition, ct);
+            }
         }
 
         _lineBreakpoints[key] = numbers;
         return true;
     }
+
+    /// <summary>A condition that holds while an overlay is in memory, or null for code that always is.</summary>
+    private string? OverlayCondition(int overlay) =>
+        overlay == 0 || DebugInfo.Overlays is not { } overlays ? null : string.Create(CultureInfo.InvariantCulture, $"@cpu:${overlays.Address:x4} == ${overlay:x2}");
 
     private async Task TrySetConditionAsync(uint number, string condition, CancellationToken ct)
     {
@@ -487,10 +499,37 @@ public sealed class DebugSession : IAsyncDisposable
             : _pendingReason ?? PauseReason.PauseRequested;
         _pendingReason = null;
 
-        var pause = new PauseInfo(CpuState.From(byName), DebugInfo.FindLocation(pc), reason, hit);
-        LastPause = pause;
         State = DebugState.Paused;
-        Paused?.Invoke(pause);
+        if (DebugInfo.Overlays is null)
+        {
+            Pause();
+        }
+        else
+        {
+            // The answer comes through the loop that called this, so it can't be waited for here.
+            _ = FindOverlayAsync();
+        }
+
+        async Task FindOverlayAsync()
+        {
+            try
+            {
+                _overlay = (await _client.ReadMemoryAsync(DebugInfo.Overlays.Address, DebugInfo.Overlays.Address))[0];
+            }
+            catch (MonitorException)
+            {
+                // VICE is closing, or doesn't answer. The line may then be one of another overlay.
+            }
+
+            Pause();
+        }
+
+        void Pause()
+        {
+            var pause = new PauseInfo(CpuState.From(byName), DebugInfo.FindLocation(pc, _overlay), reason, hit);
+            LastPause = pause;
+            Paused?.Invoke(pause);
+        }
     }
 
     private void EnsureActive()

@@ -1,6 +1,6 @@
 namespace KickStudio.Core.Basic;
 
-/// <summary>PART and LOAD PART.</summary>
+/// <summary>PART, END PART and LOAD PART.</summary>
 public sealed partial class KsbConverter
 {
     /// <summary>As many files as the byte that counts them can hold.</summary>
@@ -12,7 +12,9 @@ public sealed partial class KsbConverter
     /// <summary>Finds what is in each part. This comes before the code, which loads a part when it needs it.</summary>
     private void ReadParts(KsbSource source)
     {
-        if (source.Parts.Count == 0)
+        // A part can have only code, and then needs no line that lists assets.
+        var parts = source.Parts.Concat(source.Statements.OfType<KsbPartCode>().Select(c => new KsbPart(c.Part, []))).OrderBy(p => p.Name.Span.Line).ToList();
+        if (parts.Count == 0)
         {
             return;
         }
@@ -20,10 +22,10 @@ public sealed partial class KsbConverter
         _game.Parts = true;
         if (_assets.PartStorage == KsbPartStorage.None && !_forExport)
         {
-            _names.Error("Parts need somewhere to load from. In Build > Project Options, choose D64, or CRT with the type Magic Desk.", source.Parts[0].Name.Span);
+            _names.Error("Parts need somewhere to load from. In Build > Project Options, choose D64, or CRT with the type Magic Desk.", parts[0].Name.Span);
         }
 
-        foreach (var (name, assets) in source.Parts)
+        foreach (var (name, assets) in parts)
         {
             var part = _parts.FirstOrDefault(p => p.Name.Name == name.Name);
             if (part.Includes is null)
@@ -101,13 +103,40 @@ public sealed partial class KsbConverter
             return;
         }
 
-        _code.Add([.. LoadPart(index)]);
+        _code.Add([.. LoadPart(index, load.Part)]);
     }
+
+    /// <summary>
+    /// Code that makes sure an asset's part is in memory for a command, or none when it always is or when the command is in the
+    /// part itself. Code of another part can't do that, because it would be replaced while it runs.
+    /// </summary>
+    private IEnumerable<string> LoadPartOf(KsbInclude include, KsbTarget name)
+    {
+        var index = PartOf(include);
+        return index < 0 ? [] : LoadPart(index, name);
+    }
+
+    private IEnumerable<string> LoadPart(int index, KsbTarget name)
+    {
+        if (_part == InMemory)
+        {
+            return LoadPart(index);
+        }
+
+        if (_part != index)
+        {
+            _names.Error($"This would load the part {_parts[index].Name.Name} in place of {_parts[_part].Name.Name}, with the code that is running. Go there with GOTO or GOSUB, to code in the part {_parts[index].Name.Name} or outside the parts.", name.Span);
+        }
+
+        return [];
+    }
+
+    private int PartOf(KsbInclude include) => _parts.FindIndex(p => p.Includes.Contains(include));
 
     /// <summary>Code that makes sure an asset's part is in memory, or none when it always is.</summary>
     private IEnumerable<string> LoadPartOf(KsbInclude include)
     {
-        var index = _parts.FindIndex(p => p.Includes.Contains(include));
+        var index = PartOf(include);
         return index < 0 ? [] : LoadPart(index);
     }
 
@@ -123,6 +152,109 @@ public sealed partial class KsbConverter
 
     /// <summary>An exported program is no longer packed by KickStudio's rules for BASIC, so it always loads from disk.</summary>
     private KsbPartStorage Storage => _assets.PartStorage == KsbPartStorage.MagicDesk && !_forExport ? KsbPartStorage.MagicDesk : KsbPartStorage.Disk;
+
+    // ----- Code in parts -----
+
+    /// <summary>The number that stands for the code outside the parts, which is always in memory.</summary>
+    private const int InMemory = -1;
+
+    // The code of each part that has some, and the part whose code is being written.
+    private readonly SortedDictionary<int, KsbCode> _partCode = [];
+    private readonly Dictionary<string, string> _labelParts = new(StringComparer.Ordinal);
+    private KsbPartFlow _flow = null!;
+    private int _part = InMemory;
+
+    private int PartOfLabel(string label) => _labelParts.TryGetValue(label, out var name) ? _parts.FindIndex(p => p.Name.Name == name) : InMemory;
+
+    /// <summary>Whether a label can be reached with a plain jump: it is always in memory, or in the same part.</summary>
+    private bool IsHere(string label) => PartOfLabel(label) is var part && (part == InMemory || part == _part);
+
+    /// <summary>GOTO or GOSUB, which load the part the label is in.</summary>
+    private void Go(string name, bool subroutine) => Go(LabelOf(name), PartOfLabel(name), subroutine, _part != InMemory && subroutine && _flow.CanLoad(name, _part));
+
+    /// <param name="label">Where to go.</param>
+    /// <param name="part">The part it is in.</param>
+    /// <param name="subroutine">True for GOSUB.</param>
+    /// <param name="replaces">True when the part that runs now may not be there any more when a subroutine is done.</param>
+    private void Go(string label, int part, bool subroutine, bool replaces)
+    {
+        if (part != InMemory && Storage == KsbPartStorage.Disk)
+        {
+            _runtime.Use("rt_file_error");
+        }
+
+        if (replaces)
+        {
+            _code.Add($"lda #<({label} - 1)", $"ldx #>({label} - 1)", $"ldy #{part + 1}", "jsr rt_part_call");
+        }
+        else if (part == InMemory || part == _part)
+        {
+            _code.Add($"{(subroutine ? "jsr" : "jmp")} {label}");
+        }
+        else if (subroutine)
+        {
+            _code.Add($"lda #{part + 1}", "jsr rt_part_load", $"jsr {label}");
+        }
+        else
+        {
+            // The RTS at the end of rt_part_load goes to the label.
+            _code.Add($"lda #>({label} - 1)", "pha", $"lda #<({label} - 1)", "pha", $"lda #{part + 1}", "jmp rt_part_load");
+        }
+    }
+
+    private void WritePartCode(KsbPartCode part)
+    {
+        var index = _parts.FindIndex(p => p.Name.Name == part.Part.Name);
+        var begin = _generator.NewLabel("part");
+        var end = _generator.NewLabel("end_part");
+        if (_flow.RunsInto(part))
+        {
+            Go(begin, index, false, false);
+        }
+
+        var position = _code.Position;
+        _part = index;
+        _code.Label(begin);
+        Write(part.Body);
+        if (part.Body.Count == 0 || !KsbPartFlow.NeverGoesOn(part.Body[^1]))
+        {
+            _code.SourceLine = 0;
+            _code.Add($"jmp {end}");
+        }
+
+        _part = InMemory;
+        var code = _code.Cut(position);
+        if (_partCode.TryGetValue(index, out var before))
+        {
+            before.Append(code);
+        }
+        else
+        {
+            _partCode[index] = code;
+        }
+
+        _code.Label(end);
+    }
+
+    /// <summary>The parts that a statement may load, apart from what it jumps to.</summary>
+    private IEnumerable<int> PartsLoadedBy(KsbStatement statement)
+    {
+        switch (statement)
+        {
+            case KsbLoadPart load:
+                return [_parts.FindIndex(p => p.Name.Name == load.Part.Name)];
+            case KsbSprite { Picture.Name: var name }:
+                return _assets.Sheets.TryGetValue(name.Split('.')[0], out var sheet) ? [PartOf(sheet.Include)] : [];
+            case KsbShow show:
+                return _assets.Pictures.TryGetValue(show.Picture.Name, out var picture) ? [PartOf(picture.Include)] : [];
+            case KsbDraw draw:
+                return _assets.Maps.TryGetValue(draw.Map.Name, out var map) ? [PartOf(map.Include)] : [];
+            case KsbMusic { Tune: { } name }:
+                return _assets.Tunes.TryGetValue(name.Name, out var tune) && tune.Song is { } song ? [PartOf(song)] : [];
+            default:
+                return [];
+        }
+    }
 
     /// <summary>Works out the files, now that it is known what the program uses.</summary>
     private void PlaceParts(KsbSource source)
@@ -145,11 +277,16 @@ public sealed partial class KsbConverter
             }
         }
 
+        foreach (var (index, code) in _partCode)
+        {
+            WriteTexts(code, index);
+        }
+
         var always = used.Where(i => !_parts.Any(p => p.Includes.Contains(i))).ToList();
-        foreach (var (name, includes) in _parts)
+        foreach (var (index, (name, includes)) in _parts.Index())
         {
             includes.RemoveAll(i => !used.Contains(i));
-            if (includes.Count == 0)
+            if (includes.Count == 0 && !_partCode.ContainsKey(index))
             {
                 _names.Warning($"The program doesn't use anything in the part {name.Name}, so it stays empty.", name.Span);
             }
@@ -160,10 +297,10 @@ public sealed partial class KsbConverter
             }
         }
 
-        _partFiles = new KsbParts(_parts.Select(p => (p.Name.Name, (IReadOnlyList<KsbInclude>)p.Includes)), Storage);
+        _partFiles = new KsbParts(_parts.Select((p, i) => (p.Name.Name, (IReadOnlyList<KsbInclude>)p.Includes, _partCode.GetValueOrDefault(i))), Storage);
         if (_partFiles.Files.Count > MostPartFiles)
         {
-            _names.Error($"The parts are {_partFiles.Files.Count} files, and there can be {MostPartFiles}.", source.Parts[0].Name.Span);
+            _names.Error($"The parts are {_partFiles.Files.Count} files, and there can be {MostPartFiles}.", _parts[0].Name.Span);
         }
     }
 }

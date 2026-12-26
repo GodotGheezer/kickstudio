@@ -182,6 +182,12 @@ internal sealed partial class KsbParser
                 break;
             case "PART":
                 var part = ReadName("a name for the part");
+                if (AtEnd)
+                {
+                    ReadPartCode(span, part);
+                    break;
+                }
+
                 Expect("=");
                 _source.Parts.Add(new KsbPart(new KsbTarget(SpanOf(part), part.Text), ReadList(ReadPartAsset)));
                 break;
@@ -196,6 +202,15 @@ internal sealed partial class KsbParser
                 break;
             case "END" when Accept("IF"):
                 CloseIf(span with { EndColumn = _tokens[_next - 1].EndColumn });
+                break;
+            case "END" when Accept("PART"):
+                var here = span with { EndColumn = _tokens[_next - 1].EndColumn };
+                if (_frames.Peek().Statement is not KsbPartCode)
+                {
+                    throw new KsbSyntaxException(CloseMessage("END PART", "PART"), here);
+                }
+
+                _frames.Pop();
                 break;
             case "END" when Current.Is("ASM"):
                 throw new KsbSyntaxException("END ASM without ASM. ASM and END ASM each need a line of their own.", span);
@@ -471,6 +486,18 @@ internal sealed partial class KsbParser
         while (_frames.Pop().Chained)
         {
         }
+    }
+
+    private void ReadPartCode(KsbSpan span, KsbToken name)
+    {
+        if (_frames.Peek().Statement is { } outer)
+        {
+            throw new KsbSyntaxException(outer is KsbPartCode ? $"The PART on line {outer.Span.Line} needs its END PART first." : $"The code of a part can't be inside a {_frames.Peek().Name}.", span);
+        }
+
+        var code = new KsbPartCode(span, new KsbTarget(SpanOf(name), name.Text), []);
+        Add(code);
+        _frames.Push(new Frame(code, code.Body));
     }
 
     private void CloseOneLineIfs()
@@ -964,6 +991,7 @@ internal sealed partial class KsbParser
             KsbIf => "IF",
             KsbFor => "FOR",
             KsbWhile => "WHILE",
+            KsbPartCode => "PART",
             _ => string.Empty,
         };
 
@@ -971,6 +999,7 @@ internal sealed partial class KsbParser
         {
             KsbIf => "END IF",
             KsbFor => "NEXT",
+            KsbPartCode => "END PART",
             _ => "WEND",
         };
     }

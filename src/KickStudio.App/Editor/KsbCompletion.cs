@@ -32,7 +32,7 @@ public static partial class KsbCompletion
         ("MID$", "MID$(text, first, count)\nCharacters from the middle of a text. The first character is number 1"),
         ("MUSIC", "MUSIC tune, or MUSIC OFF\nStarts a tune, or stops the music"),
         ("OPEN", "OPEN file, device, channel, name\nOpens a file. OPEN 1, 8, 2, \"SCORES,S,W\" writes one to a disk"),
-        ("PART", "PART WOLF = WOLF_MAP, WOLF_SONG\nAssets that load from the disk or cartridge together. WOLF_* stands for all names that begin like that"),
+        ("PART", "PART WOLF = WOLF_MAP, WOLF_SONG\nAssets that load from the disk or cartridge together. WOLF_* stands for all names that begin like that\nPART WOLF on a line of its own begins code that loads with the part, up to END PART"),
         ("PRINT", "PRINT text; number\nPRINT AT column, row; text prints at a place on the screen, and PRINT#file, text writes to a file"),
         ("RANDOM", "RANDOM(n)\nA random whole number from 0 to n - 1"),
         ("RIGHT$", "RIGHT$(text, count)\nThe last characters of a text"),

@@ -104,6 +104,9 @@ internal sealed record KsbSprite(KsbSpan Span, KsbExpression Number, KsbTarget P
 /// <summary>LOAD PART.</summary>
 internal sealed record KsbLoadPart(KsbSpan Span, KsbTarget Part) : KsbStatement(Span);
 
+/// <summary>PART and END PART around code that is in memory with the assets of a part.</summary>
+internal sealed record KsbPartCode(KsbSpan Span, KsbTarget Part, List<KsbStatement> Body) : KsbStatement(Span);
+
 internal sealed record KsbShow(KsbSpan Span, KsbTarget Picture) : KsbStatement(Span);
 
 internal sealed record KsbDraw(KsbSpan Span, KsbTarget Map, KsbExpression? Row) : KsbStatement(Span);

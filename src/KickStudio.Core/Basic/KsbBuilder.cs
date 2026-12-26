@@ -79,9 +79,14 @@ public sealed class KsbBuilder(IProjectBuilder assembler) : IProjectBuilder
     {
         var info = DebugInfo.Load(project.DebugDumpPath);
         return KsbConverter.Convert(File.ReadAllText(project.EntryPath), project.EntryPath, KsbAssets.Read(project)).Output is { } output
-            ? info.WithSourceLines(GeneratedPath(project), project.EntryPath, [.. output.Lines.Select(l => l.Line)])
+            ? WithParts(info, output).WithSourceLines(GeneratedPath(project), project.EntryPath, [.. output.Lines.Select(l => l.Line)])
             : info;
     }
+
+    private static DebugInfo WithParts(DebugInfo info, KsbOutput output) =>
+        output.PartNames.Count > 0 && info.Labels.FirstOrDefault(l => l.Name == "rt_part") is { } number
+            ? info.WithOverlays(new OverlayInfo(number.Address, output.PartNames.Index().ToDictionary(p => KsbParts.BlockName(p.Item), p => p.Index + 1)))
+            : info;
 
     /// <summary>Moves a message about a generated line to the line it came from.</summary>
     public static Diagnostic ToSource(Diagnostic diagnostic, string generated, string source, IReadOnlyList<KsbLineSource> lines)
