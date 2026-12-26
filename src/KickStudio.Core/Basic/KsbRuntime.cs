@@ -349,6 +349,8 @@ internal sealed class KsbRuntime
         return routine;
     }
 
+    public bool Uses(string routine) => _used.Contains(routine);
+
     private static (string[] Needs, string Code) Find(string routine) => Routines.TryGetValue(routine, out var own) ? own : KsbLibrary.Routines[routine];
 
     /// <summary>The source of a routine with all it needs.</summary>

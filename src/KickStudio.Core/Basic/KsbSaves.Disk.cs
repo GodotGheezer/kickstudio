@@ -66,7 +66,10 @@ internal sealed partial class KsbSaves
             rt_game_finish:
                     pha
                     jsr rt_game_close
-                    jsr rt_drive_ready
+                    lda #$ef
+                    jsr rt_drive_close
+                    lda #130
+                    jsr rt_drive_calm
                     lda #SAVE_COMMANDS
                     jsr KERNAL_CLOSE
             {{(hasOutput ? "        lda #0\n        sta rt_channel" : "")}}
@@ -90,7 +93,9 @@ internal sealed partial class KsbSaves
                     lda #0
                     sec
                     rts
-            !:      ldx #SAVE_FILE
+            !:      lda #130
+                    jsr rt_drive_calm
+                    ldx #SAVE_FILE
                     jsr KERNAL_CHKIN
                     bcs !bad+
                     jsr rt_drive_get
@@ -132,20 +137,33 @@ internal sealed partial class KsbSaves
             // Opens the file with the name at A and Y. Carry set: there is no drive. Otherwise A is the drive's answer.
             rt_game_open:
                     jsr rt_game_name
-                    ldx rt_ptr
-                    ldy rt_ptr + 1
+                    pha
+                    lda #0                  // the KERNAL gets no name, so it doesn't call the drive
                     jsr KERNAL_SETNAM
                     lda #SAVE_FILE
                     ldx rt_game_drive
                     ldy #14
                     jsr KERNAL_SETLFS
-                    jsr rt_drive_ready
                     jsr KERNAL_OPEN
+                    pla
+                    bcs rt_game_no_drive
+                    ldx rt_ptr
+                    ldy rt_ptr + 1
+                    jsr KERNAL_SETNAM
+                    jsr rt_drive_ready
+                    lda #0
+                    sta $90
+                    lda #$fe
+                    jsr rt_drive_open
                     bcs rt_game_no_drive
             // The number that the drive says, as two digits: $62 is 62.
             rt_game_status:
+                    lda #130
+                    jsr rt_drive_calm
                     jsr KERNAL_CLRCHN
                     jsr rt_drive_ready      // it does what it was told
+                    lda #130
+                    jsr rt_drive_calm
                     ldx #SAVE_COMMANDS
                     jsr KERNAL_CHKIN
                     bcs rt_game_no_drive
@@ -165,6 +183,8 @@ internal sealed partial class KsbSaves
                     jmp !-
             !:      asl                     // carry set: the drive is gone
                     php
+                    lda #130
+                    jsr rt_drive_calm
                     jsr KERNAL_CLRCHN
                     plp
                     pla
@@ -172,12 +192,15 @@ internal sealed partial class KsbSaves
                     rts
             rt_game_close:
                     jsr rt_drive_ready
+                    lda #130
+                    jsr rt_drive_calm
                     jsr KERNAL_CLRCHN
                     lda rt_game_drive       // the KERNAL would wait until the drive has written the end of the file, so
-                    jsr KERNAL_LISTEN       // this closes it there first
+                    sta $ba                 // this closes it there first
                     lda #$ee
-                    jsr KERNAL_SECOND
-                    jsr rt_drive_ready
+                    jsr rt_drive_close
+                    lda #130
+                    jsr rt_drive_calm
                     lda #SAVE_FILE
                     jmp KERNAL_CLOSE
             // The name at A and Y goes to rt_ptr, and its length to A.
@@ -217,6 +240,8 @@ internal sealed partial class KsbSaves
                         bcs !bad+
                         cmp #$20
                         bcs !bad+
+                        lda #130
+                        jsr rt_drive_calm
                         ldx #SAVE_FILE
                         jsr KERNAL_CHKOUT
                         bcs !bad+
@@ -262,12 +287,18 @@ internal sealed partial class KsbSaves
                 rt_game_command:
                         sta rt_ptr
                         sty rt_ptr + 1
+                        lda #130
+                        jsr rt_drive_calm
                         jsr KERNAL_CLRCHN
+                        lda #130
+                        jsr rt_drive_calm
                         ldx #SAVE_COMMANDS
                         jsr KERNAL_CHKOUT
                         bcs !gone+
                         ldy #0
-                !loop:  lda (rt_ptr), y
+                !loop:  lda #36
+                        jsr rt_drive_calm
+                        lda (rt_ptr), y
                         beq !+
                         jsr KERNAL_CHROUT
                         iny

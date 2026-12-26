@@ -265,6 +265,11 @@ public sealed partial class KsbConverter
         var support = new KsbCode();
         support.Text(string.Empty);
         support.Source(_game.Routines());
+        if (_runtime.Uses(KsbDrive.Ready))
+        {
+            support.Source(KsbDrive.Calm(_game.HasLines));
+        }
+
         WriteData(support);
         foreach (var part in _drawings.Values.Select(d => d()).Concat(_runtime.Source()))
         {

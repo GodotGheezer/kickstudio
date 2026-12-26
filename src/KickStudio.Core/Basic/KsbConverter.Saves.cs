@@ -52,6 +52,8 @@ public sealed partial class KsbConverter
         {
             _runtime.Use(KsbDrive.Ready);
             _runtime.Use(KsbDrive.Get);
+            _runtime.Use(KsbDrive.Open);
+            _runtime.Use(KsbDrive.Close);
             if (!save.Load)
             {
                 _runtime.Use(KsbDrive.Put);
