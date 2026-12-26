@@ -130,6 +130,11 @@ public sealed class KsbPartsTests : IDisposable
         Assert.Equal("The program doesn't use anything in the part WOLF, so it stays empty.", Assert.Single(Convert("PART WOLF = WOLF_*\nLOAD PART WOLF").Diagnostics).Message);
 
     [Fact]
+    public void TheSizeOfTheSoundPlayerIsKnown() =>
+        // The program steps around the bitmaps of its parts, so it has to know.
+        Assert.InRange(KsbAssets.Read(_project).Sound!.Size, 1500, 4000);
+
+    [Fact]
     public void ACartridgeHasAListOfTheFiles()
     {
         var rom = KsbCartridge.ToRom(CartridgeType.MagicDesk, [1, 8, .. new byte[0x3000]], [[0x00, 0x20, 1, 2, 3], [0x34, 0x60, .. Enumerable.Repeat((byte)7, 0x1234)]]);

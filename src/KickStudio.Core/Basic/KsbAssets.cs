@@ -207,12 +207,14 @@ public sealed class KsbAssets
         var songs = AssetPipeline.SongNames(project);
         var paths = AssetPipeline.FindAssets(project, Song.Extension).ToList();
         var hasSound = paths.Count > 0;
+        Song? onlySong = null;
         if (paths.Count == 1)
         {
             OnlySong = AssetNames.Identifier(Path.GetFileName(paths[0])[..^Song.Extension.Length]).ToUpperInvariant();
             Each(project, Song.Extension, path =>
             {
-                foreach (var name in AssetNames.UniqueIdentifiers(SoundTables.Compile(Song.Load(path), []).SubtuneNames))
+                onlySong = Song.Load(path);
+                foreach (var name in AssetNames.UniqueIdentifiers(SoundTables.Compile(onlySong, []).SubtuneNames))
                 {
                     _tunes[name.ToUpperInvariant()] = new KsbTune("SUBTUNE_" + name.ToUpperInvariant(), null);
                 }
@@ -262,7 +264,11 @@ public sealed class KsbAssets
 
         if (hasSound)
         {
-            Sound = new KsbInclude("sound", SoundExporter.FileName, 0, []);
+            Sound = new KsbInclude("sound", SoundExporter.FileName, 0, [])
+            {
+                Size = KsbCode.SizeOf(songs.Count > 1 ? SoundExporter.ToSharedAssembly([.. songs.Values], banks, "x") : SoundExporter.ToAssembly(SoundTables.Compile(onlySong, banks), "x")),
+                IsFixed = AssetNames.TryParseAddress(onlySong?.Address, out _),
+            };
             _includes.Add(Sound);
         }
     }
