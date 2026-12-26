@@ -34,10 +34,14 @@ public sealed class SongEditorView : UserControl, IAssetEditor
     private readonly CheckBox _keepTempo = new() { Content = "PAL tempo on NTSC", IsChecked = true };
     private readonly ListBox _instruments = new() { Height = 150 };
     private readonly InstrumentPanel _instrument = new();
+    private readonly MusicGeneratorPanel _generator = new() { IsVisible = false };
+    private readonly Avalonia.Controls.Primitives.ToggleButton _generate = new() { Content = "Generate", Margin = new Thickness(10, 2, 6, 2) };
+    private readonly Random _random = new();
     private readonly TextBlock _info = new() { Opacity = 0.75, Margin = new Thickness(8, 4), TextWrapping = Avalonia.Media.TextWrapping.Wrap };
     private readonly List<string> _undo = [];
     private readonly List<string> _redo = [];
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(40) };
+    private readonly DispatcherTimer _tryNote = new() { Interval = TimeSpan.FromMilliseconds(600) };
     private Song _song;
     private SoundPreview _preview;
     private int _orderVoice;
@@ -106,6 +110,8 @@ public sealed class SongEditorView : UserControl, IAssetEditor
         bar1.Children.Add(SoundUi.Button("Play here", "Play from the selected order step (F6)", PlayFromHere));
         bar1.Children.Add(SoundUi.Button("Stop", "Stop (Esc or F8)", Stop));
         bar1.Children.Add(_follow);
+        ToolTip.SetTip(_generate, "Make a tune from a mood, key, tempo and length, to finish by hand");
+        bar1.Children.Add(_generate);
         bar1.Children.Add(new Separator { Width = 12 });
         bar1.Children.Add(SoundUi.Labelled("Tune", _subtune, "A song holds several tunes (title, in-game, game over) that share instruments and patterns: lda #SUBTUNE_NAME / jsr music_start."));
         bar1.Children.Add(SoundUi.Labelled("Name", _subtuneName));
@@ -208,7 +214,7 @@ public sealed class SongEditorView : UserControl, IAssetEditor
         };
 
         var body = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
-        body.Children.Add(left);
+        body.Children.Add(new ScrollViewer { Content = left });   // on a small screen it would cover the message line
         Avalonia.Controls.Grid.SetColumn(_gridScroll, 1);
         body.Children.Add(_gridScroll);
         Avalonia.Controls.Grid.SetColumn(right, 2);
@@ -217,9 +223,11 @@ public sealed class SongEditorView : UserControl, IAssetEditor
         var root = new DockPanel();
         DockPanel.SetDock(bar1, Dock.Top);
         DockPanel.SetDock(bar2, Dock.Top);
+        DockPanel.SetDock(_generator, Dock.Top);
         DockPanel.SetDock(_info, Dock.Bottom);
         root.Children.Add(bar1);
         root.Children.Add(bar2);
+        root.Children.Add(_generator);
         root.Children.Add(_info);
         root.Children.Add(body);
         return root;
@@ -227,6 +235,18 @@ public sealed class SongEditorView : UserControl, IAssetEditor
 
     private void Wire()
     {
+        _generate.IsCheckedChanged += (_, _) => _generator.IsVisible = _generate.IsChecked == true;
+        _generator.TuneRequested += GenerateTune;
+        _generator.PartRequested += GeneratePart;
+        _generator.PatternRequested += GeneratePattern;
+        _generator.VaryRequested += VaryPattern;
+        _generator.InstrumentRequested += GenerateInstrument;
+        _generator.MutateRequested += MutateInstrument;
+        _tryNote.Tick += (_, _) =>
+        {
+            _tryNote.Stop();
+            _preview.Release(0);
+        };
         _grid.EditRow = (voice, row, change) =>
         {
             var pattern = _grid.PatternOf(voice);
@@ -578,6 +598,7 @@ public sealed class SongEditorView : UserControl, IAssetEditor
         _subtuneName.Text = CurrentSubtune.Name;
         _speed.Value = CurrentSubtune.Speed;
         _updating = false;
+        _generator.SetTune(CurrentSubtune);
         FillOrders();
         for (var v = 0; v < 3; v++)
         {
@@ -739,6 +760,203 @@ public sealed class SongEditorView : UserControl, IAssetEditor
         _grid.Patterns[_orderVoice] = number;
         AfterChange();
         FillOrders();
+    }
+
+    internal void ShowGenerator(bool on) => _generate.IsChecked = on;
+
+    internal MusicGeneratorPanel Generator => _generator;
+
+    internal string? InfoText => _info.Text;
+
+    /// <summary>Makes a tune and plays it. It takes the place of a generated tune, or of a new song's example, unless asked to add.</summary>
+    internal void GenerateTune(TuneSettings settings, bool add)
+    {
+        var replace = !add && (CurrentSubtune.Recipe is not null || IsExample());
+        if (Generate(song => MusicGenerator.NewTune(song, replace ? SubtuneIndex : -1, settings, _random), 0))
+        {
+            // Choose the melody's instrument, so the instrument and pattern buttons work on this tune.
+            FillInstruments(_song.Patterns[CurrentSubtune.Orders[0][0].Pattern].Rows.Select(r => r.Instrument).FirstOrDefault(i => i >= 0));
+            _instrument.Load(_song.Instruments[SelectedInstrument()]);
+            ShowRecipe();
+            Stop();
+            PlayFromStart();
+        }
+    }
+
+    /// <summary>Makes one part of the tune again. Music that is playing carries on from where it is.</summary>
+    internal void GeneratePart(TunePart part)
+    {
+        if (CurrentSubtune.Recipe is null)
+        {
+            return;
+        }
+
+        var made = Generate(song =>
+        {
+            MusicGenerator.NewPart(song, SubtuneIndex, part, _random);
+            return SubtuneIndex;
+        }, 0);
+        if (made)
+        {
+            ShowRecipe();
+            if (_preview.Subtune != SubtuneIndex)
+            {
+                PlayFromStart();
+            }
+        }
+    }
+
+    /// <summary>Writes new notes in the pattern under the cursor.</summary>
+    internal void GeneratePattern(PatternKind kind)
+    {
+        if (Place() is not { } place)
+        {
+            return;
+        }
+
+        var made = Generate(song =>
+        {
+            MusicGenerator.FillPattern(song, place, kind, _generator.Settings.Mood, _generator.Settings.Key, SelectedInstrument(), _random);
+            return SubtuneIndex;
+        }, SelectedInstrument());
+        AfterPattern(made, place, "New notes in");
+    }
+
+    internal void VaryPattern()
+    {
+        if (Place() is not { } place)
+        {
+            return;
+        }
+
+        var varied = false;
+        var made = Generate(song =>
+        {
+            varied = MusicGenerator.VaryPattern(song, place, _generator.Settings.Key, _random);
+            return varied ? SubtuneIndex : throw new InvalidDataException("The pattern has no notes to vary: use Fill first.");
+        }, SelectedInstrument());
+        AfterPattern(made, place, "Varied");
+    }
+
+    private void AfterPattern(bool made, PatternPlace place, string what)
+    {
+        if (!made)
+        {
+            return;
+        }
+
+        var pattern = CurrentSubtune.Orders[place.Voice][place.OrderSteps[place.Voice]].Pattern;
+        var uses = _song.Subtunes.SelectMany(s => s.Orders).SelectMany(o => o).Count(o => o.Pattern == pattern);
+        _info.Text = $"{what} pattern {pattern}" + (uses > 1 ? $", which {uses} order steps play. To change only one of them, use Copy pattern first." : ".") + " Undo brings the old notes back.";
+        if (_preview.Subtune != SubtuneIndex)
+        {
+            AudioOutput.Shared.Source = _preview;
+            _preview.StartMusicAt(SubtuneIndex, Math.Max(0, place.OrderSteps[0]));
+        }
+    }
+
+    /// <summary>The pattern under the cursor and the steps the other voices show, or null (and a message) if there is none.</summary>
+    private PatternPlace? Place()
+    {
+        var steps = new int[3];
+        for (var v = 0; v < 3; v++)
+        {
+            // Normally the selected step. Playback without Follow, or an edit, can leave another pattern in the grid.
+            var orders = CurrentSubtune.Orders[v];
+            var selected = _orders[v].SelectedIndex;
+            steps[v] = selected >= 0 && selected < orders.Count && orders[selected].Pattern == _grid.Patterns[v] ? selected : orders.FindIndex(o => o.Pattern == _grid.Patterns[v]);
+        }
+
+        if (steps[_grid.CursorVoice] < 0)
+        {
+            _info.Text = "This voice has no pattern here. Add an order step first.";
+            return null;
+        }
+
+        return new PatternPlace(SubtuneIndex, _grid.CursorVoice, steps);
+    }
+
+    /// <summary>Adds a new instrument, or puts one in place of the selected one, and plays a note on it.</summary>
+    internal void GenerateInstrument(GeneratedInstrument kind, bool replace) =>
+        ChangeInstrument(_ => InstrumentGenerator.Generate(kind, _random), replace);
+
+    internal void MutateInstrument() => ChangeInstrument(old => InstrumentGenerator.Mutate(old, _random), replace: true);
+
+    private void ChangeInstrument(Func<Instrument, Instrument> make, bool replace)
+    {
+        var at = replace ? SelectedInstrument() : _song.Instruments.Count;
+        if (at < 0)
+        {
+            return;
+        }
+
+        var made = Generate(song =>
+        {
+            if (replace)
+            {
+                song.Instruments[at] = make(song.Instruments[at]);
+            }
+            else if (song.Instruments.Count < Song.MaxInstruments)
+            {
+                song.Instruments.Add(make(new Instrument()));
+            }
+            else
+            {
+                throw new InvalidDataException($"A song has at most {Song.MaxInstruments} instruments.");
+            }
+
+            SoundTables.Compile(song, []);   // throws if the wave programs don't fit
+            return SubtuneIndex;
+        }, at);
+        if (!made)
+        {
+            return;
+        }
+
+        _info.Text = $"Instrument {at:X2} {_song.Instruments[at].Name}. " + (replace ? "Undo brings the old one back." : "Notes you type now use it.");
+        if (!_preview.MusicPlaying)
+        {
+            AudioOutput.Shared.Source = _preview;
+            _preview.Jam(at, _song.Instruments[at].Name == "bass" ? 28 : 52, 0);
+            _tryNote.Stop();
+            _tryNote.Start();
+        }
+    }
+
+    private void ShowRecipe() =>
+        _info.Text = "Generated: " + MusicGeneratorPanel.Describe(CurrentSubtune.Recipe!, CurrentSubtune.Speed) + ". Voice 1 is the melody, 2 the bass, 3 the drums and chords. Undo brings back what was there before.";
+
+    /// <summary>Whether the song is still the example that a new song starts with.</summary>
+    private bool IsExample()
+    {
+        var example = Song.CreateDefault();
+        return new Song { Instruments = _song.Instruments, Patterns = _song.Patterns, Subtunes = _song.Subtunes }.ToJson()
+            == new Song { Instruments = example.Instruments, Patterns = example.Patterns, Subtunes = example.Subtunes }.ToJson();
+    }
+
+    /// <summary>Runs the generator on a copy of the song, and keeps the copy if everything fits.</summary>
+    private bool Generate(Func<Song, int> change, int instrument)
+    {
+        var copy = _song.Clone();
+        int tune;
+        try
+        {
+            tune = change(copy);
+        }
+        catch (InvalidDataException ex)
+        {
+            _info.Text = "Nothing changed. " + ex.Message;
+            return false;
+        }
+
+        PushUndo();
+        _song = copy;
+        _grid.Song = _song;
+        AfterChange();
+        FillSubtunes(tune);
+        FillInstruments(instrument);
+        _instrument.Load(_song.Instruments[SelectedInstrument()]);
+        return true;
     }
 
     private void AddSubtune()

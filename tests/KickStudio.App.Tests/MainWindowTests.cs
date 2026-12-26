@@ -1201,6 +1201,88 @@ public class MainWindowTests
     }
 
     [AvaloniaFact]
+    public void GeneratedSoundsPlayMutateAndGoIntoTheBank()
+    {
+        var path = Path.Combine(Directory.CreateTempSubdirectory("kickstudio-app-").FullName, "sfx.sound.json");
+        try
+        {
+            var editor = new KickStudio.App.Sound.SoundEditorView(path);
+            var window = new Window { Content = editor, Width = 1000, Height = 700 };
+            window.Show();
+            editor.ShowGenerator(true);
+            var generator = editor.Generator;
+            Assert.True(generator.IsVisible);
+
+            // Each click makes another try and plays it, without touching the bank.
+            generator.Generate(KickStudio.Core.Sound.GeneratedSound.Laser);
+            generator.Generate(KickStudio.Core.Sound.GeneratedSound.Laser);
+            Assert.Equal(["Laser 1", "Laser 2"], generator.Tries.Select(t => t.Label));
+            Assert.Contains(editor.TryPreview.RenderFrames(6), s => Math.Abs((int)s) > 300);
+            Assert.False(editor.IsDirty);
+
+            // A variation is a new try; the one it came from stays.
+            generator.Select(0);
+            var original = System.Text.Json.JsonSerializer.Serialize(generator.Tries[0].Effect);
+            generator.MutateCurrent();
+            Assert.Equal("Laser 3", generator.Current!.Label);
+            Assert.Equal(original, System.Text.Json.JsonSerializer.Serialize(generator.Tries[0].Effect));
+
+            // Adding puts a copy after the chosen effect, under a name the bank doesn't have yet.
+            generator.Add();
+            generator.Add();
+            Assert.Equal(["shoot", "laser", "laser2", "explosion", "pickup"], editor.Bank.Effects.Select(e => e.Name));
+            Assert.NotSame(generator.Current.Effect, editor.Bank.Effects[1]);
+            Assert.True(editor.IsDirty);
+            editor.Undo();
+            Assert.Equal(4, editor.Bank.Effects.Count);
+
+            // Variations of an effect in the bank leave it alone until they are added.
+            editor.Select(0);
+            var bank = editor.Bank.ToJson();
+            generator.MutateBankEffect();
+            Assert.Equal("shoot 1", generator.Current.Label);
+            Assert.Equal(bank, editor.Bank.ToJson());
+            generator.Add();
+            Assert.Equal("shoot2", editor.Bank.Effects[1].Name);
+
+            // Removing a try chooses its neighbour; clearing starts the numbers again. The bank keeps its effects.
+            var effects = editor.Bank.Effects.Count;
+            generator.Select(1);
+            generator.Remove();
+            Assert.Equal(["Laser 1", "Laser 3", "shoot 1"], generator.Tries.Select(t => t.Label));
+            Assert.Equal("Laser 3", generator.Current.Label);
+            generator.Select(2);
+            generator.Remove();
+            Assert.Equal("Laser 3", generator.Current.Label);
+            generator.Clear();
+            Assert.Empty(generator.Tries);
+            Assert.Null(generator.Current);
+            generator.Remove();
+            generator.Generate(KickStudio.Core.Sound.GeneratedSound.Laser);
+            Assert.Equal("Laser 1", generator.Current!.Label);
+            Assert.Equal(effects, editor.Bank.Effects.Count);
+
+            // A full bank says so instead of failing.
+            editor.Bank.Effects.AddRange(Enumerable.Range(0, 4).Select(i => new KickStudio.Core.Sound.SoundEffect
+            {
+                Instrument = new() { Wave = Enumerable.Range(0, i == 3 ? 40 : 64).Select(n => new KickStudio.Core.Sound.WaveStep { Note = n - i }).ToList() },
+            }));
+            while (editor.InfoText?.StartsWith("The bank is full", StringComparison.Ordinal) != true && editor.Bank.Effects.Count < 60)
+            {
+                generator.Generate(KickStudio.Core.Sound.GeneratedSound.PowerUp);
+                generator.Add();
+            }
+
+            Assert.StartsWith("The bank is full", editor.InfoText);
+            window.Close();
+        }
+        finally
+        {
+            Directory.Delete(Path.GetDirectoryName(path)!, true);
+        }
+    }
+
+    [AvaloniaFact]
     public void ASecondSongShowsItsNameInTheTuneConstants()
     {
         var dir = Directory.CreateTempSubdirectory("kickstudio-app-").FullName;
@@ -1224,6 +1306,72 @@ public class MainWindowTests
         static IEnumerable<string> TuneNames(MainWindow window) =>
             Assert.IsType<KickStudio.App.Sound.SongEditorView>(window.CurrentAssetEditor).GetLogicalDescendants().OfType<ComboBox>()
                 .SelectMany(c => c.Items.OfType<string>());
+    }
+
+    [AvaloniaFact]
+    public void TheTrackerGeneratesTunesPatternsAndInstruments()
+    {
+        var path = Path.Combine(Directory.CreateTempSubdirectory("kickstudio-app-").FullName, "music.song.json");
+        try
+        {
+            var editor = new KickStudio.App.Sound.SongEditorView(path);
+            var window = new Window { Content = editor, Width = 1500, Height = 800 };
+            window.Show();
+            editor.ShowGenerator(true);
+            Assert.True(editor.Generator.IsVisible);
+            var settings = new KickStudio.Core.Sound.TuneSettings(KickStudio.Core.Sound.TuneMood.Dark, Key: 9, Bars: 8);
+
+            // The first tune takes the place of a new song's example, and plays.
+            var example = editor.Song.ToJson();
+            editor.GenerateTune(settings, add: false);
+            Assert.Single(editor.Song.Subtunes);
+            Assert.True(editor.Preview.MusicPlaying);
+            Assert.StartsWith("Generated: Dark, A ", editor.InfoText);
+            var first = editor.Song.ToJson();
+            editor.Undo();
+            Assert.Equal(example, editor.Song.ToJson());
+            editor.Redo();
+            Assert.Equal(first, editor.Song.ToJson());
+
+            // Again replaces it; adding keeps it.
+            editor.GenerateTune(settings, add: false);
+            Assert.Single(editor.Song.Subtunes);
+            editor.GenerateTune(settings, add: true);
+            Assert.Equal(["main", "dark"], editor.Song.Subtunes.Select(t => t.Name));
+
+            // A new bass while the tune plays: it keeps playing.
+            var melody = string.Join(' ', editor.Song.Patterns[editor.Song.Subtunes[1].Orders[0][0].Pattern].Rows.Select(r => r.Note));
+            editor.GeneratePart(KickStudio.Core.Sound.TunePart.Bass);
+            Assert.True(editor.Preview.MusicPlaying);
+            Assert.Equal(melody, string.Join(' ', editor.Song.Patterns[editor.Song.Subtunes[1].Orders[0][0].Pattern].Rows.Select(r => r.Note)));
+
+            // The pattern under the cursor, and nothing else.
+            editor.Grid.SetCursor(0, 0);
+            var pattern = editor.Grid.Patterns[0];
+            var others = editor.Song.Patterns.Where((_, i) => i != pattern).Select(p => string.Join(' ', p.Rows.Select(r => r.Note))).ToList();
+            editor.GeneratePattern(KickStudio.Core.Sound.PatternKind.Melody);
+            Assert.StartsWith($"New notes in pattern {pattern}", editor.InfoText);
+            editor.VaryPattern();
+            Assert.StartsWith($"Varied pattern {pattern}", editor.InfoText);
+            Assert.Equal(others, editor.Song.Patterns.Where((_, i) => i != pattern).Select(p => string.Join(' ', p.Rows.Select(r => r.Note))));
+
+            // Instruments: one more, then another in the same place, then a variation of it.
+            editor.Stop();
+            var count = editor.Song.Instruments.Count;
+            editor.GenerateInstrument(KickStudio.Core.Sound.GeneratedInstrument.Bell, replace: false);
+            Assert.Equal((count + 1, "bell"), (editor.Song.Instruments.Count, editor.Song.Instruments[^1].Name));
+            Assert.Equal(count, editor.Grid.Instrument);
+            Assert.Contains(editor.Preview.RenderFrames(10), s => Math.Abs((int)s) > 300);
+            editor.GenerateInstrument(KickStudio.Core.Sound.GeneratedInstrument.Pad, replace: true);
+            Assert.Equal((count + 1, "pad"), (editor.Song.Instruments.Count, editor.Song.Instruments[^1].Name));
+            editor.MutateInstrument();
+            Assert.Equal("pad", editor.Song.Instruments[^1].Name);
+            window.Close();
+        }
+        finally
+        {
+            Directory.Delete(Path.GetDirectoryName(path)!, true);
+        }
     }
 
     [AvaloniaFact]

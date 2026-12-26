@@ -357,12 +357,16 @@ public sealed class Subtune
     /// <summary>Per voice, the order step to jump back to at the end, or -1 to stop the voice.</summary>
     public List<int> Loop { get; set; } = [0, 0, 0];
 
+    /// <summary>For a generated tune: what <see cref="MusicGenerator"/> needs to make one of its parts again.</summary>
+    public TuneRecipe? Recipe { get; set; }
+
     public Subtune Clone() => new()
     {
         Name = Name,
         Speed = Speed,
         Orders = Orders.Select(o => o.Select(e => e.Clone()).ToList()).ToList(),
         Loop = [.. Loop],
+        Recipe = Recipe?.Clone(),
     };
 }
 
@@ -487,6 +491,7 @@ public sealed class Song
         {
             s.Name = string.IsNullOrWhiteSpace(s.Name) ? "tune" : s.Name;
             s.Speed = Math.Clamp(s.Speed, 1, 255);
+            s.Recipe = s.Recipe?.IsValid() == true ? s.Recipe : null;
             s.Orders ??= [];
             while (s.Orders.Count < 3)
             {

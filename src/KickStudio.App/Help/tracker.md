@@ -28,6 +28,38 @@ Z X C V B N M , .       Q W E R T Y U I O P
 - **Step** is how many rows the cursor moves down after typing.
 - Ctrl+Z and Ctrl+Y undo and redo.
 
+## Generating music
+
+Click **Generate** for a tune, a pattern or an instrument to start from. The results are ordinary notes and instruments, so you can finish them by hand, and **Undo** takes back every step.
+
+### A whole tune
+
+1. Choose a **Mood** (Heroic, Happy, Action, Dark, Mysterious or Calm), and a **Key**, **Tempo** and **Length** if you want particular ones.
+2. Click **New Tune**. It plays straight away: voice 1 is the melody, voice 2 the bass, and voice 3 the drums with chords between them. Click again for another.
+3. Keep what you like and change the rest: **New Melody**, **New Bass** and **New Drums** each replace one voice, and fit it to the same chords. This also works after you save and reopen the song.
+
+**New Tune** replaces the tune you're on if that one was generated, or if it's the example in a new song. A tune you wrote is never replaced: the new one is added to the song. **Add Tune** always adds.
+
+A new part replaces everything in its voice, including changes you made there by hand. The other voices aren't touched.
+
+### One pattern
+
+Put the cursor in a pattern. Next to **Pattern**, choose **Melody**, **Bass**, **Drums and chords**, **Drums** or **Chords**, and click **Fill**. This works in any song: the key and chords come from what the other two voices play at that point. If they're empty, they follow the **Mood** and **Key** settings. Set **Key** if the guess is wrong.
+
+- Melodies and bass lines use the selected instrument. Drums and chords use the song's instruments called `kick`, `snare`, `hihat`, `major` and `minor`, and add the ones that are missing.
+- **Vary** changes a few notes and leaves the rest.
+- Every order step that plays the pattern changes. To change only one, use **Copy pattern** first.
+
+### One instrument
+
+Next to **Instrument**, choose a kind, then:
+
+- **Add** adds a new one to the song.
+- **Replace** puts a new one in place of the selected instrument. The notes stay, so you can try sounds while the tune plays.
+- **Mutate** makes a variation of the selected instrument, in its place.
+
+If no music is playing, you hear a note on the new instrument. The SID has one filter for all voices, so use it in one instrument at a time. Generated tunes only use it for the bass.
+
 ## Commands
 
 | Command | Meaning |

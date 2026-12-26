@@ -143,7 +143,7 @@ A bank has `effects`, a list of effects. An **effect** has:
 
 A **pattern** has `name` and `rows`. A **row** has `note` (-1 for none, -2 for note off, otherwise 0 to 95), `instrument` (an index, or -1 to keep the voice's instrument), `command` (0 to 15) and `param` (0 to 255). The commands are listed on the [tracker help page](../src/KickStudio.App/Help/tracker.md#commands).
 
-A **subtune** has `name`, `speed` (frames per row at the start, default 6), `orders` (three lists, one per voice, of `{ "pattern": index, "transpose": semitones }`) and `loop` (three order-step indexes to jump back to at the end, or -1 to stop that voice).
+A **subtune** has `name`, `speed` (frames per row at the start, default 6), `orders` (three lists, one per voice, of `{ "pattern": index, "transpose": semitones }`) and `loop` (three order-step indexes to jump back to at the end, or -1 to stop that voice). A tune from the music generator also has a `recipe`, which lets the tracker make one part again to fit the others: `mood`, `key` (0 is C, 11 is B), `scale` and `chords` (one per bar, as scale steps 0 to 6). It doesn't affect how the tune plays, and it's dropped if it isn't valid.
 
 ### Song data on the C64
 
