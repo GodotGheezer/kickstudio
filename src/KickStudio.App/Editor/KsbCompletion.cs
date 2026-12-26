@@ -35,6 +35,7 @@ public static partial class KsbCompletion
         ("PART", "PART WOLF = WOLF_MAP, WOLF_SONG\nAssets that load from the disk or cartridge together. WOLF_* stands for all names that begin like that\nPART WOLF on a line of its own begins code that loads with the part, up to END PART"),
         ("PRINT", "PRINT text; number\nPRINT AT column, row; text prints at a place on the screen, and PRINT#file, text writes to a file"),
         ("RANDOM", "RANDOM(n)\nA random whole number from 0 to n - 1"),
+        ("RASTER", "ON RASTER line GOSUB label\nRuns a subroutine whenever the picture gets to a line, 16 to 249. ON RASTER OFF label stops it, and ON RASTER OFF stops them all"),
         ("RIGHT$", "RIGHT$(text, count)\nThe last characters of a text"),
         ("RND", "RND(1)\nA random decimal number from 0 up to 1"),
         ("SAVE", "SAVE name, 8, first, last\nSaves the memory from one address to another"),

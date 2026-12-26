@@ -62,6 +62,9 @@ internal sealed class KsbCode
     /// <summary>Where the next line goes, for <see cref="Cut"/>.</summary>
     public int Position => _lines.Count;
 
+    /// <summary>The lines between two positions, and whether each is from an ASM block.</summary>
+    public IEnumerable<(string Text, bool IsPassedThrough)> Between(int from, int to) => _lines[from..to].Select(l => (l.Text, l.IsPassedThrough));
+
     /// <summary>Takes out everything from a position on.</summary>
     public KsbCode Cut(int position)
     {

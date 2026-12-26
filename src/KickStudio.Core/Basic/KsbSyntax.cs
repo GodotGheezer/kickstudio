@@ -50,6 +50,11 @@ internal sealed record KsbJump(KsbSpan Span, KsbTarget Target, bool Subroutine) 
 
 internal sealed record KsbOn(KsbSpan Span, KsbExpression Value, IReadOnlyList<KsbTarget> Targets, bool Subroutine) : KsbStatement(Span);
 
+/// <summary>ON RASTER: a subroutine that runs whenever the picture gets to a line, or stops doing that.</summary>
+/// <param name="Line">The raster line, or null for OFF.</param>
+/// <param name="Target">The subroutine, or null for all of them.</param>
+internal sealed record KsbRaster(KsbSpan Span, KsbExpression? Line, KsbTarget? Target) : KsbStatement(Span);
+
 internal sealed record KsbReturn(KsbSpan Span) : KsbStatement(Span);
 
 internal sealed record KsbEnd(KsbSpan Span) : KsbStatement(Span);

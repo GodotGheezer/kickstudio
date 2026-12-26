@@ -496,12 +496,13 @@ internal sealed class KsbScroll(KsbMap map, int row)
     }
 
     /// <summary>What the frame interrupt does for a map that scrolls. The colours and what follows can be interrupted again.</summary>
-    /// <param name="hasMoreSprites">True when the interrupts are also for sprites, which then work out what comes when.</param>
-    public static string Interrupt(bool hasMoreSprites) => !hasMoreSprites ? InterruptCode : InterruptCode
+    /// <param name="hasLines">True when the interrupts are also for sprites or ON RASTER, which then work out what comes when.</param>
+    /// <param name="hasMoreSprites">True when some of them are for sprites.</param>
+    public static string Interrupt(bool hasLines, bool hasMoreSprites) => !hasLines ? InterruptCode : InterruptCode
         .Replace("sta VIC_RASTER", "sta rt_split_line", StringComparison.Ordinal)
         .Replace("jmp rt_interrupt_exit", "jmp rt_next_line", StringComparison.Ordinal)
         .Replace("beq !done+\n        lda rt_scroll_ready", "beq !ready+\n        lda rt_scroll_ready", StringComparison.Ordinal)
-        .Replace("!ready: cli", "!ready: txa\n        pha\n        jsr rt_sprites_first\n        pla\n        tax\n        cli", StringComparison.Ordinal);
+        .Replace("!ready: cli", $"!ready: txa\n        pha\n        jsr {(hasMoreSprites ? "rt_sprites_first" : "rt_next_line")}\n        pla\n        tax\n        cli", StringComparison.Ordinal);
 
     private const string InterruptCode = """
 
@@ -593,8 +594,8 @@ internal sealed class KsbScroll(KsbMap map, int row)
         """;
 
     /// <summary>What all maps share. rt_scroll_move does the work of SCROLL.</summary>
-    /// <param name="hasMoreSprites">The same as for <see cref="Interrupt"/>.</param>
-    public static string Shared(bool hasMoreSprites) => !hasMoreSprites ? SharedCode
+    /// <param name="hasLines">The same as for <see cref="Interrupt"/>.</param>
+    public static string Shared(bool hasLines) => !hasLines ? SharedCode
         : SharedCode.Replace("        sta rt_split\n", "        sta rt_split\n        sta rt_between\n", StringComparison.Ordinal);
 
     private const string SharedCode = """

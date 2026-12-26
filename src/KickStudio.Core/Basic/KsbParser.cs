@@ -12,7 +12,7 @@ internal sealed partial class KsbParser
         "ASM", "CONST", "DATA", "DIM", "ELSE", "END", "ENDIF", "FOR", "GOSUB", "GOTO", "IF", "LET", "NEXT", "ON", "POKE", "PRINT",
         "READ", "REM", "RESTORE", "RETURN", "STEP", "STOP", "SYS", "THEN", "TO", "WAIT", "WEND", "WHILE", "AS",
         "AT", "BACKGROUND", "BORDER", "DRAW", "MUSIC", "OFF", "SCROLL", "SHOW", "SOUND", "SPRITE", "VSYNC",
-        "CLOSE", "CLR", "CMD", "DEF", "FN", "GET", "INPUT", "LOAD", "OPEN", "PART", "RUN", "SAVE",
+        "CLOSE", "CLR", "CMD", "DEF", "FN", "GET", "INPUT", "LOAD", "OPEN", "PART", "RASTER", "RUN", "SAVE",
     ];
 
     public static readonly IReadOnlyList<string> TypeWords = ["BYTE", "WORD", "INTEGER"];
@@ -569,6 +569,12 @@ internal sealed partial class KsbParser
 
     private void ReadOn(KsbSpan span)
     {
+        if (Accept("RASTER"))
+        {
+            ReadRaster(span);
+            return;
+        }
+
         var value = ReadExpression();
         var subroutine = Current.Is("GOSUB");
         if (!subroutine && !Current.Is("GOTO"))
@@ -578,6 +584,23 @@ internal sealed partial class KsbParser
 
         _next++;
         Add(new KsbOn(span, value, ReadList(ReadTarget), subroutine));
+    }
+
+    private void ReadRaster(KsbSpan span)
+    {
+        if (Accept("OFF"))
+        {
+            Add(new KsbRaster(span, null, AtStatementEnd ? null : ReadTarget()));
+            return;
+        }
+
+        var line = ReadExpression();
+        if (!Accept("GOSUB"))
+        {
+            throw new KsbSyntaxException("ON RASTER needs GOSUB after the line, such as ON RASTER 100 GOSUB BARS.", SpanOf(Current));
+        }
+
+        Add(new KsbRaster(span, line, ReadTarget()));
     }
 
     private void ReadSprite(KsbSpan span)
