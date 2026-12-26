@@ -15,14 +15,15 @@ namespace KickStudio.Core.Basic;
 /// <param name="routines">Its routines, texts and tables, and about how big they are.</param>
 /// <param name="variables">The variables.</param>
 /// <param name="hasText">True when texts go behind the variables, which then get as much memory as there is.</param>
-internal sealed class KsbLayout(IReadOnlyList<KsbInclude> includes, KsbParts parts, KsbCode start, (KsbCode Code, int Size) program, (KsbCode Code, int Size) routines, KsbCode variables, bool hasText)
+/// <param name="hasSecondScreen">True when SCROLL needs the last 1 KB of the memory that the VIC-II sees.</param>
+internal sealed class KsbLayout(IReadOnlyList<KsbInclude> includes, KsbParts parts, KsbCode start, (KsbCode Code, int Size) program, (KsbCode Code, int Size) routines, KsbCode variables, bool hasText, bool hasSecondScreen)
 {
     /// <summary>Where the code starts: behind the BASIC line that runs it.</summary>
     public const int CodeStart = 0x0810;
 
     private const int VideoStart = 0x2000;
 
-    private const int VideoEnd = 0x4000;
+    private int VideoEnd => hasSecondScreen ? KsbScroll.SecondScreen : 0x4000;
 
     /// <summary>4 KB between the ROMs that a program without big arrays has free.</summary>
     private const int HighMemory = 0xc000;
@@ -31,7 +32,7 @@ internal sealed class KsbLayout(IReadOnlyList<KsbInclude> includes, KsbParts par
 
     public void Write(KsbCode output)
     {
-        var reserved = includes.Concat(parts.Includes).SelectMany(i => i.Reserved).OrderBy(r => r.Start).ToList();
+        var reserved = includes.Concat(parts.Includes).SelectMany(i => i.Reserved).Concat(hasSecondScreen ? [(Start: KsbScroll.SecondScreen, End: 0x3fff)] : []).OrderBy(r => r.Start).ToList();
         var bitmaps = includes.Where(i => i.Reserved.Count > 0).ToList();
         var others = includes.Where(i => i.Reserved.Count == 0).ToList();
         var hasAssets = includes.Count > 0 || parts.Any;
@@ -56,7 +57,7 @@ internal sealed class KsbLayout(IReadOnlyList<KsbInclude> includes, KsbParts par
             {
                 output.Text($"#import \"{include.File}\"");
                 output.Text(string.Create(CultureInfo.InvariantCulture,
-                    $".errorif {include.Label} + {include.VideoSize} > {KsbGenerator.Hex(VideoEnd)}, \"The sprites and charsets the program uses don't fit. They have to be between {KsbGenerator.Hex(VideoStart)} and {KsbGenerator.Hex(VideoEnd - 1)}, but {include.Label} ends at $\" + toHexString({include.Label} + {include.VideoSize - 1}) + \". They take {others.Sum(o => o.VideoSize)} bytes of 8192.\""));
+                    $".errorif {include.Label} + {include.VideoSize} > {KsbGenerator.Hex(VideoEnd)}, \"The sprites and charsets the program uses don't fit. They have to be between {KsbGenerator.Hex(VideoStart)} and {KsbGenerator.Hex(VideoEnd - 1)}, but {include.Label} ends at $\" + toHexString({include.Label} + {include.VideoSize - 1}) + \". They take {others.Sum(o => o.VideoSize)} bytes of {VideoEnd - VideoStart}.\""));
             }
 
             if (parts.GraphicsSize > 0)
@@ -73,13 +74,17 @@ internal sealed class KsbLayout(IReadOnlyList<KsbInclude> includes, KsbParts par
 
             foreach (var include in others.Where(i => i.VideoSize == 0))
             {
-                if (parts.Any && !include.IsFixed)
+                if ((parts.Any || hasSecondScreen) && !include.IsFixed)
                 {
                     // Its include only knows the bitmaps that are always in memory.
                     StepAround(include.Size, "More assets");
                 }
 
                 output.Text($"#import \"{include.File}\"");
+                if (hasSecondScreen && include.IsFixed)
+                {
+                    output.Text(string.Create(CultureInfo.InvariantCulture, $".errorif * > {KsbGenerator.Hex(VideoEnd)} && * - {include.Size} < $4000, \"{include.Label.ToUpperInvariant()} is where SCROLL has its second screen, {KsbGenerator.Hex(VideoEnd)} to $3fff. Give it another address, or take out the one it has.\""));
+                }
             }
         }
 

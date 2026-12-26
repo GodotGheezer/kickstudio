@@ -166,6 +166,7 @@ play:
 | `HITBG(n)` | True when sprite `n` touches the picture behind it |
 | `SHOW name` | Shows a PETSCII screen or a bitmap |
 | `DRAW name, row` | Clears the screen and draws a tile map, from the top row if you leave out `row` |
+| `SCROLL x, y` | Moves a map that is bigger than the screen. See [Maps that scroll](#maps-that-scroll) |
 | `FLAGS(column, row)` | The flags of the tile drawn at a place on the screen |
 | `MUSIC name`, `MUSIC OFF` | Starts a tune, or stops the music |
 | `SOUND name` | Plays a sound effect |
@@ -184,9 +185,38 @@ An asset has its file name: `assets/title.bitmap.json` is `TITLE`. The sprites a
 - There are 8 sprites. Objects with several sprites don't work yet.
 - Sprites are hidden while a bitmap shows.
 - `HIT` and `HITBG` tell what happened between the last two `VSYNC`s.
-- `DRAW` can't scroll, and `SHOW` can't show FLI pictures.
+- `SHOW` can't show FLI pictures.
 - After `DRAW`, `PRINT` uses the characters of the map's charset, so the letters have to be in it.
 - Sprites and charsets share 8 KB. That is room for 96 sprites and a full charset.
+
+### Maps that scroll
+
+`DRAW` shows the top left corner of a map that is bigger than the screen. `SCROLL x, y` then moves it, so that the pixel at `x`, `y` of the map is in the corner. Leave out `y` for a map that only goes sideways.
+
+```
+DIM X AS WORD, CAMERA AS WORD
+DRAW LEVEL, 1
+PRINT AT 0, 0; "SCORE";
+
+walk:
+  VSYNC
+  SCROLL CAMERA
+  SPRITE 0, SPRITES.HERO, X - CAMERA + 31, 150
+  IF JOY(2, LEFT) AND X > 0 THEN X = X - 2
+  IF JOY(2, RIGHT) AND X < 1200 THEN X = X + 2
+  IF X > 150 THEN CAMERA = X - 150 ELSE CAMERA = 0
+  GOTO walk
+```
+
+- Call `SCROLL` once for each `VSYNC`. A place beyond the edge of the map shows the edge.
+- A map that goes sideways can start at any row, and can end above the last one. The rows above and below it stay where they are, for a score or lives.
+- A map with more than 25 rows of characters goes up and down too. It takes the whole screen, so put a score there with sprites.
+- Pixel 0 of the picture is at sprite `x` 31. It is at sprite `y` 55 for a map that goes up and down, and at 51 + 8 times the map's first row for one that only goes sideways.
+- While a map scrolls, `FLAGS(column, row)` counts from the corner of the map instead of the screen. The tile below the pixel at `X`, `Y` of the map is `FLAGS(X / 8, Y / 8)`.
+- A map in which everything has the same colour runs smoothly at up to 4 pixels a frame. With several colours it is 2, because the C64 has to move the colours too. Slow game code lowers that.
+- `PRINT` only works on the rows that stay.
+- The rows that stay flicker while the program uses a disk file.
+- `SCROLL` takes 1 KB from the memory for sprites and charsets, which leaves 7 KB.
 
 ## Parts that load while the program runs
 
@@ -207,7 +237,7 @@ MUSIC WOLF_SONG.MAIN
 
 - Parts need an output type to load from: **D64**, or **CRT** with the type **Magic Desk**. KickStudio puts the files there by itself. A cartridge loads a part in less than a second, and a real disk drive needs about 25 seconds for 10 KB.
 - What two parts need, such as the sprites of the hero, stays out of both and is then always in memory. A charset goes with the maps and screens that use it.
-- Loading a part hides all sprites, and stops the music if there are songs in parts. A picture or map from the part before breaks up on the screen, so `SHOW` something that is always in memory first.
+- Loading a part hides all sprites, and stops the music if there are songs in parts. A map stops scrolling until the next `DRAW`. A picture or map from the part before breaks up on the screen, so `SHOW` something that is always in memory first.
 - Songs can be in parts when the project has at least two. A sprite sheet, map or song with an address of its own can't.
 - Bitmaps in different parts can have the same address.
 - Your code, texts and sound effects always stay in memory.

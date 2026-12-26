@@ -11,7 +11,7 @@ internal sealed partial class KsbParser
     [
         "ASM", "CONST", "DATA", "DIM", "ELSE", "END", "ENDIF", "FOR", "GOSUB", "GOTO", "IF", "LET", "NEXT", "ON", "POKE", "PRINT",
         "READ", "REM", "RESTORE", "RETURN", "STEP", "STOP", "SYS", "THEN", "TO", "WAIT", "WEND", "WHILE", "AS",
-        "AT", "BACKGROUND", "BORDER", "DRAW", "MUSIC", "OFF", "SHOW", "SOUND", "SPRITE", "VSYNC",
+        "AT", "BACKGROUND", "BORDER", "DRAW", "MUSIC", "OFF", "SCROLL", "SHOW", "SOUND", "SPRITE", "VSYNC",
         "CLOSE", "CLR", "CMD", "DEF", "FN", "GET", "INPUT", "LOAD", "OPEN", "PART", "RUN", "SAVE",
     ];
 
@@ -290,6 +290,9 @@ internal sealed partial class KsbParser
                 break;
             case "DRAW":
                 Add(new KsbDraw(span, ReadAssetName("the name of a map"), Accept(",") ? ReadExpression() : null));
+                break;
+            case "SCROLL":
+                Add(new KsbScrollTo(span, ReadExpression(), Accept(",") ? ReadExpression() : null));
                 break;
             case "MUSIC":
                 Add(new KsbMusic(span, Accept("OFF") ? null : ReadAssetName("the name of a tune, or OFF")));

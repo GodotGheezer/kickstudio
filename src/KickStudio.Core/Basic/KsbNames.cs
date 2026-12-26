@@ -453,6 +453,13 @@ internal sealed partial class KsbNames
                 var row = BindWhole(call.Arguments[1]);
                 return new KsbRoutineValue([column, row], g =>
                 {
+                    if (Game.Scroll)
+                    {
+                        g.Pass((column, "rt_a", "rt_a + 1"), (row, "rt_b", "rt_b + 1"));
+                        g.Add("jsr rt_flags");
+                        return;
+                    }
+
                     g.Pass((column, "rt_a", null), (row, "rt_b", null));
                     g.Add("lda rt_a", "ldy rt_b", "jsr rt_flags");
                 }, 0, 255);
