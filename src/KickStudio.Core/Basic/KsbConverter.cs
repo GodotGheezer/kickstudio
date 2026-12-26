@@ -19,10 +19,12 @@ public sealed class KsbConverter
     private readonly KsbNames _names;
     private readonly Dictionary<string, KsbSpan> _labels = new(StringComparer.Ordinal);
     private readonly List<(byte[] Bytes, string Label)> _texts = [];
-    private readonly List<(string Label, bool IsByte)> _limits = [];
+    private readonly List<(string Label, int Size)> _limits = [];
     private readonly List<KsbTarget> _restores = [];
     private int _commentedLine;
     private bool _forExport;
+    private bool _hasCmd;
+    private bool _hasClear;
 
     private readonly KsbAssets _assets;
     private readonly KsbGame _game;
@@ -70,12 +72,28 @@ public sealed class KsbConverter
             Restore("data_start");
         }
 
+        _hasCmd = source.HasCmd;
         Write(source.Statements);
+        _code.SourceLine = 0;
+        _code.Add("jmp rt_end");
+        _names.CheckFunctions();
+        foreach (var function in _names.UsedFunctions.ToList())
+        {
+            _code.SourceLine = function.Source.Span.Line;
+            _generator.KeepTemporaries();
+            _code.Text(string.Empty);
+            _code.Label(function.Label);
+            _generator.Load(function.Body!);
+            _code.Add("rts");
+        }
+
         _code.SourceLine = 0;
         foreach (var target in _restores)
         {
             CheckTarget(target);
         }
+
+        _names.WarnAboutUnset(string.Join('\n', AsmBlocks(source.Statements).SelectMany(b => b.Lines)));
     }
 
     private KsbOutput Assemble(KsbSource source)
@@ -83,21 +101,107 @@ public sealed class KsbConverter
         // What every program does first and last depends on what the rest of it uses. These parts stay low in memory, because
         // BASIC's ROM is there while they run.
         var start = new KsbCode();
-        start.Label("start");
-        start.Add("tsx", "stx rt_stack");
-        start.Source("        lda #$36                // BASIC's ROM makes room for more memory");
-        start.Add("sta CPU_PORT", $"jsr {_runtime.Use("rt_clear")}");
+        start.Source("""
+            start:
+                    ldx #rt_saved_end - rt_saved - 5    // zero page as BASIC has it
+            !:      lda $02, x
+                    sta rt_saved, x
+                    dex
+                    bpl !-
+                    lda $7a
+                    sta rt_saved_end - 4
+                    lda $7b
+                    sta rt_saved_end - 3
+                    lda $0300
+                    sta rt_saved_end - 2
+                    lda $0301
+                    sta rt_saved_end - 1
+                    tsx
+                    stx rt_stack
+            rt_restart:
+                    lda #$36                // BASIC's ROM makes room for more memory
+                    sta CPU_PORT
+                    lda #<rt_error          // errors in the ROM end the program too
+                    sta $0300
+                    lda #>rt_error
+                    sta $0301
+            """);
+        if (_runtime.HasFiles)
+        {
+            start.Add("jsr KERNAL_CLALL");
+        }
+
+        Clear(start, "vars_start");
         start.Source(_game.Start());
         start.Add("jmp program");
+        if (_hasClear)
+        {
+            // What this does depends on the whole program, so CLR calls it.
+            start.Text(string.Empty);
+            start.Label("rt_clr");
+            if (_runtime.HasFiles)
+            {
+                start.Add("jsr KERNAL_CLALL");
+            }
+
+            Clear(start, "vars_program");
+            start.Add("rts");
+        }
+
         start.Text(string.Empty);
-        start.Text("        // The end of the program: back to READY.");
+        start.Text("// The end of the program: back to READY.");
+        start.Label("rt_end");
+        start.Add("ldx rt_stack", "txs");
+        start.Label("rt_finish");
         start.Source(_game.End());
+        if (_runtime.HasFiles)
+        {
+            start.Add("jsr KERNAL_CLRCHN");
+        }
+
+        start.Source("""
+                    lda #$37                // BASIC's ROM is back
+                    sta CPU_PORT
+                    ldx #rt_saved_end - rt_saved - 5
+            !:      lda rt_saved, x
+                    sta $02, x
+                    dex
+                    bpl !-
+                    lda rt_saved_end - 4
+                    sta $7a
+                    lda rt_saved_end - 3
+                    sta $7b
+                    lda rt_saved_end - 2
+                    sta $0300
+                    lda rt_saved_end - 1
+                    sta $0301
+                    cli
+                    rts
+
+            // Ends the program with BASIC's error message number X.
+            rt_error:
+                    stx rt_error_number
+                    jsr rt_finish
+                    lda #$ff                // no line number
+                    sta $3a
+                    ldx rt_error_number
+                    jmp ($0300)
+            rt_error_number:
+                    .byte 0
+            rt_saved:
+                    .fill 36, 0
+            rt_saved_end:
+            """);
+        foreach (var part in _runtime.LowSource().Prepend(_game.Interrupt()).Where(p => p.Length > 0))
+        {
+            start.Text(string.Empty);
+            start.Source(part);
+        }
 
         var program = new KsbCode();
         program.Text(string.Empty);
         program.Label("program");
         program.Append(_code);
-        program.Add("jmp rt_end");
 
         var support = new KsbCode();
         support.Text(string.Empty);
@@ -109,7 +213,8 @@ public sealed class KsbConverter
             support.Source(part);
         }
 
-        if (_texts.Count > 0 || _tables.Count > 0)
+        var constants = _generator.Constants().ToList();
+        if (_texts.Count > 0 || _tables.Count > 0 || constants.Count > 0)
         {
             support.Text(string.Empty);
         }
@@ -120,6 +225,7 @@ public sealed class KsbConverter
             support.Source("        .byte " + string.Join(", ", bytes.Append((byte)0).Select(b => string.Create(CultureInfo.InvariantCulture, $"${b:x2}"))));
         }
 
+        constants.ForEach(support.Source);
         foreach (var (label, bytes) in _tables)
         {
             support.Source($"{label}: .byte {string.Join(", ", bytes.Select(b => b.ToString(CultureInfo.InvariantCulture)))}");
@@ -132,14 +238,32 @@ public sealed class KsbConverter
         output.Source(KsbRuntime.ZeroPage);
         foreach (var (name, value) in _names.Constants)
         {
-            output.Text(string.Create(CultureInfo.InvariantCulture, $".const const_{KsbNames.LabelPart(name)} = {value}"));
+            if (value is KsbConstantValue or KsbDecimalConstant)
+            {
+                output.Text(string.Create(CultureInfo.InvariantCulture, $".const const_{KsbNames.LabelPart(name)} = {(value is KsbDecimalConstant d ? d.Value.ToString("0.0###############", CultureInfo.InvariantCulture) : value.Minimum)}"));
+            }
+        }
+
+        if (_runtime.HasText)
+        {
+            output.Text($".const TEXT_END = {KsbGenerator.Hex(EndOfMemory)}");
         }
 
         output.Text(string.Empty);
         output.Text("BasicUpstart2(start)");
         // The show and draw macros only show as a call in the code, so their size is added.
-        new KsbLayout(UsedIncludes(source), start, (program, program.EstimatedSize), (support, support.EstimatedSize + _macroSizes.Values.Sum()), Variables()).Write(output);
+        new KsbLayout(UsedIncludes(source), start, (program, program.EstimatedSize), (support, support.EstimatedSize + _macroSizes.Values.Sum()), Variables(), _runtime.HasText).Write(output);
         return output.ToOutput();
+    }
+
+    /// <summary>Code that sets the variables from a label on to zero.</summary>
+    private void Clear(KsbCode code, string from)
+    {
+        code.Add($"lda #<{from}", $"ldy #>{from}", $"jsr {_runtime.Use("rt_clear")}");
+        if (_runtime.HasText)
+        {
+            code.Add("lda #<vars_end", "sta rt_heap", "lda #>vars_end", "sta rt_heap + 1");
+        }
     }
 
     /// <summary>The assets that commands use, and those whose names an ASM block mentions.</summary>
@@ -161,12 +285,19 @@ public sealed class KsbConverter
 
     // ----- Labels and DATA -----
 
-    private readonly List<(int Value, string? Label)> _data = [];
+    private readonly List<KsbValue> _data = [];
+    private bool _readsText;
+
+    // DATA with only whole numbers takes one or two bytes for each. Otherwise all items are decimal numbers, or all are text.
+    private KsbKind _dataKind;
 
     private void FindLabels(List<KsbStatement> statements)
     {
         var waiting = new List<string>();
         Visit(statements);
+        _dataKind = _readsText || _data.Any(d => d.Kind == KsbKind.Text) ? KsbKind.Text
+            : _data.Any(d => d.Kind == KsbKind.Decimal) || (_data.Any(d => d.Minimum < 0) && _data.Any(d => d.Maximum > short.MaxValue)) ? KsbKind.Decimal
+            : KsbKind.Whole;
 
         void Visit(List<KsbStatement> list)
         {
@@ -185,8 +316,9 @@ public sealed class KsbConverter
                     case KsbData data:
                         foreach (var item in data.Items)
                         {
-                            var value = _names.Constant(item, "DATA needs fixed numbers for now.") ?? 0;
-                            _data.Add((value, null));
+                            // A word without quotes is text, unless it is the name of a constant.
+                            _data.Add(item is KsbName word && !_names.Constants.ContainsKey(word.Name) ? new KsbTextConstant(KsbLexer.TextOf(word.Name))
+                                : _names.FixedValue(item, "DATA needs fixed values.") ?? new KsbConstantValue(0));
                             if (waiting.Count > 0)
                             {
                                 foreach (var label in waiting)
@@ -198,6 +330,9 @@ public sealed class KsbConverter
                             }
                         }
 
+                        break;
+                    case KsbRead read:
+                        _readsText |= read.Targets.Any(t => (t as KsbName)?.Name.EndsWith('$') ?? ((KsbCall)t).Name.EndsWith('$'));
                         break;
                     case KsbIf i:
                         Visit(i.Then);
@@ -240,10 +375,14 @@ public sealed class KsbConverter
         }
 
         // The numbers of a program that only has bytes take one byte each.
-        var bytes = _data.All(d => d.Value is >= 0 and <= 255);
+        var bytes = _dataKind == KsbKind.Whole && _data.All(d => d.FitsByte);
         var wanted = _restores.Where(r => _dataLabels.ContainsKey(r.Name)).ToLookup(r => _dataLabels[r.Name], r => r.Name);
         code.Text(string.Empty);
-        code.Text($".const DATA_ITEM_SIZE = {(bytes ? 1 : 2)}");
+        if (_dataKind == KsbKind.Whole)
+        {
+            code.Text($".const DATA_ITEM_SIZE = {(bytes ? 1 : 2)}");
+        }
+
         code.Label("data_start");
         var row = new List<int>();
         for (var i = 0; i < _data.Count; i++)
@@ -257,8 +396,27 @@ public sealed class KsbConverter
                 }
             }
 
-            row.Add(_data[i].Value & (bytes ? 0xff : 0xffff));
-            if (row.Count == 16)
+            switch (_dataKind)
+            {
+                case KsbKind.Whole:
+                    row.Add(_data[i].Minimum & (bytes ? 0xff : 0xffff));
+                    break;
+                case KsbKind.Decimal:
+                    row.AddRange(KsbDecimal.ToBytes(_data[i] is KsbDecimalConstant d ? d.Value : _data[i].Minimum).Select(b => (int)b));
+                    break;
+                default:
+                    var text = _data[i] switch
+                    {
+                        KsbTextConstant t => t.Bytes,
+                        KsbDecimalConstant number => KsbLexer.TextOf(number.Value.ToString("G9", CultureInfo.InvariantCulture)),
+                        var n => KsbLexer.TextOf(n.Minimum.ToString(CultureInfo.InvariantCulture)),
+                    };
+                    row.Add(text.Length);
+                    row.AddRange(text.Select(b => (int)b));
+                    break;
+            }
+
+            if (row.Count >= 16 || _dataKind == KsbKind.Text)
             {
                 Flush();
             }
@@ -271,32 +429,66 @@ public sealed class KsbConverter
         {
             if (row.Count > 0)
             {
-                code.Source($"        {(bytes ? ".byte" : ".word")} {string.Join(", ", row.Select(v => v.ToString(CultureInfo.InvariantCulture)))}");
+                code.Source($"        {(_dataKind != KsbKind.Whole || bytes ? ".byte" : ".word")} {string.Join(", ", row.Select(v => v.ToString(CultureInfo.InvariantCulture)))}");
                 row.Clear();
             }
         }
     }
+
+    /// <summary>The next DATA item, as the kind that its variable needs.</summary>
+    private KsbValue NextData(KsbKind kind) => _dataKind switch
+    {
+        KsbKind.Whole => new KsbRoutineValue([], g => g.Add($"jsr {g.Use("rt_read")}"), Math.Min(_data.Min(d => d.Minimum), 0), _data.Max(d => d.Maximum)),
+        KsbKind.Decimal => new KsbDecimalRoutine([], g => g.Add($"jsr {g.Use("rt_read_number")}")),
+        _ when kind == KsbKind.Text => new KsbTextRoutine([], (g, place) =>
+        {
+            g.Add($"jsr {g.Use("rt_read_text")}");
+            g.AppendRaw(place);
+        }),
+        _ => new KsbDecimalRoutine([], g => g.Add($"jsr {g.Use("rt_read_text_number")}")),
+    };
 
     private KsbCode Variables()
     {
         var code = new KsbCode();
         code.Label("vars_start");
         code.Source(_game.Variables());
+        if (_runtime.HasOutput || _runtime.HasInput)
+        {
+            code.Source("rt_channel: .byte 0        // 1 when PRINT goes to a file");
+        }
+
+        if (_runtime.HasInput)
+        {
+            code.Source("rt_input_at: .byte 0       // how much of the line has been read\nrt_input_file: .byte 0");
+        }
+
+        code.Label("vars_program");
+        if (_runtime.HasText)
+        {
+            code.Source(string.Create(CultureInfo.InvariantCulture, $"rt_texts: .fill {3 * Math.Max(_generator.TextsNeeded, 1)}, 0   // the texts being put together: length and address"));
+        }
+
+        for (var i = 0; i < _generator.NumbersNeeded; i++)
+        {
+            code.Source(string.Create(CultureInfo.InvariantCulture, $"num{i}: .fill 5, 0"));
+        }
+
         for (var i = KsbRuntime.FastTemporaries; i < _generator.TemporariesNeeded; i++)
         {
             code.Source(string.Create(CultureInfo.InvariantCulture, $"tmp{i}: .word 0"));
         }
 
-        foreach (var (label, isByte) in _limits)
+        foreach (var (label, size) in _limits)
         {
-            code.Source($"{label}: {(isByte ? ".byte" : ".word")} 0");
+            code.Source(string.Create(CultureInfo.InvariantCulture, $"{label}: .fill {size}, 0"));
         }
 
-        foreach (var v in _names.Variables)
+        foreach (var v in _names.Variables.Concat(_names.UsedFunctions.Select(f => f.Parameter!)))
         {
             if (v.Sizes is null)
             {
-                code.Source($"{v.Label}: {(v.IsByte ? ".byte" : ".word")} 0");
+                code.Source(v.IsWhole ? $"{v.Label}: {(v.IsByte ? ".byte" : ".word")} 0" : string.Create(CultureInfo.InvariantCulture, $"{v.Label}: .fill {v.ItemSize}, 0"));
             }
             else if (v.IsSplit)
             {
@@ -304,7 +496,7 @@ public sealed class KsbConverter
             }
             else
             {
-                code.Source(string.Create(CultureInfo.InvariantCulture, $"{v.Label}: .fill {(v.IsByte ? v.Count : 2 * v.Count)}, 0"));
+                code.Source(string.Create(CultureInfo.InvariantCulture, $"{v.Label}: .fill {v.ItemSize * v.Count}, 0"));
             }
         }
 
@@ -342,20 +534,21 @@ public sealed class KsbConverter
             case KsbLabel label:
                 _code.Label(LabelOf(label.Name));
                 break;
+            case KsbAssign { Target: KsbName { Name: "TI$" } } time when !_names.Variables.Any(v => v.Name == "TI$"):
+                _generator.UseText(_names.Text(_names.Bind(time.Value), time.Value.Span), "rt_set_time");
+                break;
             case KsbAssign assign:
                 var target = _names.BindTarget(assign.Target);
                 var value = _names.Bind(assign.Value);
                 if (target is not null)
                 {
-                    var variable = target is KsbItemValue i ? i.Variable : ((KsbVariableValue)target).Variable;
-                    CheckFits(value, variable.Minimum, variable.Maximum, $"{variable.Name} is {(variable.Type == KsbType.Integer ? "an" : "a")} {variable.TypeName}", assign.Value.Span);
-                    _generator.Store(target, value);
+                    Assign(target, value, assign.Value.Span);
                 }
 
                 break;
             case KsbPoke poke:
-                var address = _names.Bind(poke.Address);
-                var number = _names.Bind(poke.Value);
+                var address = _names.BindWhole(poke.Address);
+                var number = _names.BindWhole(poke.Value);
                 _names.CheckAddress(address, poke.Address.Span);
                 CheckFits(number, 0, 255, "POKE stores one byte", poke.Value.Span);
                 _generator.Poke(address, number);
@@ -370,7 +563,7 @@ public sealed class KsbConverter
                 var loop = _generator.NewLabel("while");
                 var end = _generator.NewLabel("wend");
                 _code.Label(loop);
-                _generator.Branch(_names.Bind(w.Condition), false, end);
+                _generator.Branch(Condition(w.Condition), false, end);
                 Write(w.Body);
                 Begin(w.WendSpan.Line);
                 _code.Add($"jmp {loop}");
@@ -407,9 +600,50 @@ public sealed class KsbConverter
                 {
                     if (_names.BindTarget(place) is { } bound)
                     {
-                        _code.Add($"jsr {_runtime.Use("rt_read")}");
-                        _generator.Store(bound, null);
+                        var kind = VariableOf(bound).Type == KsbType.Text ? KsbKind.Text : bound.Kind;
+                        if (_data.Count > 0)
+                        {
+                            Assign(bound, NextData(kind), place.Span);
+                        }
                     }
+                }
+
+                break;
+            case KsbDefine:
+                break;
+            case KsbInput input:
+                WriteInput(input);
+                break;
+            case KsbGet get:
+                WriteGet(get);
+                break;
+            case KsbOpen open:
+                WriteOpen(open);
+                break;
+            case KsbClose close:
+                _generator.Byte(_names.BindWhole(close.File));
+                _runtime.Use("rt_file_error");
+                _code.Add("jsr KERNAL_CLOSE");
+                break;
+            case KsbLoad load:
+                WriteLoad(load);
+                break;
+            case KsbSave save:
+                WriteSave(save);
+                break;
+            case KsbClear clear:
+                _code.Add("ldx rt_stack", "txs");
+                if (clear.Restart)
+                {
+                    _code.Add("jmp rt_restart");
+                    break;
+                }
+
+                _hasClear = true;
+                _code.Add("jsr rt_clr");
+                if (_data.Count > 0)
+                {
+                    Restore("data_start");
                 }
 
                 break;
@@ -417,7 +651,7 @@ public sealed class KsbConverter
                 WriteRestore(restore);
                 break;
             case KsbSys sys:
-                var routine = _names.Bind(sys.Address);
+                var routine = _names.BindWhole(sys.Address);
                 _names.CheckAddress(routine, sys.Address.Span);
                 if (routine is KsbConstantValue c)
                 {
@@ -461,7 +695,7 @@ public sealed class KsbConverter
                 _code.Add("jsr rt_vsync");
                 break;
             case KsbColor color:
-                var chosen = _names.Bind(color.Color);
+                var chosen = _names.BindWhole(color.Color);
                 if (chosen is KsbConstantValue { Value: < 0 or > 15 })
                 {
                     _names.Warning("The colours are 0 to 15.", color.Color.Span);
@@ -483,6 +717,26 @@ public sealed class KsbConverter
         }
     }
 
+    private static KsbVariable VariableOf(KsbValue target) => target is KsbItemValue i ? i.Variable : ((KsbVariableValue)target).Variable;
+
+    private void Assign(KsbValue target, KsbValue value, KsbSpan span)
+    {
+        var variable = VariableOf(target);
+        value = _names.Convert(value, variable.Type, span);
+        if (variable.IsWhole)
+        {
+            CheckFits(value, variable.Minimum, variable.Maximum, $"{variable.Name} is {(variable.Type == KsbType.Integer ? "an" : "a")} {variable.TypeName}", span);
+        }
+
+        _generator.Store(target, value);
+    }
+
+    private KsbValue Condition(KsbExpression expression)
+    {
+        var condition = _names.Bind(expression);
+        return condition.Kind == KsbKind.Text ? _names.BindWhole(expression) : condition;
+    }
+
     private void CheckFits(KsbValue value, int minimum, int maximum, string what, KsbSpan span)
     {
         if (value is KsbConstantValue { Value: var n } && (n < minimum || n > maximum))
@@ -495,7 +749,7 @@ public sealed class KsbConverter
 
     private void WriteIf(KsbIf statement)
     {
-        var condition = _names.Bind(statement.Condition);
+        var condition = Condition(statement.Condition);
         if (statement is { Else: null, Then: [KsbJump { Subroutine: false } jump] } && jump.Span.Line == statement.Span.Line && _labels.ContainsKey(jump.Target.Name))
         {
             _generator.Branch(condition, true, LabelOf(jump.Target.Name));
@@ -523,9 +777,22 @@ public sealed class KsbConverter
     private void WriteFor(KsbFor statement)
     {
         var target = _names.BindTarget(statement.Variable);
-        var first = _names.Bind(statement.First);
-        var last = _names.Bind(statement.Last);
-        var step = statement.Step is null ? 1 : _names.Constant(statement.Step, "STEP needs a fixed number for now, such as 2 or -1.") ?? 1;
+        if (target is KsbVariableValue { Variable.IsDecimal: true } number)
+        {
+            WriteDecimalFor(statement, number.Variable);
+            return;
+        }
+
+        if (target is KsbVariableValue { Variable.IsText: true })
+        {
+            _names.Error("FOR needs a number to count with, not a text.", statement.Variable.Span);
+            return;
+        }
+
+        var type = (target as KsbVariableValue)?.Variable.Type ?? KsbType.Integer;
+        var first = _names.Whole(_names.Bind(statement.First), statement.First.Span, type);
+        var last = _names.Whole(_names.Bind(statement.Last), statement.Last.Span, type);
+        var step = statement.Step is null ? 1 : WholeStep(statement.Step, type);
         if (step == 0)
         {
             _names.Error("With STEP 0 the loop would never end.", statement.Step!.Span);
@@ -545,7 +812,7 @@ public sealed class KsbConverter
         var limit = (last as KsbConstantValue)?.Value;
         if (limit is null)
         {
-            _limits.Add((limitLabel, variable.IsByte));
+            _limits.Add((limitLabel, variable.ItemSize));
             _generator.StoreLimit(last, variable, limitLabel);
         }
 
@@ -563,9 +830,56 @@ public sealed class KsbConverter
         }
     }
 
+    private int WholeStep(KsbExpression step, KsbType type)
+    {
+        var message = $"With {(type == KsbType.Integer ? "an INTEGER" : "a " + type.ToString().ToUpperInvariant())} variable, STEP needs a fixed whole number such as 2 or -1. A variable without a type can use any step.";
+        if (_names.FixedValue(step, message) is KsbDecimalConstant { Value: var n } && Math.Floor(n) != n)
+        {
+            _names.Error(message, step.Span);
+            return 1;
+        }
+
+        return _names.Constant(step, message) ?? 1;
+    }
+
+    private void WriteDecimalFor(KsbFor statement, KsbVariable variable)
+    {
+        var first = Number(statement.First);
+        var last = Number(statement.Last);
+        var step = statement.Step is null ? new KsbDecimalConstant(1) : Number(statement.Step);
+        if (step is KsbDecimalConstant { Value: 0 })
+        {
+            _names.Error("With STEP 0 the loop would never end.", statement.Step!.Span);
+        }
+
+        _generator.Store(new KsbVariableValue(variable), first);
+        var start = _generator.NewLabel("for");
+        var limitPlace = Keep(last, "_last");
+        var stepPlace = Keep(step, "_step");
+        _code.Label(start);
+        Write(statement.Body);
+        Begin(statement.NextSpan.Line);
+        _generator.NextNumber(variable, (step as KsbDecimalConstant)?.Value, stepPlace, limitPlace, start);
+
+        KsbValue Number(KsbExpression expression) => _names.Decimal(_names.Bind(expression), expression.Span);
+
+        string Keep(KsbValue value, string name)
+        {
+            if (value is KsbDecimalConstant c)
+            {
+                return _generator.NumberConstant(c.Value);
+            }
+
+            _limits.Add((start + name, 5));
+            _generator.Number(value);
+            _generator.SaveNumber(start + name);
+            return start + name;
+        }
+    }
+
     private void WriteOn(KsbOn on)
     {
-        var value = _names.Bind(on.Value);
+        var value = _names.BindWhole(on.Value);
         var end = _generator.NewLabel("end");
         if (value.FitsByte)
         {
@@ -632,11 +946,11 @@ public sealed class KsbConverter
 
     private void WriteWait(KsbWait wait)
     {
-        var address = _names.Bind(wait.Address);
+        var address = _names.BindWhole(wait.Address);
         _names.CheckAddress(address, wait.Address.Span);
         KsbValue value = new KsbPeekValue(address);
-        var mask = _names.Bind(wait.Mask);
-        var flip = wait.Flip is null ? null : _names.Bind(wait.Flip);
+        var mask = _names.BindWhole(wait.Mask);
+        var flip = wait.Flip is null ? null : _names.BindWhole(wait.Flip);
         var loop = _generator.NewLabel("wait");
         _code.Label(loop);
 
@@ -715,9 +1029,9 @@ public sealed class KsbConverter
     {
         _game.Sprites = true;
         var number = _names.BindSprite(sprite.Number);
-        var x = _names.Bind(sprite.X);
-        var y = _names.Bind(sprite.Y);
-        var frame = sprite.Frame is null ? null : _names.Bind(sprite.Frame);
+        var x = _names.BindWhole(sprite.X);
+        var y = _names.BindWhole(sprite.Y);
+        var frame = sprite.Frame is null ? null : _names.BindWhole(sprite.Frame);
         CheckFits(y, 0, 255, "a sprite's y goes from 0 to 255", sprite.Y.Span);
         if (x is KsbConstantValue { Value: < -32 or > 511 })
         {
@@ -957,8 +1271,8 @@ public sealed class KsbConverter
     {
         if (print.At is { } at)
         {
-            var column = _names.Bind(at.Column);
-            var row = _names.Bind(at.Row);
+            var column = _names.BindWhole(at.Column);
+            var row = _names.BindWhole(at.Row);
             if (column is KsbConstantValue { Value: < 0 or > 39 })
             {
                 _names.Error("The columns are 0 to 39.", at.Column.Span);
@@ -971,6 +1285,13 @@ public sealed class KsbConverter
 
             _generator.Pass((column, "rt_a", null), (row, "rt_b", null));
             _code.Add("ldy rt_a", "ldx rt_b", "clc", "jsr KERNAL_PLOT");
+        }
+
+        if (print.File is { } file)
+        {
+            _generator.Byte(_names.BindWhole(file));
+            _code.Add($"jsr {_runtime.Use("rt_channel_out")}");
+            _runtime.Use("rt_channel_off");
         }
 
         // Text, fixed numbers and the end of the line that follow each other are printed in one go.
@@ -986,21 +1307,18 @@ public sealed class KsbConverter
                 case KsbText t:
                     text.AddRange(t.Bytes.Where(b => b != 0));
                     break;
-                case KsbCall { Name: "CHR$" } call:
-                    var code = _names.Bind(call.Arguments[0]);
-                    CheckFits(code, 0, 255, "CHR$ takes one byte", call.Arguments[0].Span);
-                    if (code is KsbConstantValue { Value: > 0 and <= 255 } fixedCode)
-                    {
-                        text.Add((byte)fixedCode.Value);
-                        break;
-                    }
-
+                case KsbCall { Name: "CHR$" } call when _names.BindWhole(call.Arguments[0]) is var code and not KsbConstantValue:
                     Flush();
                     _generator.Byte(code);
                     _code.Add("jsr KERNAL_CHROUT");
                     break;
                 case KsbCall { Name: "TAB" or "SPC" } call:
-                    var count = _names.Bind(call.Arguments[0]);
+                    if (print.File is not null && call.Name == "TAB")
+                    {
+                        _names.Error("TAB only works on the screen. SPC writes spaces to a file.", call.Span);
+                    }
+
+                    var count = _names.BindWhole(call.Arguments[0]);
                     CheckFits(count, 0, 255, $"{call.Name} takes one byte", call.Arguments[0].Span);
                     Flush();
                     _generator.Byte(count);
@@ -1008,16 +1326,30 @@ public sealed class KsbConverter
                     break;
                 default:
                     var value = _names.Bind(item);
+                    if (value is KsbTextConstant fixedText)
+                    {
+                        text.AddRange(fixedText.Bytes.Where(b => b != 0));
+                        break;
+                    }
+
                     if (value is KsbConstantValue c)
                     {
                         text.AddRange($"{(c.Value < 0 ? "" : " ")}{c.Value.ToString(CultureInfo.InvariantCulture)}".Select(d => (byte)d));
-                        text.Add(29);
+                        if (_hasCmd && print.File is null)
+                        {
+                            Flush();
+                            _code.Add($"jsr {_runtime.Use("rt_skip")}");
+                        }
+                        else
+                        {
+                            text.Add((byte)(print.File is null ? 29 : ' '));
+                        }
+
                         break;
                     }
 
                     Flush();
-                    _generator.Word(value);
-                    _code.Add($"jsr {_runtime.Use(value.IsSigned ? "rt_print_integer" : "rt_print_word")}");
+                    _generator.Print(value);
                     break;
             }
         }
@@ -1028,26 +1360,169 @@ public sealed class KsbConverter
         }
 
         Flush();
+        if (print.File is not null && !print.StaysOpen)
+        {
+            _code.Add("jsr rt_channel_off");
+        }
 
         void Flush()
         {
-            if (text.Count == 1)
-            {
-                _code.Add($"lda #{text[0]}", "jsr KERNAL_CHROUT");
-            }
-            else if (text.Count > 1)
-            {
-                var label = _texts.Find(t => t.Bytes.AsSpan().SequenceEqual(text.ToArray())).Label;
-                if (label is null)
-                {
-                    label = string.Create(CultureInfo.InvariantCulture, $"text_{_texts.Count + 1}");
-                    _texts.Add(([.. text], label));
-                }
-
-                _code.Add($"lda #<{label}", $"ldy #>{label}", $"jsr {_runtime.Use("rt_print")}");
-            }
-
+            PrintText(text);
             text.Clear();
         }
+    }
+
+    /// <summary>Prints fixed characters.</summary>
+    private void PrintText(List<byte> text)
+    {
+        if (text.Count == 1)
+        {
+            _code.Add($"lda #{text[0]}", "jsr KERNAL_CHROUT");
+        }
+        else if (text.Count > 1)
+        {
+            var label = _texts.Find(t => t.Bytes.AsSpan().SequenceEqual(text.ToArray())).Label;
+            if (label is null)
+            {
+                label = string.Create(CultureInfo.InvariantCulture, $"text_{_texts.Count + 1}");
+                _texts.Add(([.. text], label));
+            }
+
+            _code.Add($"lda #<{label}", $"ldy #>{label}", $"jsr {_runtime.Use("rt_print")}");
+        }
+    }
+
+    // ----- INPUT and GET -----
+
+    private void OpenInput(KsbExpression file)
+    {
+        _generator.Byte(_names.BindWhole(file));
+        _code.Add($"jsr {_runtime.Use("rt_channel_in")}");
+        _runtime.Use("rt_channel_off");
+    }
+
+    private void WriteInput(KsbInput input)
+    {
+        var again = _generator.NewLabel("input");
+        var wrong = _generator.NewLabel("wrong");
+        var end = _generator.NewLabel("end");
+        if (input.File is null)
+        {
+            _code.Label(again);
+            PrintText([.. (input.Prompt?.Bytes ?? []).Where(b => b != 0), (byte)'?', (byte)' ']);
+            _code.Add($"jsr {_runtime.Use("rt_input_line")}");
+
+            // As in V2, a line with nothing in it changes nothing.
+            _code.Branch("beq", end);
+        }
+        else
+        {
+            OpenInput(input.File);
+        }
+
+        var hasNumbers = false;
+        foreach (var place in input.Targets)
+        {
+            if (_names.BindTarget(place) is not { } target)
+            {
+                continue;
+            }
+
+            hasNumbers |= target.Kind != KsbKind.Text;
+            Assign(target, target.Kind == KsbKind.Text
+                ? new KsbTextRoutine([], (g, number) =>
+                {
+                    g.Add($"jsr {g.Use("rt_input_item")}");
+                    g.AppendRaw(number);
+                })
+                : new KsbDecimalRoutine([], g =>
+                {
+                    g.Add($"jsr {g.Use("rt_input_item")}", $"jsr {g.Use("rt_raw_number")}");
+                    _code.Branch("bne", wrong);
+                }), place.Span);
+        }
+
+        _code.Add(input.File is null ? $"jsr {_runtime.Use("rt_input_done")}" : "jsr rt_channel_off");
+        if (hasNumbers)
+        {
+            _code.Add($"jmp {end}");
+            _code.Label(wrong);
+            _code.Add(input.File is null ? [$"jsr {_runtime.Use("rt_input_again")}", $"jmp {again}"] : (string[])["ldx #24", "jmp rt_error"]);
+        }
+
+        _code.Label(end);
+    }
+
+    private void WriteGet(KsbGet get)
+    {
+        if (get.File is not null)
+        {
+            OpenInput(get.File);
+        }
+
+        foreach (var place in get.Targets)
+        {
+            if (_names.BindTarget(place) is not { } target)
+            {
+                continue;
+            }
+
+            Assign(target, target.Kind == KsbKind.Text
+                ? new KsbTextRoutine([], (g, number) =>
+                {
+                    g.Add("jsr KERNAL_GETIN");
+                    g.AppendKey(number);
+                })
+                : new KsbRoutineValue([], g => g.Add("jsr KERNAL_GETIN", $"jsr {g.Use("rt_key_digit")}"), 0, 9), place.Span);
+        }
+
+        if (get.File is not null)
+        {
+            _code.Add("jsr rt_channel_off");
+        }
+    }
+
+    // ----- Files -----
+
+    /// <summary>Tells the KERNAL which file comes next, and calls a routine for it.</summary>
+    private void UseFile(KsbExpression? name, KsbValue file, KsbValue device, KsbValue? channel, string routine)
+    {
+        var text = name is null ? new KsbTextConstant([]) : _names.Text(_names.Bind(name), name.Span);
+
+        // As in V2, the disk drive and the printer get no channel when there is none in the program.
+        channel ??= device is KsbConstantValue { Value: < 3 } ? new KsbConstantValue(0) : new KsbConstantValue(255);
+        _generator.WithText(text, place =>
+        {
+            _generator.Pass((file, "rt_a", null), (device, "rt_a + 1", null), (channel, "rt_b", null));
+            _code.Add($"lda #<({place})", $"ldy #>({place})", $"jsr {_runtime.Use(routine)}");
+        });
+    }
+
+    private KsbValue Device(KsbExpression? device) => device is null ? new KsbConstantValue(1) : _names.BindWhole(device);
+
+    private void WriteOpen(KsbOpen open) =>
+        UseFile(open.Name, _names.BindWhole(open.File), Device(open.Device), open.Channel is null ? null : _names.BindWhole(open.Channel), "rt_open");
+
+    private void WriteLoad(KsbLoad load)
+    {
+        var toOwnAddress = load.Channel is null ? 0 : _names.Constant(load.Channel, "After the device comes 1 to load data to its own address, or 0 to run another program.") ?? 0;
+        if (toOwnAddress != 0)
+        {
+            UseFile(load.Name, new KsbConstantValue(1), Device(load.Device), new KsbConstantValue(1), "rt_load");
+            return;
+        }
+
+        UseFile(load.Name, new KsbConstantValue(1), Device(load.Device), new KsbConstantValue(0), "rt_load_program");
+    }
+
+    private void WriteSave(KsbSave save)
+    {
+        UseFile(save.Name, new KsbConstantValue(1), Device(save.Device), new KsbConstantValue(0), "rt_file_set");
+        var first = _names.BindWhole(save.First);
+        var last = _names.BindWhole(save.Last);
+        _names.CheckAddress(first, save.First.Span);
+        _names.CheckAddress(last, save.Last.Span);
+        _generator.Pass((first, "rt_a", "rt_a + 1"), (last, "rt_b", "rt_b + 1"));
+        _code.Add($"jsr {_runtime.Use("rt_save")}");
     }
 }

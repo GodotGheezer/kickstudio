@@ -12,20 +12,21 @@ internal sealed partial class KsbParser
         "ASM", "CONST", "DATA", "DIM", "ELSE", "END", "ENDIF", "FOR", "GOSUB", "GOTO", "IF", "LET", "NEXT", "ON", "POKE", "PRINT",
         "READ", "REM", "RESTORE", "RETURN", "STEP", "STOP", "SYS", "THEN", "TO", "WAIT", "WEND", "WHILE", "AS",
         "AT", "BACKGROUND", "BORDER", "DRAW", "MUSIC", "OFF", "SHOW", "SOUND", "SPRITE", "VSYNC",
+        "CLOSE", "CLR", "CMD", "DEF", "FN", "GET", "INPUT", "LOAD", "OPEN", "RUN", "SAVE",
     ];
 
     public static readonly IReadOnlyList<string> TypeWords = ["BYTE", "WORD", "INTEGER"];
 
     public static readonly IReadOnlyList<string> OperatorWords = ["AND", "OR", "NOT"];
 
-    public static readonly IReadOnlyList<string> Functions = ["ABS", "CHR$", "FLAGS", "HIT", "HITBG", "INT", "JOY", "PEEK", "RANDOM", "SGN", "SPC", "TAB"];
-
-    /// <summary>V2 words that wait for decimals, text variables or files.</summary>
-    private static readonly HashSet<string> NotYet =
+    public static readonly IReadOnlyList<string> Functions =
     [
-        "GET", "INPUT", "OPEN", "CLOSE", "CMD", "LOAD", "SAVE", "VERIFY", "DEF", "CLR", "RUN",
-        "ASC", "ATN", "COS", "EXP", "FRE", "LEFT$", "LEN", "LOG", "MID$", "POS", "RIGHT$", "RND", "SIN", "SQR", "STR$", "TAN", "USR", "VAL",
+        "ABS", "ASC", "ATN", "CHR$", "COS", "EXP", "FLAGS", "FRE", "HIT", "HITBG", "INT", "JOY", "LEFT$", "LEN", "LOG", "MID$", "PEEK", "POS",
+        "RANDOM", "RIGHT$", "RND", "SGN", "SIN", "SPC", "SQR", "STR$", "TAB", "TAN", "VAL",
     ];
+
+    /// <summary>V2 words that ASM blocks replace.</summary>
+    private static readonly HashSet<string> NotYet = ["USR", "VERIFY"];
 
     /// <summary>V2 words that need the program to be there as BASIC while it runs.</summary>
     private static readonly HashSet<string> Never = ["LIST", "NEW", "CONT"];
@@ -197,6 +198,44 @@ internal sealed partial class KsbParser
             case "STOP":
                 Add(new KsbEnd(span));
                 break;
+            case "CLR":
+            case "RUN":
+                Add(new KsbClear(span, token.Text == "RUN"));
+                break;
+            case "INPUT":
+                ReadInput(span);
+                break;
+            case "GET":
+                var from = ReadFile();
+                Add(new KsbGet(span, from, ReadList(ReadVariable)));
+                break;
+            case "OPEN":
+                var parts = ReadList(ReadExpression);
+                Add(parts.Count <= 4 ? new KsbOpen(span, parts[0], parts.ElementAtOrDefault(1), parts.ElementAtOrDefault(2), parts.ElementAtOrDefault(3))
+                    : throw new KsbSyntaxException("OPEN takes a file number, a device, a channel and a name.", span));
+                break;
+            case "CLOSE":
+                Add(new KsbClose(span, ReadExpression()));
+                break;
+            case "CMD":
+                var output = ReadExpression();
+                Accept(",");
+                _source.HasCmd = true;
+                ReadPrint(span, output, staysOpen: true);
+                break;
+            case "LOAD":
+                var loaded = ReadList(ReadExpression);
+                Add(loaded.Count <= 3 ? new KsbLoad(span, loaded[0], loaded.ElementAtOrDefault(1), loaded.ElementAtOrDefault(2))
+                    : throw new KsbSyntaxException("LOAD takes a name, a device, and 1 to load data to its own address.", span));
+                break;
+            case "SAVE":
+                var saved = ReadList(ReadExpression);
+                Add(saved.Count == 4 ? new KsbSave(span, saved[0], saved[1], saved[2], saved[3])
+                    : throw new KsbSyntaxException("In a .ksb file SAVE writes memory: SAVE name, device, first address, last address.", span));
+                break;
+            case "DEF":
+                ReadDefine(span);
+                break;
             case "ASM":
                 throw new KsbSyntaxException("ASM needs a line of its own. The assembly code goes on the lines below it, up to END ASM.", span);
             case "FOR":
@@ -261,7 +300,7 @@ internal sealed partial class KsbParser
                 ReadPrint(span);
                 break;
             case "DATA":
-                Add(new KsbData(span, ReadList(ReadExpression)));
+                Add(new KsbData(span, ReadList(ReadDataItem)));
                 break;
             case "READ":
                 Add(new KsbRead(span, ReadList(ReadVariable)));
@@ -337,7 +376,9 @@ internal sealed partial class KsbParser
 
     private void Declare(List<(KsbToken Name, IReadOnlyList<KsbExpression>? Sizes)> names, KsbType? type)
     {
-        _source.Declarations.AddRange(names.Select(n => new KsbDeclaration(SpanOf(n.Name), n.Name.Text, n.Sizes, type)));
+        // DIM A$, X AS BYTE only gives X the type, because A$ has one.
+        var single = names.Count == 1;
+        _source.Declarations.AddRange(names.Select(n => new KsbDeclaration(SpanOf(n.Name), n.Name.Text, n.Sizes, n.Name.Text.EndsWith('$') && !single ? null : type)));
         names.Clear();
     }
 
@@ -525,9 +566,89 @@ internal sealed partial class KsbParser
         return new KsbTarget(SpanOf(token), token.Text);
     }
 
-    private void ReadPrint(KsbSpan span)
+    /// <summary>A lone word can be any word, because it may stand for itself.</summary>
+    private KsbExpression ReadDataItem()
+    {
+        var token = Current;
+        if (token.Kind == KsbTokenKind.Word && _tokens[_next + 1] is { Kind: KsbTokenKind.End } or { Kind: KsbTokenKind.Symbol, Text: "," or ":" })
+        {
+            _next++;
+            return new KsbName(SpanOf(token), token.Text);
+        }
+
+        return ReadExpression();
+    }
+
+    /// <summary>The number and comma after the # of PRINT#, INPUT# and GET#, or null when there is no #.</summary>
+    private KsbExpression? ReadFile()
+    {
+        if (!Accept("#"))
+        {
+            return null;
+        }
+
+        var file = ReadExpression();
+        Expect(",");
+        return file;
+    }
+
+    private void ReadInput(KsbSpan span)
+    {
+        var file = ReadFile();
+        KsbText? prompt = null;
+        if (file is null && Current.Kind == KsbTokenKind.Text)
+        {
+            prompt = new KsbText(SpanOf(Current), Current.Bytes!);
+            _next++;
+            Expect(";");
+        }
+
+        Add(new KsbInput(span, file, prompt, ReadList(ReadVariable)));
+    }
+
+    private void ReadDefine(KsbSpan span)
+    {
+        var name = ReadFunctionName();
+        Expect("(");
+        var parameter = ReadName("the variable that stands for the value");
+        Expect(")");
+        Expect("=");
+        var define = new KsbDefine(span, name, new KsbTarget(SpanOf(parameter), parameter.Text), ReadExpression());
+        _source.Functions.Add(define);
+        Add(define);
+    }
+
+    /// <summary>The name of a function, written FNA or FN A.</summary>
+    private KsbTarget ReadFunctionName()
+    {
+        var token = Current;
+        if (Accept("FN"))
+        {
+            var name = ReadName("the name of the function");
+            return new KsbTarget(SpanTo(token), name.Text);
+        }
+
+        if (!IsFunctionName(token))
+        {
+            throw new KsbSyntaxException("After DEF comes FN and a name, such as DEF FNA(X) = X * 2.", SpanOf(token));
+        }
+
+        _next++;
+        return new KsbTarget(SpanOf(token), token.Text[2..]);
+    }
+
+    private static bool IsFunctionName(KsbToken token) =>
+        token.Kind == KsbTokenKind.Word && token.Text.Length > 2 && token.Text.StartsWith("FN", StringComparison.Ordinal) && !token.Text.EndsWith('$') && !token.Text.EndsWith('%');
+
+    private void ReadPrint(KsbSpan span, KsbExpression? file = null, bool staysOpen = false)
     {
         (KsbExpression, KsbExpression)? at = null;
+        if (file is null && Accept("#"))
+        {
+            file = ReadExpression();
+            Accept(",");
+        }
+
         if (Accept("AT"))
         {
             var column = ReadExpression();
@@ -556,13 +677,7 @@ internal sealed partial class KsbParser
             }
             else
             {
-                var item = Current.Kind == KsbTokenKind.Text ? null : ReadExpression();
-                if (item is null)
-                {
-                    item = new KsbText(SpanOf(Current), Current.Bytes!);
-                    _next++;
-                }
-
+                var item = ReadExpression();
                 items.Add(item);
 
                 // TAB and SPC keep the line open, as in V2.
@@ -570,7 +685,7 @@ internal sealed partial class KsbParser
             }
         }
 
-        Add(new KsbPrint(span, items, newLine, at));
+        Add(new KsbPrint(span, items, newLine, at) { File = file, StaysOpen = staysOpen });
     }
 
     private KsbTarget ReadTarget()
@@ -620,19 +735,14 @@ internal sealed partial class KsbParser
 
     private void CheckName(KsbToken token, string what)
     {
-        if (token.Text.EndsWith('$'))
-        {
-            throw new KsbSyntaxException($"Text variables such as {token.Text} don't work in .ksb files yet.", SpanOf(token));
-        }
-
         if (token.Text.Contains('.', StringComparison.Ordinal))
         {
             throw new KsbSyntaxException($"{token.Text} looks like the name of an asset. Those only work in commands such as SPRITE. Other names can't have a dot.", SpanOf(token));
         }
 
-        if (what == "A label" && token.Text.EndsWith('%'))
+        if (what == "A label" && token.Text[^1] is '%' or '$')
         {
-            throw new KsbSyntaxException("A label can't end with %.", SpanOf(token));
+            throw new KsbSyntaxException($"A label can't end with {token.Text[^1]}.", SpanOf(token));
         }
     }
 
@@ -714,12 +824,13 @@ internal sealed partial class KsbParser
         if (token.Kind == KsbTokenKind.Number)
         {
             _next++;
-            return new KsbNumber(SpanOf(token), token.Value);
+            return new KsbNumber(SpanOf(token), token.Value, token.IsDecimal);
         }
 
         if (token.Kind == KsbTokenKind.Text)
         {
-            throw new KsbSyntaxException("Text in quotes only works in PRINT for now.", SpanOf(token));
+            _next++;
+            return new KsbText(SpanOf(token), token.Bytes!);
         }
 
         if (Accept("("))
@@ -735,14 +846,23 @@ internal sealed partial class KsbParser
             Expect("(");
             var arguments = ReadList(ReadExpression);
             Expect(")");
-            var count = token.Text is "FLAGS" or "JOY" ? 2 : 1;
-            return arguments.Count == count ? new KsbCall(SpanTo(token), token.Text, arguments)
+            var count = token.Text is "FLAGS" or "JOY" or "LEFT$" or "RIGHT$" or "MID$" ? 2 : 1;
+            return arguments.Count == count || (token.Text == "MID$" && arguments.Count == 3) ? new KsbCall(SpanTo(token), token.Text, arguments)
                 : throw new KsbSyntaxException($"{token.Text} takes {(count == 1 ? "one value" : "two values")}, not {arguments.Count}.", SpanTo(token));
+        }
+
+        if (token.Is("FN") || (IsFunctionName(token) && _tokens[_next + 1].Is("(")))
+        {
+            var name = ReadFunctionName();
+            Expect("(");
+            var argument = ReadExpression();
+            Expect(")");
+            return new KsbCall(SpanTo(token), "FN " + name.Name, [argument]);
         }
 
         return token.Kind == KsbTokenKind.Word
             ? ReadVariable()
-            : throw new KsbSyntaxException(token.Kind == KsbTokenKind.End ? "Something is missing at the end of this line." : $"I expected a number or a variable instead of {Describe(token)}.", SpanOf(token));
+            : throw new KsbSyntaxException(token.Kind == KsbTokenKind.End ? "Something is missing at the end of this line." : $"I expected a number, text or a variable instead of {Describe(token)}.", SpanOf(token));
     }
 
     // ----- Helpers -----
@@ -768,7 +888,7 @@ internal sealed partial class KsbParser
 
     private static KsbSyntaxException Unusable(KsbToken token, KsbSpan span) => new(
         Never.Contains(token.Text) ? $"{token.Text} can't work in a .ksb file, because the program is machine code when it runs. Use a .bas file for it."
-        : NotYet.Contains(token.Text) ? $"{token.Text} doesn't work in .ksb files yet."
+        : NotYet.Contains(token.Text) ? $"{token.Text} doesn't work in .ksb files. {(token.Text == "USR" ? "Use SYS or an ASM block instead." : "Compare the memory in a loop instead.")}"
         : $"I didn't expect {token.Text} here.", span);
 
     private KsbSyntaxException Unusable(KsbToken token) => Unusable(token, SpanOf(token));

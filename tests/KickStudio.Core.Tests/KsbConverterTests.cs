@@ -68,11 +68,27 @@ public sealed class KsbConverterTests
     }
 
     [Theory]
-    [InlineData("X = 1", "1:1", "X has no type")]
-    [InlineData("DIM X", "1:5", "X has no type")]
-    [InlineData("A$ = 1", "1:1", "Text variables")]
-    [InlineData("D% = 1.5", "1:6", "Decimal numbers")]
-    [InlineData("D% = 70000", "1:6", "too big")]
+    [InlineData("A$ = 1", "1:6", "needs text")]
+    [InlineData("D% = \"A\"", "1:6", "needs a number")]
+    [InlineData("D% = 70000", "1:6", "fit in 16 bits")]
+    [InlineData("X = 1E39", "1:5", "too big")]
+    [InlineData("X = 2 ^ 200", "1:5", "too big")]
+    [InlineData("X = SQR(-1)", "1:9", "zero or more")]
+    [InlineData("PRINT \"A\" + 1", "1:13", "STR$ makes text")]
+    [InlineData("A$ = \"A\" * 2", "1:12", "text and a number")]
+    [InlineData("IF A$ - B$ THEN END", "1:4", "needs numbers")]
+    [InlineData("DIM A$ AS BYTE", "1:5", "takes no type")]
+    [InlineData("CONST A = \"X\"", "1:7", "ends with $")]
+    [InlineData("DIM B AS BYTE\nFOR B = 0 TO 5 STEP 0.5 : NEXT", "2:21", "whole number")]
+    [InlineData("FOR A$ = 1 TO 2 : NEXT", "1:5", "not a text")]
+    [InlineData("X = FNA(1)", "1:5", "no function FN A")]
+    [InlineData("DEF FNA(X) = FNA(X) + 1", "1:14", "can't use itself")]
+    [InlineData("DEF FNA(X) = 1\nDEF FN A(Y) = 2", "2:5", "already")]
+    [InlineData("TI = 5", "1:1", "TI$")]
+    [InlineData("A$ = MID$(B$, 0)", "1:15", "number 1")]
+    [InlineData("PRINT#1, TAB(5)", "1:10", "only works on the screen")]
+    [InlineData("SAVE \"GAME\", 8", "1:1", "first address")]
+    [InlineData("VERIFY \"A\"", "1:1", "doesn't work in .ksb files")]
     [InlineData("GOTO nowhere", "1:6", "no label NOWHERE")]
     [InlineData("GOTO 100", "1:6", "no line 100")]
     [InlineData("a:\na:", "2:1", "already, on line 1")]
@@ -89,12 +105,11 @@ public sealed class KsbConverterTests
     [InlineData("DIM I AS BYTE\nFOR I = 0 TO 300 : NEXT", "2:14", "can't get to 300")]
     [InlineData("DIM A(3) AS BYTE\nA(4) = 1", "2:3", "goes from 0 to 3")]
     [InlineData("DIM A(3) AS BYTE\nA = 1", "2:1", "needs an index")]
-    [InlineData("A%(1) = 1", "1:1", "no array A%")]
+    [InlineData("X(11) = 1", "1:3", "goes from 0 to 10")]
     [InlineData("CONST N = 1\nN = 2", "2:1", "is a constant")]
-    [InlineData("CONST N = D%", "1:11", "needs a fixed number")]
+    [InlineData("CONST N = D%", "1:11", "needs a fixed value")]
     [InlineData("DIM A(D%) AS BYTE", "1:7", "fixed number")]
     [InlineData("D% = D% / 0", "1:6", "divides by zero")]
-    [InlineData("INPUT D%", "1:1", "doesn't work in .ksb files yet")]
     [InlineData("LIST", "1:1", "Use a .bas file")]
     [InlineData("jump", "1:1", "GOTO JUMP")]
     [InlineData("D% = (1 + 2", "1:12", ") is missing")]
@@ -127,9 +142,49 @@ public sealed class KsbConverterTests
         Assert.Contains(message, warning.Message);
     }
 
+    [Theory]
+    [InlineData("SCORE = 1 : PRINT SCROE", "1:19", "Nothing gives SCROE a value, so it is always 0")]
+    [InlineData("PRINT N$", "1:7", "always an empty text")]
+    public void NamesThatNeverGetAValueGetAWarning(string program, string place, string message)
+    {
+        var warning = Assert.Single(Convert(program).Diagnostics);
+        Assert.Equal(DiagnosticSeverity.Warning, warning.Severity);
+        Assert.Equal(place, $"{warning.Line}:{warning.Column}");
+        Assert.Contains(message, warning.Message);
+    }
+
+    [Theory]
+    [InlineData("X = Y", "lda #<(var_y)|ldy #>(var_y)|jsr rt_num_load|lda #<(var_x)|ldy #>(var_x)|jsr rt_num_store")]
+    [InlineData("B = Y", "lda #<(var_y)|ldy #>(var_y)|jsr rt_num_load|jsr rt_num_whole|sta var_b")]
+    [InlineData("B = 10 / 4 * 4", "lda #10|sta var_b")]
+    [InlineData("IF Y THEN B = 1", "lda var_y|beq line_2_else1|lda #1|sta var_b|line_2_else1:")]
+    [InlineData("A$ = \"HI\" + CHR$(33)", "lda #<(var_a_text)|ldy #>(var_a_text)|sta rt_ptr|sty rt_ptr + 1|lda #<string_1|ldy #>string_1|jsr rt_text_set")]
+    public void DecimalsAndTextCallTheRuntime(string statement, string code) =>
+        Assert.Equal(code, string.Join('|', Code($"DIM X, Y : DIM B AS BYTE, A$\n{statement}\nY = 1", 2)));
+
+    [Theory]
+    [InlineData(1, "$81, $00, $00, $00, $00")]
+    [InlineData(-1.5, "$81, $c0, $00, $00, $00")]
+    [InlineData(0.1, "$7d, $4c, $cc, $cc, $cd")]
+    [InlineData(1e10, "$a2, $15, $02, $f9, $00")]
+    public void DecimalConstantsUseTheFormatOfTheC64(double value, string bytes)
+    {
+        var program = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"X = {value:0.0}");
+        Assert.Contains($"number_1: .byte {bytes} ", Convert(program).Output!.Text);
+    }
+
+    [Theory]
+    [InlineData("DATA 1, 2, 255", ".byte 1, 2, 255")]
+    [InlineData("DATA 1, -2", ".word 1, 65534")]
+    [InlineData("DATA 1, 1.5", ".byte 129, 0, 0, 0, 0, 129, 64, 0, 0, 0")]
+    [InlineData("DATA 1, RED", ".byte 1, 49")]
+    [InlineData("DATA TWO WORDS , \"A, B\"", ".byte 9, 84, 87, 79, 32, 87, 79, 82, 68, 83")]
+    public void DataTakesTheSmallestFormThatFits(string data, string bytes) =>
+        Assert.Contains("        " + bytes + "\n", Convert("READ X\n" + data).Output!.Text);
+
     [Fact]
     public void ProblemsAfterAMistakeStillShow() =>
-        Assert.Equal([1, 3], Convert("GOTO 5\nPRINT 1\nX = 2").Diagnostics.Select(d => d.Line));
+        Assert.Equal([1, 3], Convert("GOTO 5\nPRINT 1\nA$ = 2").Diagnostics.Select(d => d.Line));
 
     [Fact]
     public void KickMessagesMoveToTheirLine()

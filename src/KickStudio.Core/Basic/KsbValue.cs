@@ -7,30 +7,60 @@ internal sealed record KsbVariable(string Name, string Label, KsbType Type, IRea
 
     public bool IsByte => Type == KsbType.Byte;
 
+    public bool IsDecimal => Type == KsbType.Decimal;
+
+    public bool IsText => Type == KsbType.Text;
+
+    public bool IsWhole => !IsDecimal && !IsText;
+
+    /// <summary>The bytes one item takes. A text variable has the length and the address of its text.</summary>
+    public int ItemSize => Type switch
+    {
+        KsbType.Byte => 1,
+        KsbType.Decimal => 5,
+        KsbType.Text => 3,
+        _ => 2,
+    };
+
     /// <summary>
     /// An array of WORD or INTEGER items with up to 256 of them keeps its low and high bytes apart, so an index register
     /// reaches every item. A longer one keeps the two bytes of an item together.
     /// </summary>
-    public bool IsSplit => !IsByte && Sizes is not null && Count <= 256;
+    public bool IsSplit => IsWhole && !IsByte && Sizes is not null && Count <= 256;
 
-    public int Minimum => Type == KsbType.Integer ? short.MinValue : 0;
+    public int Minimum => Type switch
+    {
+        KsbType.Integer => short.MinValue,
+        KsbType.Byte or KsbType.Word => 0,
+        _ => int.MinValue,
+    };
 
     public int Maximum => Type switch
     {
         KsbType.Byte => 255,
         KsbType.Word => 65535,
-        _ => short.MaxValue,
+        KsbType.Integer => short.MaxValue,
+        _ => int.MaxValue,
     };
 
     public string TypeName => Type.ToString().ToUpperInvariant();
 }
 
+internal enum KsbKind
+{
+    Whole,
+    Decimal,
+    Text,
+}
+
 /// <summary>
-/// A whole-number expression whose names are resolved, with the smallest and largest number it can give. The range decides
-/// whether 8 bits are enough and whether the 16 bits are signed.
+/// An expression whose names are resolved. A whole number has the smallest and largest number it can be. That range decides
+/// whether 8 bits are enough and whether the 16 bits are signed. Decimal numbers and text have no useful range.
 /// </summary>
 internal abstract record KsbValue(int Minimum, int Maximum)
 {
+    public virtual KsbKind Kind => KsbKind.Whole;
+
     public bool FitsByte => Minimum >= 0 && Maximum <= 255;
 
     public bool IsSigned => Minimum < 0;
@@ -46,10 +76,22 @@ internal sealed record KsbConstantValue(int Value) : KsbValue(Value, Value)
     public override bool IsTruth => Value is 0 or -1;
 }
 
-internal sealed record KsbVariableValue(KsbVariable Variable) : KsbValue(Variable.Minimum, Variable.Maximum);
+internal sealed record KsbVariableValue(KsbVariable Variable) : KsbValue(Variable.Minimum, Variable.Maximum)
+{
+    public override KsbKind Kind => KindOf(Variable.Type);
+
+    public static KsbKind KindOf(KsbType type) => type switch
+    {
+        KsbType.Decimal => KsbKind.Decimal,
+        KsbType.Text => KsbKind.Text,
+        _ => KsbKind.Whole,
+    };
+}
 
 internal sealed record KsbItemValue(KsbVariable Variable, KsbValue Index) : KsbValue(Variable.Minimum, Variable.Maximum)
 {
+    public override KsbKind Kind => KsbVariableValue.KindOf(Variable.Type);
+
     public override bool ReadsMemory => Index.ReadsMemory;
 }
 

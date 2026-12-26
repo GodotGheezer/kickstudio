@@ -55,9 +55,9 @@ internal sealed class KsbGame
                         sta CIA1_INTERRUPT
                         lda CIA1_INTERRUPT
                 {(Sound ? "        jsr sound_init" : "")}
-                        lda #<rt_frame_interrupt
+                        lda #<rt_interrupt
                         sta KERNAL_IRQ_VECTOR
-                        lda #>rt_frame_interrupt
+                        lda #>rt_interrupt
                         sta KERNAL_IRQ_VECTOR + 1
                         lda #$fc                // below the text
                         sta VIC_RASTER
@@ -73,10 +73,23 @@ internal sealed class KsbGame
         return Clean(sb);
     }
 
-    /// <summary>What happens before the program goes back to READY.</summary>
+    /// <summary>The way into the interrupt, which has to stay below BASIC's ROM: that can be there when it comes.</summary>
+    public string Interrupt() => HasInterrupt ? """
+        rt_interrupt:
+                lda CPU_PORT
+                pha
+                lda #$36
+                sta CPU_PORT
+                jsr rt_frame_interrupt
+                pla
+                sta CPU_PORT
+                jmp KERNAL_IRQ
+        """ : string.Empty;
+
+    /// <summary>What has to be turned off before the program goes back to READY.</summary>
     public string End()
     {
-        var sb = new StringBuilder("rt_end:\n");
+        var sb = new StringBuilder();
         if (HasInterrupt)
         {
             sb.AppendLine($"""
@@ -102,14 +115,6 @@ internal sealed class KsbGame
             sb.AppendLine("        jsr KERNAL_CINT         // the normal screen");
         }
 
-        sb.AppendLine("""
-                    lda #$37                // BASIC's ROM is back
-                    sta CPU_PORT
-                    cli
-                    ldx rt_stack
-                    txs
-                    rts
-            """);
         return Clean(sb);
     }
 
@@ -162,7 +167,7 @@ internal sealed class KsbGame
                     """);
             }
 
-            sb.AppendLine($"{(Sound ? "        jsr sound_play" : "")}\n        jmp KERNAL_IRQ");
+            sb.AppendLine($"{(Sound ? "        jsr sound_play" : "")}\n        rts");
         }
 
         if (Vsync)

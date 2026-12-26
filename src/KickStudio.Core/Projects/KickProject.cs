@@ -69,8 +69,11 @@ public sealed class KickProject
         var manifest = ProjectManifest.FromJson(Manifest.ToJson());
         manifest.Entry = path;
         manifest.LibraryDirectories.Insert(0, Path.GetDirectoryName(EntryPath)!);
-        return new KickProject(RootDirectory, manifest);
+        return new KickProject(RootDirectory, manifest) { IsConverted = true };
     }
+
+    /// <summary>True when the entry was made from a program in another language, which then needs help to start from a cartridge.</summary>
+    internal bool IsConverted { get; private init; }
 
     public string Resolve(string relativePath) =>
         Path.GetFullPath(Path.Combine(RootDirectory, relativePath));

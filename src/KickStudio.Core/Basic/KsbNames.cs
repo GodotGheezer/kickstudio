@@ -3,13 +3,19 @@ using KickStudio.Core.Build;
 namespace KickStudio.Core.Basic;
 
 /// <summary>The variables and constants of a program. Turns expressions into <see cref="KsbValue"/>s and reports what is wrong with them.</summary>
-internal sealed class KsbNames
+internal sealed partial class KsbNames
 {
     private readonly string _path;
     private readonly List<Diagnostic> _diagnostics;
     private readonly Dictionary<string, KsbVariable> _variables = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, int> _constants = new(StringComparer.Ordinal);
-    private readonly HashSet<string> _reported = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, KsbValue> _constants = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, KsbFunctionDefinition> _functions = new(StringComparer.Ordinal);
+
+    // Undeclared variables: where they were first used, until something gives them a value.
+    private readonly Dictionary<string, KsbSpan> _neverSet = new(StringComparer.Ordinal);
+
+    // While the formula of DEF FN is read, the variable that stands for its value.
+    private (string Name, KsbVariable Variable)? _parameter;
 
     public KsbNames(KsbSource source, string path, List<Diagnostic> diagnostics)
     {
@@ -17,10 +23,20 @@ internal sealed class KsbNames
         _diagnostics = diagnostics;
         foreach (var constant in source.Constants)
         {
-            var value = Constant(constant.Value, $"A constant needs a fixed number. {constant.Name} uses something that can change.");
-            if (constant.Name.EndsWith('%') || !_constants.TryAdd(constant.Name, value ?? 0))
+            var value = FixedValue(constant.Value, $"A constant needs a fixed value. {constant.Name} uses something that can change.");
+            var isText = constant.Name.EndsWith('$');
+            if (constant.Name.EndsWith('%'))
             {
-                Error(constant.Name.EndsWith('%') ? "A constant's name can't end with %." : $"There is a constant {constant.Name} already.", constant.Span);
+                Error("A constant's name can't end with %.", constant.Span);
+            }
+            else if (value is not null && isText != value.Kind is KsbKind.Text)
+            {
+                Error(isText ? $"The $ makes {constant.Name} a text, so it needs text in quotes." : $"The name of a text ends with $, such as {constant.Name}$.", constant.Span);
+            }
+
+            if (!_constants.TryAdd(constant.Name, value ?? (isText ? new KsbTextConstant([]) : new KsbConstantValue(0))))
+            {
+                Error($"There is a constant {constant.Name} already.", constant.Span);
             }
         }
 
@@ -28,14 +44,22 @@ internal sealed class KsbNames
         {
             Declare(declaration);
         }
+
+        foreach (var function in source.Functions)
+        {
+            if (!_functions.TryAdd(function.Name.Name, new KsbFunctionDefinition(function, "fn_" + LabelPart(function.Name.Name))))
+            {
+                Error($"There is a function FN {function.Name.Name} already. A .ksb file can have one of each name.", function.Name.Span);
+            }
+        }
     }
 
     public IReadOnlyCollection<KsbVariable> Variables => _variables.Values;
 
-    public IReadOnlyDictionary<string, int> Constants => _constants;
+    public IReadOnlyDictionary<string, KsbValue> Constants => _constants;
 
-    /// <summary>The label of a name in the generated code: SHIP_Y is ship_y, D% is d_int.</summary>
-    public static string LabelPart(string name) => name.ToLowerInvariant().Replace("%", "_int", StringComparison.Ordinal);
+    /// <summary>The label of a name in the generated code: SHIP_Y is ship_y, D% is d_int and D$ is d_text.</summary>
+    public static string LabelPart(string name) => name.ToLowerInvariant().Replace("%", "_int", StringComparison.Ordinal).Replace("$", "_text", StringComparison.Ordinal);
 
     private void Declare(KsbDeclaration declaration)
     {
@@ -46,9 +70,9 @@ internal sealed class KsbNames
             Error($"The % makes {name} an INTEGER. Leave out the % to give it another type.", declaration.Span);
         }
 
-        if (declaration.Type is null && !integer)
+        if (name.EndsWith('$') && declaration.Type is not null)
         {
-            NeedsType(name, declaration.Span, declaration.Sizes is not null);
+            Error($"The $ makes {name} a text, so it takes no type.", declaration.Span);
         }
 
         List<int>? sizes = null;
@@ -68,9 +92,9 @@ internal sealed class KsbNames
             }
         }
 
-        var type = integer ? KsbType.Integer : declaration.Type ?? KsbType.Integer;
+        var type = TypeOf(name) ?? declaration.Type ?? KsbType.Decimal;
         var variable = new KsbVariable(name, "var_" + LabelPart(name), type, sizes);
-        if (sizes is not null && sizes.Aggregate(1L, (n, size) => Math.Min(n * (size + 1L), 1L << 40)) * (variable.IsByte ? 1 : 2) > 0x9000)
+        if (sizes is not null && sizes.Aggregate(1L, (n, size) => Math.Min(n * (size + 1L), 1L << 40)) * variable.ItemSize > 0x9000)
         {
             Error($"{name} is too big for the C64's memory.", declaration.Span);
             variable = variable with { Sizes = [0] };
@@ -86,19 +110,32 @@ internal sealed class KsbNames
         }
     }
 
-    /// <summary>The value of an expression that has to be known while building, or null after reporting that it is not.</summary>
-    public int? Constant(KsbExpression expression, string message)
+    /// <summary>The type that the last character of a name gives it.</summary>
+    private static KsbType? TypeOf(string name) => name[^1] switch
     {
-        // A name that isn't a constant would otherwise get the message about its type.
+        '%' => KsbType.Integer,
+        '$' => KsbType.Text,
+        _ => null,
+    };
+
+    /// <summary>A whole number that has to be known while building, or null after reporting that it is not.</summary>
+    public int? Constant(KsbExpression expression, string message) =>
+        FixedValue(expression, message) is { } value ? (Whole(value, expression.Span) as KsbConstantValue)?.Value : null;
+
+    /// <summary>A number or text that has to be known while building, or null after reporting that it is not.</summary>
+    public KsbValue? FixedValue(KsbExpression expression, string message)
+    {
+        // A name that isn't a constant would otherwise become a variable.
         if (Unknown(expression) is { } name)
         {
             Error(message, name.Span);
             return null;
         }
 
-        if (Bind(expression) is KsbConstantValue constant)
+        var value = Bind(expression);
+        if (value is KsbConstantValue or KsbDecimalConstant or KsbTextConstant || value == Unknowable)
         {
-            return constant.Value;
+            return value == Unknowable ? null : value;
         }
 
         Error(message, expression.Span);
@@ -110,8 +147,7 @@ internal sealed class KsbNames
         KsbName n => _constants.ContainsKey(n.Name) ? null : n,
         KsbUnary u => Unknown(u.Operand),
         KsbBinary b => Unknown(b.Left) ?? Unknown(b.Right),
-        KsbCall { Name: "PEEK" or "JOY" or "HIT" or "HITBG" or "FLAGS" or "RANDOM" } c => c,
-        KsbCall c when KsbParser.Functions.Contains(c.Name) => c.Arguments.Select(Unknown).FirstOrDefault(u => u is not null),
+        KsbCall c when c.Name is "ABS" or "SGN" or "INT" or "CHR$" || Calculations.ContainsKey(c.Name) => c.Arguments.Select(Unknown).FirstOrDefault(u => u is not null),
         KsbCall c => c,
         _ => null,
     };
@@ -125,77 +161,201 @@ internal sealed class KsbNames
             return null;
         }
 
-        return Bind(target) is var value and (KsbVariableValue or KsbItemValue) ? value : null;
+        if (target is KsbName { Name: "TI" or "TI$" or "ST" } system && !_variables.ContainsKey(system.Name))
+        {
+            Error($"{system.Name} can't change here.{(system.Name == "TI$" ? " Give it a text with =, such as TI$ = \"000000\"." : system.Name == "TI" ? " Set the clock with TI$ = \"000000\"." : string.Empty)}", system.Span);
+            return null;
+        }
+
+        var value = Bind(target);
+        var targetName = (target as KsbName)?.Name ?? ((KsbCall)target).Name;
+        _neverSet.Remove(targetName);
+        _wereSet.Add(targetName);
+        return value is KsbVariableValue or KsbItemValue && value != Unknowable ? value : null;
     }
+
+    private readonly HashSet<string> _wereSet = new(StringComparer.Ordinal);
+
+    /// <summary>Warns about names that nothing gives a value, which are often spelled wrong.</summary>
+    /// <param name="assembly">The ASM blocks of the program, which can use variables too.</param>
+    public void WarnAboutUnset(string assembly)
+    {
+        foreach (var (name, span) in _neverSet.Where(n => !assembly.Contains(_variables[n.Key].Label, StringComparison.OrdinalIgnoreCase)))
+        {
+            Warning($"Nothing gives {name} a value, so it is always {(name.EndsWith('$') ? "an empty text" : "0")}. Is it spelled right?", span);
+        }
+    }
+
+    /// <summary>A number cut to a whole one, for everything that works with bytes and addresses.</summary>
+    public KsbValue BindWhole(KsbExpression expression) => Whole(Bind(expression), expression.Span);
+
+    /// <param name="value">Any value.</param>
+    /// <param name="span">Where it is, for messages.</param>
+    /// <param name="type">The type the number is for. A WORD can use all 16 bits for a number above zero.</param>
+    public KsbValue Whole(KsbValue value, KsbSpan span, KsbType type = KsbType.Integer)
+    {
+        switch (value)
+        {
+            case { Kind: KsbKind.Whole }:
+                return value;
+            case { Kind: KsbKind.Text }:
+                Error("This needs a number, not text.", span);
+                return Unknowable;
+            case KsbDecimalConstant { Value: var n }:
+                if (Math.Floor(n) is < short.MinValue or > 65535)
+                {
+                    Error("This number doesn't fit in 16 bits. The limits are -32768 and 65535.", span);
+                    return Unknowable;
+                }
+
+                return new KsbConstantValue((int)Math.Floor(n));
+            default:
+                var inner = value is KsbDecimalRoutine { RoundsDown: true } i ? i.Arguments[0] : value;
+                return inner is KsbToDecimal w ? w.Operand
+                    : type is KsbType.Word or KsbType.Byte ? new KsbToWhole(inner, 0, 65535) : new KsbToWhole(inner, short.MinValue, short.MaxValue);
+        }
+    }
+
+    public KsbValue Decimal(KsbValue value, KsbSpan span)
+    {
+        switch (value)
+        {
+            case { Kind: KsbKind.Decimal }:
+                return value;
+            case { Kind: KsbKind.Text }:
+                Error("This needs a number, not text.", span);
+                return new KsbDecimalConstant(0);
+            case KsbConstantValue c:
+                return new KsbDecimalConstant(c.Value);
+            default:
+                return new KsbToDecimal(value);
+        }
+    }
+
+    public KsbValue Text(KsbValue value, KsbSpan span)
+    {
+        if (value.Kind == KsbKind.Text)
+        {
+            return value;
+        }
+
+        if (value != Unknowable)
+        {
+            Error("This needs text, not a number. STR$ makes text from a number.", span);
+        }
+
+        return new KsbTextConstant([]);
+    }
+
+    /// <summary>The value as a variable of the type holds it.</summary>
+    public KsbValue Convert(KsbValue value, KsbType type, KsbSpan span) => type switch
+    {
+        KsbType.Decimal => Decimal(value, span),
+        KsbType.Text => Text(value, span),
+        _ => Whole(value, span, type),
+    };
 
     public KsbValue Bind(KsbExpression expression)
     {
         switch (expression)
         {
             case KsbNumber number:
-                return new KsbConstantValue((int)number.Value);
+                return number.IsDecimal ? new KsbDecimalConstant(number.Value) : new KsbConstantValue((int)number.Value);
+            case KsbText text:
+                return MakeText(text.Bytes, text.Span);
             case KsbName name:
-                if (_constants.TryGetValue(name.Name, out var constant))
+                if (_parameter is { } parameter && parameter.Name == name.Name)
                 {
-                    return new KsbConstantValue(constant);
+                    return new KsbVariableValue(parameter.Variable);
                 }
 
-                var variable = Find(name.Name, name.Span, isArray: false);
-                if (variable?.Sizes is not null)
+                if (_constants.TryGetValue(name.Name, out var constant))
+                {
+                    return constant;
+                }
+
+                if (name.Name is "TI" or "TI$" or "ST" && !_variables.ContainsKey(name.Name))
+                {
+                    return SystemVariable(name.Name);
+                }
+
+                var variable = Find(name.Name, name.Span);
+                if (variable.Sizes is not null)
                 {
                     Error($"{name.Name} is an array, so it needs an index: {name.Name}(0).", name.Span);
                     return Unknowable;
                 }
 
-                return variable is null ? Unknowable : new KsbVariableValue(variable);
+                return new KsbVariableValue(variable);
             case KsbCall call:
                 return BindCall(call);
             case KsbUnary unary:
-                return Apply(unary.Operator == "-" ? KsbFunction.Negate : KsbFunction.Not, Bind(unary.Operand), unary.Span);
+                var operand = Bind(unary.Operand);
+                return unary.Operator == "NOT" ? Apply(KsbFunction.Not, Whole(operand, unary.Operand.Span), unary.Span)
+                    : operand.Kind == KsbKind.Whole ? Apply(KsbFunction.Negate, operand, unary.Span)
+                    : operand is KsbDecimalConstant c ? new KsbDecimalConstant(-c.Value)
+                    : new KsbDecimalRoutine([Decimal(operand, unary.Operand.Span)], Calculate(Decimal(operand, unary.Operand.Span), "rt_num_negate"));
             case KsbBinary binary:
                 return BindBinary(binary);
             default:
-                Error("Text in quotes only works in PRINT for now.", expression.Span);
-                return Unknowable;
+                throw new InvalidOperationException($"No meaning for {expression}.");
         }
     }
+
+    private KsbTextConstant MakeText(byte[] bytes, KsbSpan span)
+    {
+        if (bytes.Length <= 255)
+        {
+            return new KsbTextConstant(bytes);
+        }
+
+        Error("A text can have 255 characters at most.", span);
+        return new KsbTextConstant([]);
+    }
+
+    private static KsbValue SystemVariable(string name) => name switch
+    {
+        "ST" => new KsbRoutineValue([], g => g.Add("jsr KERNAL_READST"), 0, 255),
+        "TI" => new KsbDecimalRoutine([], g => g.Add($"jsr {g.Use("rt_time")}")),
+        _ => new KsbTextRoutine([], (g, place) =>
+        {
+            g.Add($"jsr {g.Use("rt_time_text")}");
+            g.AppendRaw(place);
+        }),
+    };
 
     // Stands in for something that has been reported, so that nothing else is said about it.
     private static readonly KsbValue Unknowable = new KsbVariableValue(new KsbVariable("?", "var_unknown", KsbType.Integer, null));
 
-    private KsbVariable? Find(string name, KsbSpan span, bool isArray)
+    /// <summary>A variable by name. One without DIM is a decimal number or a text, and an array without DIM has items 0 to 10, as in V2.</summary>
+    /// <param name="name">Its name.</param>
+    /// <param name="span">Where it is used.</param>
+    /// <param name="dimensions">How many indexes it has here, or 0 for a plain variable.</param>
+    private KsbVariable Find(string name, KsbSpan span, int dimensions = 0)
     {
         if (_variables.TryGetValue(name, out var variable))
         {
             return variable;
         }
 
-        if (name.EndsWith('%') && !isArray)
+        variable = new KsbVariable(name, "var_" + LabelPart(name), TypeOf(name) ?? KsbType.Decimal, dimensions == 0 ? null : [.. Enumerable.Repeat(10, dimensions)]);
+        if (_variables.Values.FirstOrDefault(v => v.Label == variable.Label) is { } same)
         {
-            return _variables[name] = new KsbVariable(name, "var_" + LabelPart(name), KsbType.Integer, null);
+            Error($"{name} and {same.Name} are too much alike. Rename one of them.", span);
         }
 
-        if (isArray)
+        if (variable.Count * (long)variable.ItemSize > 0x9000)
         {
-            if (_reported.Add(name))
-            {
-                Error($"There is no array {name}. Add DIM {name}(10){(name.EndsWith('%') ? string.Empty : " AS BYTE")} with the size and type you need.", span);
-            }
-        }
-        else
-        {
-            NeedsType(name, span, false);
+            Error($"{name} is too big for the C64's memory. Give it a size with DIM.", span);
+            variable = variable with { Sizes = [.. Enumerable.Repeat(0, dimensions)] };
         }
 
-        return null;
-    }
-
-    private void NeedsType(string name, KsbSpan span, bool isArray)
-    {
-        if (_reported.Add(name))
+        if (!_wereSet.Contains(name))
         {
-            Error($"{name} has no type. Add DIM {name}{(isArray ? "(...)" : string.Empty)} AS BYTE (0 to 255), AS WORD (0 to 65535) or AS INTEGER (-32768 to 32767). Decimal numbers come later.", span);
+            _neverSet[name] = span;
         }
+
+        return _variables[name] = variable;
     }
 
     private KsbValue BindCall(KsbCall call)
@@ -207,31 +367,16 @@ internal sealed class KsbNames
 
         if (KsbParser.Functions.Contains(call.Name))
         {
-            var argument = Bind(call.Arguments[0]);
-            switch (call.Name)
-            {
-                case "PEEK":
-                    CheckAddress(argument, call.Arguments[0].Span);
-                    return new KsbPeekValue(argument);
-                case "ABS":
-                    return Apply(KsbFunction.Absolute, argument, call.Span);
-                case "SGN":
-                    return Apply(KsbFunction.Sign, argument, call.Span);
-                case "INT":
-                    return argument;
-                default:
-                    Error($"{call.Name} only works directly in PRINT for now.", call.Span);
-                    return Unknowable;
-            }
+            return BindFunction(call);
         }
 
-        var variable = Find(call.Name, call.Span with { EndColumn = call.Span.Column + call.Name.Length }, isArray: true);
-        var indexes = call.Arguments.Select(Bind).ToList();
-        if (variable is null)
+        if (call.Name.StartsWith("FN ", StringComparison.Ordinal))
         {
-            return Unknowable;
+            return BindDefined(call);
         }
 
+        var variable = Find(call.Name, call.Span with { EndColumn = call.Span.Column + call.Name.Length }, call.Arguments.Count);
+        var indexes = call.Arguments.Select(BindWhole).ToList();
         if (variable.Sizes is null)
         {
             Error($"{call.Name} is not an array.", call.Span);
@@ -304,8 +449,8 @@ internal sealed class KsbNames
                     }, TrueWhenZero: false);
             case "FLAGS":
                 Game.Flags = true;
-                var column = Bind(call.Arguments[0]);
-                var row = Bind(call.Arguments[1]);
+                var column = BindWhole(call.Arguments[0]);
+                var row = BindWhole(call.Arguments[1]);
                 return new KsbRoutineValue([column, row], g =>
                 {
                     g.Pass((column, "rt_a", null), (row, "rt_b", null));
@@ -313,7 +458,7 @@ internal sealed class KsbNames
                 }, 0, 255);
             default:
                 Game.Random = true;
-                var limit = Bind(call.Arguments[0]);
+                var limit = BindWhole(call.Arguments[0]);
                 if (limit is KsbConstantValue { Value: < 1 })
                 {
                     Error("RANDOM needs a number of 1 or more. RANDOM(10) gives 0 to 9.", call.Arguments[0].Span);
@@ -331,7 +476,7 @@ internal sealed class KsbNames
     /// <summary>The number of a hardware sprite, or null after reporting one that doesn't exist.</summary>
     public KsbValue? BindSprite(KsbExpression expression)
     {
-        var number = Bind(expression);
+        var number = BindWhole(expression);
         if (number.Minimum <= 7 && number.Maximum >= 0)
         {
             return number;
@@ -356,16 +501,32 @@ internal sealed class KsbNames
     {
         var left = Bind(binary.Left);
         var right = Bind(binary.Right);
+        if (left == Unknowable || right == Unknowable)
+        {
+            return Unknowable;
+        }
+
         if (binary.Operator == "^")
         {
-            if (left is not KsbConstantValue a || right is not KsbConstantValue { Value: >= 0 } b)
-            {
-                Error("^ needs fixed numbers for now. Write X*X for a square.", binary.Span);
-                return Unknowable;
-            }
+            return left is KsbConstantValue a && right is KsbConstantValue { Value: >= 0 } b
+                ? FromConstant(Math.Pow(a.Value, b.Value), binary.Span)
+                : Calculate("^", left, right, binary);
+        }
 
-            var power = Math.Pow(a.Value, b.Value);
-            return FromConstant(power > int.MaxValue || power < int.MinValue ? int.MaxValue : (long)power, binary.Span);
+        if (left.Kind == KsbKind.Text || right.Kind == KsbKind.Text)
+        {
+            return BindTexts(binary, left, right);
+        }
+
+        if (binary.Operator is "AND" or "OR")
+        {
+            left = Whole(left, binary.Left.Span);
+            right = Whole(right, binary.Right.Span);
+        }
+        else if (left.Kind == KsbKind.Decimal || right.Kind == KsbKind.Decimal
+            || (binary.Operator == "/" && left is KsbConstantValue { Value: var x } && right is KsbConstantValue { Value: not 0 and var y } && x % y != 0))
+        {
+            return Calculate(binary.Operator, left, right, binary);
         }
 
         var op = binary.Operator switch
@@ -453,7 +614,7 @@ internal sealed class KsbNames
             {
                 KsbOperator.Add => a + c,
                 KsbOperator.Subtract => a - c,
-                KsbOperator.Multiply => a * c,
+                KsbOperator.Multiply => (double)a * c,
                 KsbOperator.Divide => a / c,
                 KsbOperator.And => a & c,
                 _ => a | c,
@@ -512,12 +673,18 @@ internal sealed class KsbNames
         (low >= 0 && high <= 65535) || (low >= short.MinValue && high <= short.MaxValue) ? ((int)low, (int)high)
         : signed ? (short.MinValue, short.MaxValue) : (0, 65535);
 
-    private KsbValue FromConstant(long value, KsbSpan span)
+    /// <summary>A fixed number. One that is too big for 16 bits becomes a decimal number.</summary>
+    private KsbValue FromConstant(double value, KsbSpan span)
     {
-        if (value is < short.MinValue or > 65535)
+        if (Math.Abs(value) > KsbDecimal.Largest || double.IsNaN(value))
         {
-            Error("This number doesn't fit in 16 bits. The limits are -32768 and 65535.", span);
+            Error(double.IsNaN(value) ? "This has no result." : "This number is too big. Numbers go up to 1.70141183E+38.", span);
             return Unknowable;
+        }
+
+        if (value is < short.MinValue or > 65535 || Math.Floor(value) != value)
+        {
+            return new KsbDecimalConstant(value);
         }
 
         return new KsbConstantValue((int)value);

@@ -4,7 +4,7 @@ A project whose entry file ends in `.ksb` is written in KickStudio BASIC. It loo
 
 Choose **File > New KickStudio BASIC Project** to start one. **F5** builds the program and debugs it in VICE. For programs that the C64's own BASIC runs, see [BASIC V2](basic-v2.md).
 
-The sample `examples/alien-dodge` is a complete game with sprites, a map, music and sound effects in about 60 lines. This is the first version. Decimal numbers, text variables, `INPUT` and files don't work yet, and neither do cartridges.
+The sample `examples/alien-dodge` is a complete game with sprites, a map, music and sound effects in about 60 lines. A program can be a PRG, be on a disk, or be a [cartridge](#cartridges).
 
 ```
 ' Count in the corner of the screen.
@@ -22,19 +22,30 @@ loop:
 
 | Declaration | Holds |
 | --- | --- |
+| `X` | A decimal number, as in BASIC V2. It needs no `DIM` |
+| `A$` | Text of up to 255 characters. It needs no `DIM` |
 | `DIM X AS BYTE` | 0 to 255. The fastest type |
 | `DIM S AS WORD` | 0 to 65535 |
 | `DIM D AS INTEGER` | -32768 to 32767 |
 | `D%` | The same as `INTEGER`, without a `DIM` |
 | `DIM A(4) AS BYTE` | An array with the items 0 to 4 |
-| `DIM M(20, 10) AS WORD` | An array with two dimensions |
+| `DIM M(20, 10)`, `DIM N$(5)` | Arrays of decimal numbers and of text. Without a `DIM`, an array has the items 0 to 10 |
 
-`DIM X, Y AS BYTE` gives both variables the type. Variables start at zero. `CONST SPEED = 2` gives a fixed number a name and takes no memory.
+`DIM X, Y AS BYTE` gives both variables the type. Variables start at zero, or as empty text. `CONST SPEED = 2` and `CONST TITLE$ = "HI"` give fixed values a name.
 
-- Whole-number maths uses 16 bits and is then cut to fit. With X=200 and Y=100, `(X + Y) / 2` is 150.
+Decimal maths is the C64's own, with about nine digits, so it takes about as long as in BASIC V2. Give loop counters, positions and everything else that has to be fast a type.
+
+### Whole numbers
+
+`BYTE`, `WORD` and `INTEGER` variables, `PEEK`, `LEN`, `ASC` and the game functions are whole numbers. As long as a calculation only has those, it stays fast and follows these rules:
+
+- It uses 16 bits and is then cut to fit. With X=200 and Y=100 as `BYTE`, `(X + Y) / 2` is 150.
 - A number that is too big wraps around: a `BYTE` at 255 plus 1 becomes 0.
 - Division drops the fraction. Dividing by zero gives the largest number instead of an error.
-- An array index that you work out is not checked while the program runs. One outside the array reads or changes other memory.
+
+One decimal number makes it decimal maths. With X=5 as `BYTE`, `X / 2` is 2 and `X / 2.0` is 2.5. Two fixed numbers such as `1 / 2` also keep their fraction. A decimal number that goes into a whole variable is rounded down.
+
+An array index that you work out is not checked while the program runs. One outside the array reads or changes other memory.
 
 ## Differences from BASIC V2
 
@@ -42,7 +53,12 @@ loop:
 - Words need spaces between them, and the whole name of a variable counts. `SCORE` is a fine name.
 - Capital and small letters mean the same.
 - Numbers can be hexadecimal (`$D020`) or binary (`%00011000`). A comment starts with `'` or `REM`.
-- After a `FOR` loop, the variable keeps the last value the loop used. The step has to be a fixed number.
+- After a `FOR` loop with a `BYTE`, `WORD` or `INTEGER`, the variable keeps the last value the loop used, and the step has to be a fixed number. With a decimal variable, `FOR` works as in BASIC V2.
+- A function made with `DEF FN` works in the whole program, also above its line, and each name can have one.
+- `LOAD name, 8, 1` loads data and goes on with the next line. BASIC V2 begins the program again.
+- `SAVE` saves memory, not the program: `SAVE name, 8, first, last`.
+- The STOP key doesn't stop the program. STOP with RESTORE does.
+- `LIST`, `NEW`, `CONT`, `VERIFY` and `USR` don't work.
 - `AND` and `OR` between comparisons skip the right side when the left side decides the result.
 - Empty delay loops finish much faster than in BASIC V2.
 
@@ -67,14 +83,56 @@ WEND
 
 | Command | What it does |
 | --- | --- |
-| `PRINT`, `?` | Prints text in quotes, numbers, `CHR$(n)`, `TAB(n)` and `SPC(n)`, with `;` and `,` as in BASIC V2. Colour and cursor keys go in braces, as on the [BASIC V2](basic-v2.md) page |
+| `PRINT`, `?` | Prints text and numbers, `TAB(n)` and `SPC(n)`, with `;` and `,` as in BASIC V2. Colour and cursor keys go in braces, as on the [BASIC V2](basic-v2.md) page |
+| `INPUT "NAME"; A$, X` | Asks for text or numbers, and asks again when a number is wrong |
+| `GET A$` | The key that is pressed, or empty text |
 | `FOR`, `NEXT`, `STEP` | A loop. With a `BYTE` it can go all the way to 255 or down to 0 |
 | `GOTO`, `GOSUB`, `RETURN`, `ON` | Jumps and subroutines |
 | `POKE`, `PEEK`, `WAIT` | Memory |
 | `SYS address` | Calls machine code. Registers are not passed through 780 to 783 |
-| `DATA`, `READ`, `RESTORE` | Fixed numbers. `RESTORE label` continues with the `DATA` after a label |
-| `ABS`, `SGN`, `INT` | Functions |
+| `DATA`, `READ`, `RESTORE` | Fixed numbers and text. `RESTORE label` continues with the `DATA` after a label |
+| `ABS`, `SGN`, `INT`, `SQR`, `SIN`, `COS`, `TAN`, `ATN`, `EXP`, `LOG`, `RND` | Functions for numbers, as in BASIC V2. `X ^ Y` is a power, and `π` is there too |
+| `LEFT$`, `RIGHT$`, `MID$`, `LEN`, `ASC`, `CHR$`, `STR$`, `VAL` | Functions for text, as in BASIC V2. `+` joins texts, and `=`, `<` and `>` compare them |
+| `DEF FNA(X) = X * X` | Makes a function for numbers |
+| `TI`, `TI$`, `POS(0)`, `FRE(0)` | The clock, the cursor's column, and the memory that is free for text. `TI$ = "000000"` sets the clock |
+| `CLR`, `RUN` | Empties all variables, or starts the program again |
 | `END`, `STOP` | Ends the program and goes back to `READY` |
+
+## Files
+
+```
+OPEN 1, 8, 2, "SCORES,S,W"
+PRINT#1, NAME$
+PRINT#1, SCORE
+CLOSE 1
+
+OPEN 1, 8, 2, "SCORES"
+INPUT#1, NAME$, SCORE
+CLOSE 1
+```
+
+| Command | What it does |
+| --- | --- |
+| `OPEN file, device, channel, name`, `CLOSE file` | Opens and closes a file. Device 8 is the disk drive and 4 the printer |
+| `PRINT#file, ...` | Writes to a file, with the same rules as `PRINT` |
+| `INPUT#file, ...` | Reads whole lines. A comma in the file separates two values |
+| `GET#file, A$` | Reads one character |
+| `ST` | 0 while there is more to read, and 64 at the end of the file |
+| `CMD file` | Sends what `PRINT` writes to a file, up to the next `PRINT#` |
+| `LOAD name, 8, 1` | Loads data to the address it was saved from |
+| `LOAD name, 8` | Loads another program in place of this one and runs it |
+| `SAVE name, 8, first, last` | Saves the memory from one address to another |
+
+To have a disk to write to, choose **D64** in **Build > Project Options**. A full build makes a new disk image, so files that the program wrote are gone after it.
+
+## Cartridges
+
+Choose **CRT** in **Build > Project Options** and one of these types. The cartridge copies the program to memory when the C64 starts, so everything works as it does from a disk.
+
+| Type | Room |
+| --- | --- |
+| Normal 8K | 8,046 bytes for the program with its assets |
+| Magic Desk | A program of any size |
 
 ## Games
 
@@ -145,18 +203,22 @@ PRINT X
 
 | In BASIC | In assembly code |
 | --- | --- |
-| `X` | `var_x`. A `WORD` or `INTEGER` has its low byte first |
+| `X` with a type | `var_x`. A `WORD` or `INTEGER` has its low byte first |
 | `D%` | `var_d_int` |
+| `A$` | `var_a_text`: the length, then the address of the text |
+| An undeclared `X`, or `DIM X` | `var_x`: five bytes, as in BASIC V2 |
 | An array `A` of bytes | `var_a` |
 | An array `W` of words, up to 256 items | `var_w_lo` and `var_w_hi`, the low bytes and the high bytes |
 | `CONST SPEED` | `const_speed` |
 | `play:` | `lbl_play` |
 
-The names of the hardware registers are there too, as on the [generated labels](labels.md) page. The program uses zero page $57 to $6f.
+The names of the hardware registers are there too, as on the [generated labels](labels.md) page. The program uses zero page $02 to $21, and BASIC's maths and text use $22 to $2a and $57 to $72. An interrupt routine of your own has to be below $8000 and set the processor port ($01) to $36 while it runs, because decimal maths turns BASIC's ROM on for moments.
 
 ## Finding mistakes
 
-Mistakes show while you type, on the line they are in, including those in assembly code. KickStudio also warns about comparisons that are never or always true, such as `IF X < 0` with a `BYTE`, and fixed numbers that don't fit.
+Mistakes show while you type, on the line they are in, including those in assembly code. KickStudio also warns about comparisons that are never or always true, such as `IF X < 0` with a `BYTE`, fixed numbers that don't fit, and variables that are read but never get a value, which are often spelled wrong.
+
+Mistakes that only happen while the program runs, such as a square root of a negative number, end it with the error message of BASIC V2.
 
 Breakpoints go on BASIC lines. **Step Into** and **Step Over** run to the next BASIC line, and inside an `ASM` block to the next instruction. See [Debugging](debugging.md).
 
@@ -166,4 +228,4 @@ The build writes the converted program to `build/basic`, with each BASIC line as
 
 To go on in assembly, choose **Build > Export as Kick Assembler** and save a copy. Changes to the copy don't go back into the BASIC program.
 
-The program, its assets, variables and arrays have to end below $d000. BASIC's ROM is switched off while the program runs, so code in an `ASM` block can't call it. You get an error when something doesn't fit.
+The program, its assets, variables and arrays have to end below $d000. Text gets what is left up to there. BASIC's ROM is switched off while the program runs, so code in an `ASM` block can't call it without switching it on. You get an error when something doesn't fit.

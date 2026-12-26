@@ -355,6 +355,16 @@ public sealed class ProjectOptionsWindow : Window
     private string CartridgeHelp(CartridgeType cart)
     {
         var bin = $"{(_outputName.Text ?? "game").Trim()}.bin";
+        if (Path.GetExtension(_project.Manifest.Entry).Equals(".ksb", StringComparison.OrdinalIgnoreCase))
+        {
+            return cart switch
+            {
+                CartridgeType.Normal8K => "For a KickStudio BASIC program of up to 8,046 bytes. The cartridge copies it to memory and starts it.",
+                CartridgeType.MagicDesk => "For a KickStudio BASIC program of any size. The cartridge copies it to memory and starts it.",
+                _ => "KickStudio BASIC programs can't use this type. Choose normal 8K or Magic Desk.",
+            };
+        }
+
         return cart switch
         {
             CartridgeType.Normal8K => "Start your code with * = $8000 (no BasicUpstart) and the CBM80 header: .word cold, warm then .byte $c3, $c2, $cd, $38, $30. Up to 8K.",

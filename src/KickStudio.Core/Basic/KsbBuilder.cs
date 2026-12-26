@@ -47,12 +47,6 @@ public sealed class KsbBuilder(IProjectBuilder assembler) : IProjectBuilder
             return Failed(new Diagnostic(DiagnosticSeverity.Error, $"The entry file {project.Manifest.Entry} was not found.", project.ManifestPath, 1, 1, 1, 1));
         }
 
-        if (project.Manifest.GetOutputFormat() == OutputFormat.Crt)
-        {
-            return Failed(new Diagnostic(DiagnosticSeverity.Error,
-                "A KickStudio BASIC program can't be a cartridge yet. Choose PRG or D64 in Build > Project Options.", project.ManifestPath, 1, 1, 1, 1));
-        }
-
         var converted = KsbConverter.Convert(await File.ReadAllTextAsync(replacements?.GetValueOrDefault(path) ?? path, cancellationToken).ConfigureAwait(false), path, KsbAssets.Read(project));
         if (converted.Output is not { } output)
         {
