@@ -44,6 +44,7 @@ public sealed class KickAssemblerIntegrationTests : IDisposable
     [InlineData("scroll-sample")]
     [InlineData("sprite-swarm")]
     [InlineData("alien-dodge")]
+    [InlineData("helix")]
     public async Task ExampleProjectsBuild(string name)
     {
         Assert.SkipWhen(Jar is null || Java is null, "Set KICKASS_JAR (and have Java installed) to run Kick Assembler integration tests.");

@@ -1,0 +1,135 @@
+{
+  "formatVersion": 1,
+  "backgroundColor": 0,
+  "multiColor1": 11,
+  "multiColor2": 1,
+  "sprites": [
+    {
+      "name": "blue0",
+      "multicolor": true,
+      "color": 3,
+      "data": "ACgAAu6AA7qAD+6gC7qgL+6kO6qkLuqoK6qkLuqkKqqkKqqUKqpUKqqUKqpUKqlUCqVQCplQAVVAAVVAABQA"
+    },
+    {
+      "name": "blue1",
+      "multicolor": true,
+      "color": 3,
+      "data": "AAAAAOoAA7qAA+6AC7qgD+6gC7qgLuqkK6qkLuqUKqqkKqqUKqpUKqqUCqpQCqlQBmVQAZVAAVVAAFUAAAAA"
+    },
+    {
+      "name": "blue2",
+      "multicolor": true,
+      "color": 14,
+      "data": "AAAAACgAALoAAu6AA7qAD+6QC7qgD+qQC6qgLuqUKqpUKqqUCqpQCqqQCqZQCqlQAmVAAZVAAFUAABQAAAAA"
+    },
+    {
+      "name": "blue3",
+      "multicolor": true,
+      "color": 14,
+      "data": "AAAAAAAAACgAAO4AA7qAA+6AC7qQD+qQC6qQDuqQCqpQCqqQCqpQCqlQCqVQAqlAAlVAAFUAABQAAAAAAAAA"
+    },
+    {
+      "name": "blue4",
+      "multicolor": true,
+      "color": 14,
+      "data": "AAAAAAAAAAAAAOoAALoAA+6AA7qAD+qQC6qQDuqQCqpQCqqQCqpQCqlQAqVAAplAAFUAAFUAAAAAAAAAAAAA"
+    },
+    {
+      "name": "blue5",
+      "multicolor": true,
+      "color": 6,
+      "data": "AAAAAAAAAAAAAAAAALoAAO4AA7pAA+qAA6pAAuqACqpQAqpAAqpAAqlAAqVAAJUAAFUAAAAAAAAAAAAAAAAA"
+    },
+    {
+      "name": "blue6",
+      "multicolor": true,
+      "color": 6,
+      "data": "AAAAAAAAAAAAAAAAACgAAO4AALoAAuqAA6pAAuqAAqpAAqpAAqpAAqlAAGUAAJUAABQAAAAAAAAAAAAAAAAA"
+    },
+    {
+      "name": "blue7",
+      "multicolor": true,
+      "color": 6,
+      "data": "AAAAAAAAAAAAAAAAAAAAAOoAALoAAuqAA7pAAuqAAqpAAqpAAqlAAqlAAGUAAFUAAAAAAAAAAAAAAAAAAAAA"
+    },
+    {
+      "name": "gold0",
+      "multicolor": true,
+      "color": 7,
+      "data": "ACgAAu6AA7qAD+6gC7qgL+6kO6qkLuqoK6qkLuqkKqqkKqqUKqpUKqqUKqpUKqlUCqVQCplQAVVAAVVAABQA"
+    },
+    {
+      "name": "gold1",
+      "multicolor": true,
+      "color": 7,
+      "data": "AAAAAOoAA7qAA+6AC7qgD+6gC7qgLuqkK6qkLuqUKqqkKqqUKqpUKqqUCqpQCqlQBmVQAZVAAVVAAFUAAAAA"
+    },
+    {
+      "name": "gold2",
+      "multicolor": true,
+      "color": 8,
+      "data": "AAAAACgAALoAAu6AA7qAD+6QC7qgD+qQC6qgLuqUKqpUKqqUCqpQCqqQCqZQCqlQAmVAAZVAAFUAABQAAAAA"
+    },
+    {
+      "name": "gold3",
+      "multicolor": true,
+      "color": 8,
+      "data": "AAAAAAAAACgAAO4AA7qAA+6AC7qQD+qQC6qQDuqQCqpQCqqQCqpQCqlQCqVQAqlAAlVAAFUAABQAAAAAAAAA"
+    },
+    {
+      "name": "gold4",
+      "multicolor": true,
+      "color": 8,
+      "data": "AAAAAAAAAAAAAOoAALoAA+6AA7qAD+qQC6qQDuqQCqpQCqqQCqpQCqlQAqVAAplAAFUAAFUAAAAAAAAAAAAA"
+    },
+    {
+      "name": "gold5",
+      "multicolor": true,
+      "color": 9,
+      "data": "AAAAAAAAAAAAAAAAALoAAO4AA7pAA+qAA6pAAuqACqpQAqpAAqpAAqlAAqVAAJUAAFUAAAAAAAAAAAAAAAAA"
+    },
+    {
+      "name": "gold6",
+      "multicolor": true,
+      "color": 9,
+      "data": "AAAAAAAAAAAAAAAAACgAAO4AALoAAuqAA6pAAuqAAqpAAqpAAqpAAqlAAGUAAJUAABQAAAAAAAAAAAAAAAAA"
+    },
+    {
+      "name": "gold7",
+      "multicolor": true,
+      "color": 9,
+      "data": "AAAAAAAAAAAAAAAAAAAAAOoAALoAAuqAA7pAAuqAAqpAAqpAAqlAAqlAAGUAAFUAAAAAAAAAAAAAAAAAAAAA"
+    }
+  ],
+  "animations": [
+    {
+      "name": "blue",
+      "frames": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "fps": 8
+    },
+    {
+      "name": "gold",
+      "frames": [
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "fps": 8
+    }
+  ],
+  "objects": []
+}

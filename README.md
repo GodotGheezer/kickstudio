@@ -24,7 +24,7 @@ Phases 1 to 4 (the code loop, the debugger, the graphics editors, and sound and 
 | Sound player | A 6502 player (about 1.6 KB) for your game's music and effects, on PAL and NTSC | [Sound player](src/KickStudio.App/Help/sound-player.md) |
 | Generated code | Every asset becomes Kick Assembler data with labels and macros on each build, and `hardware.asm` names the C64's registers | [Assets](src/KickStudio.App/Help/assets.md), [Labels](src/KickStudio.App/Help/labels.md) |
 
-Four samples in `examples` show it all working together: Nebula Guard (`sample-game`, a one-screen shooter), Cave Runner (`scroll-sample`, a sideways scroller on a D64), Swarm (`sprite-swarm`, the multiplexer) and Alien Dodge (`alien-dodge`, a small game in KickStudio BASIC). All of them run on PAL and NTSC.
+Five samples in `examples` show it all working together: Nebula Guard (`sample-game`, a one-screen shooter), Cave Runner (`scroll-sample`, a sideways scroller on a D64), Swarm (`sprite-swarm`, the multiplexer), Alien Dodge (`alien-dodge`, a small game in KickStudio BASIC) and Helix (`helix`, 14 sprites, raster bars and music in KickStudio BASIC). All of them run on PAL and NTSC.
 
 See [docs/design.md](docs/design.md) for the full design and roadmap.
 

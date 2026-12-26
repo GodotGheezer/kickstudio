@@ -1,0 +1,92 @@
+' Helix: 14 sprites, raster bars and music in KickStudio BASIC.
+CONST FIRST_ROW = 64                ' the y of the highest balls
+CONST ROW_HEIGHT = 22
+CONST LAST_BALL = 13
+CONST TITLE_COLORS = $D800          ' the color memory of the title's row
+
+DIM SPRITE(LAST_BALL)
+DIM I AS BYTE, T AS BYTE, TURN AS BYTE, A AS BYTE, Y AS BYTE, SHINE AS BYTE
+DIM WAVE(255) AS BYTE, X(255) AS BYTE, DEPTH(255) AS BYTE, LOWER(255) AS BYTE, SWAY(255) AS BYTE
+
+BORDER 0 : BACKGROUND 0
+POKE $D016, 0                       ' 38 columns: a wider border gives the bars more time to change color
+PRINT "{clr}{blue}";
+PRINT AT 4, 0; "K I C K S T U D I O   B A S I C";
+PRINT AT 3, 24; "14 SPRITES, 3 RASTER BARS, 1 TUNE";
+GOSUB make_tables
+GOSUB start_line_timer
+MUSIC HELIX
+
+frame:
+  VSYNC
+  T = T + 1
+  ON (T AND 3) + 1 GOSUB move_red, move_green, move_blue, move_shine
+  GOSUB move_balls
+  GOTO frame
+
+' Tables for each of the 256 angles, because a SIN takes too long to work out in every frame: the curve of a sine from 0 to
+' 200, a smaller one for the bars, the x of a ball, how far away it is (0 in front, 7 at the back), and whether it is at the back.
+make_tables:
+  FOR I = 0 TO 63
+    WAVE(I) = 100 + 100 * SIN(I * π / 128)
+    WAVE(127 - I) = WAVE(I)
+    WAVE(128 + I) = 200 - WAVE(I)
+    WAVE(255 - I) = 200 - WAVE(I)
+  NEXT
+  FOR I = 0 TO 255
+    SWAY(I) = WAVE(I) / 10
+    X(I) = WAVE(I) * 9 / 10 + 74
+    DEPTH(I) = 7 - WAVE((I + 64) AND 255) / 26
+    IF DEPTH(I) > 3 THEN LOWER(I) = 1
+  NEXT
+  RETURN
+
+' Two balls in each row, on opposite sides. The angle from row to row changes, so the helix winds and unwinds.
+' Angles are in 256ths here. In whole steps, a change of the twist would make the balls at the bottom jump.
+DIM ANGLE AS WORD, TWIST AS WORD, TWISTING AS BYTE
+move_balls:
+  TURN = TURN + 2
+  TWIST = WAVE(TWISTING) * 24
+  IF T AND 1 THEN TWISTING = TWISTING + 1
+  TWIST = TWIST + WAVE(TWISTING) * 24         ' halfway between two angles in every other frame
+  ANGLE = TURN * 256
+  Y = FIRST_ROW
+  FOR I = 0 TO LAST_BALL STEP 2
+    A = ANGLE / 256
+    ' The ball at the back is one line lower. Of two sprites, the higher one covers the other.
+    SPRITE I, BALLS.BLUE(DEPTH(A)), X(A), Y + LOWER(A)
+    A = A + 128
+    SPRITE I + 1, BALLS.GOLD(DEPTH(A)), X(A), Y + LOWER(A)
+    ANGLE = ANGLE + TWIST
+    Y = Y + ROW_HEIGHT
+  NEXT
+  RETURN
+
+' A light runs along the title.
+move_shine:
+  SHINE = SHINE + 1
+  IF SHINE > 60 THEN SHINE = 0
+  IF SHINE < 40 THEN POKE TITLE_COLORS + SHINE, 1
+  IF SHINE > 0 AND SHINE < 41 THEN POKE TITLE_COLORS + SHINE - 1, 3
+  IF SHINE > 2 AND SHINE < 43 THEN POKE TITLE_COLORS + SHINE - 3, 14
+  IF SHINE > 4 AND SHINE < 45 THEN POKE TITLE_COLORS + SHINE - 5, 6
+  RETURN
+
+' The bars follow each other up and down, 48 lines or more apart. Sprites are used again further down between them, and
+' that has to wait for a bar. They never move more than a line in four frames, so they take turns with the light.
+move_red:
+  RED_LINE = 70 + SWAY(T)
+  ON RASTER RED_LINE - 5 GOSUB red_bar
+  RETURN
+
+move_green:
+  GREEN_LINE = 126 + SWAY(T - 30 AND 255)
+  ON RASTER GREEN_LINE - 5 GOSUB green_bar
+  RETURN
+
+move_blue:
+  BLUE_LINE = 182 + SWAY(T - 60 AND 255)
+  ON RASTER BLUE_LINE - 5 GOSUB blue_bar
+  RETURN
+
+INCLUDE "bars.ksb"

@@ -1,0 +1,97 @@
+' The color bars. A color has to change in the border, where nobody sees it, or the line would have two colors. The VIC-II
+' often stops the processor, for sprites and for each row of text, so counting cycles doesn't work here. A timer of the second
+' CIA does it instead: it goes off once a line, always at the same place.
+
+DIM RED_LINE AS BYTE, GREEN_LINE AS BYTE, BLUE_LINE AS BYTE
+DIM BAR AS BYTE, FIRST_LINE AS BYTE
+red_bar:   BAR = 0  : FIRST_LINE = RED_LINE   : GOTO paint_bar
+green_bar: BAR = 7  : FIRST_LINE = GREEN_LINE : GOTO paint_bar
+blue_bar:  BAR = 14 : FIRST_LINE = BLUE_LINE  : GOTO paint_bar
+
+' Sets a new background color in each of 7 lines. ON RASTER calls it a few lines early, so it can wait for the exact line.
+paint_bar:
+  ASM
+        ldx var_first_line
+        dex
+        txa
+        and #7
+        cmp #3                      // in the first line of a row of text the VIC-II stops the processor,
+        bne !+
+        dex                         // so wait for the line above it, and for the end of that one
+  !:    cpx VIC_RASTER
+        beq !+
+        bcs !-
+  !:    ldx CIA2_INTERRUPT          // forget the lines before
+        cmp #3
+        bne !paint+
+        lda #1
+  !:    bit CIA2_INTERRUPT
+        beq !-
+  !paint:
+        ldy var_bar
+        lda #1
+  !:    ldx bar_colors, y
+  !wait:
+        bit CIA2_INTERRUPT          // until the timer goes off
+        beq !wait-
+        stx VIC_BG_COLOR0
+        iny
+        cpx #0                      // black is the last color of a bar
+        bne !-
+  END ASM
+  RETURN
+
+' Starts the timer. Call it once, before there are sprites.
+start_line_timer:
+  ASM
+        jsr sync_timer
+  END ASM
+  RETURN
+
+ASM
+  .const PAL_FLAG = $02a6           // the KERNAL's: 0 on NTSC
+  .const TIMER_PLACE = 8
+
+  bar_colors:
+        .byte 2, 8, 7, 1, 7, 8, 0
+        .byte 5, 3, 13, 1, 13, 5, 0
+        .byte 4, 14, 3, 1, 3, 14, 0
+
+  .align $40                        // a branch to another page would take a cycle more
+  sync_timer:
+        sei
+        lda #62                     // a line has 63 cycles on PAL
+        ldx PAL_FLAG
+        bne !+
+        lda #64                     // and 65 on NTSC
+  !:    sta CIA2_TIMER_A_LO
+        lda #0
+        sta CIA2_TIMER_A_HI
+        lda #249                    // below the text, where nothing stops the processor
+  !:    cmp VIC_RASTER
+        bne !-
+        ldx #250
+  !:    cpx VIC_RASTER
+        bne !-
+  // This loop takes a cycle less than a line, so it reads the line number a cycle earlier each time, until that is still the
+  // number of the line before. Then the place in the line is known exactly.
+  !line:
+        ldy #8
+  !:    dey
+        bne !-
+        lda PAL_FLAG
+        beq *+2                     // a cycle more on NTSC, twice
+        beq *+2
+        nop
+        nop
+        inx
+        cpx VIC_RASTER
+        beq !line-
+        ldy #TIMER_PLACE            // on to the place where the colors change
+  !:    dey
+        bne !-
+        lda #%00010001              // load the timer and start it
+        sta CIA2_CONTROL_A
+        cli
+        rts
+END ASM

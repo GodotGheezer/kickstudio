@@ -1,0 +1,13 @@
+{
+  "formatVersion": 1,
+  "name": "Helix",
+  "entry": "src/main.ksb",
+  "outputDirectory": "build",
+  "outputName": "helix",
+  "libraryDirectories": [],
+  "activeProfile": "Release",
+  "profiles": {
+    "Debug": { "defines": ["DEBUG"], "viceArguments": [], "kickArguments": [] },
+    "Release": { "defines": [], "viceArguments": [], "kickArguments": [] }
+  }
+}
