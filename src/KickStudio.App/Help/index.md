@@ -21,6 +21,8 @@ Press **F1** anywhere to open this help. In an editor, F1 opens the page for tha
 
 `examples/alien-dodge` is a small game in [KickStudio BASIC](kickstudio-basic.md), with sprites, a map, music and effects in about 60 lines.
 
+`examples/helix` is a small demo in KickStudio BASIC: 24 sprites in a turning helix, three color bars drawn with `ON RASTER`, and a tune.
+
 ## Pages
 
 - [Projects and building](projects.md): the project folder, building, profiles and Project Options (PRG, D64, CRT, machine, REU)

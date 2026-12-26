@@ -259,6 +259,8 @@ fall:
 - `HIT(n)` works like `HIT(a, b)` here, with boxes. `HITBG` doesn't work, but `FLAGS` tells what is on the map at a place.
 - Moving 24 sprites and sorting them takes most of a frame. For smooth movement, move half of them in one frame and the other half in the next.
 
+`examples/helix` moves 24 sprites this way, half of them in each frame, with raster bars behind them.
+
 ### Maps that scroll
 
 `DRAW` shows the top left corner of a map that is bigger than the screen. `SCROLL x, y` then moves it, so that the pixel at `x`, `y` of the map is in the corner. Leave out `y` for a map that only goes sideways.
