@@ -359,6 +359,14 @@ internal sealed partial class KsbParser
         var waiting = new List<(KsbToken Name, IReadOnlyList<KsbExpression>? Sizes)>();
         do
         {
+            if (Accept("SPRITE"))
+            {
+                Expect("(");
+                _source.LastSprite = ReadExpression();
+                Expect(")");
+                continue;
+            }
+
             var name = ReadName("a variable name");
             IReadOnlyList<KsbExpression>? sizes = null;
             if (Accept("("))
@@ -382,7 +390,10 @@ internal sealed partial class KsbParser
             }
         }
         while (Accept(","));
-        Declare(waiting, null);
+        if (waiting.Count > 0)
+        {
+            Declare(waiting, null);
+        }
     }
 
     private void Declare(List<(KsbToken Name, IReadOnlyList<KsbExpression>? Sizes)> names, KsbType? type)
@@ -864,6 +875,12 @@ internal sealed partial class KsbParser
             Expect("(");
             var arguments = ReadList(ReadExpression);
             Expect(")");
+            if (token.Text == "HIT" && arguments.Count is 1 or 2)
+            {
+                _source.Hits = (_source.Hits.One || arguments.Count == 1, _source.Hits.Two || arguments.Count == 2);
+                return new KsbCall(SpanTo(token), token.Text, arguments);
+            }
+
             var count = token.Text is "FLAGS" or "JOY" or "LEFT$" or "RIGHT$" or "MID$" ? 2 : 1;
             return arguments.Count == count || (token.Text == "MID$" && arguments.Count == 3) ? new KsbCall(SpanTo(token), token.Text, arguments)
                 : throw new KsbSyntaxException($"{token.Text} takes {(count == 1 ? "one value" : "two values")}, not {arguments.Count}.", SpanTo(token));

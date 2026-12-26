@@ -138,7 +138,11 @@ internal sealed class KsbParts
             stop.AddRange(["        sei                     // the music may be in the part that goes", "        jsr music_stop", "        cli"]);
         }
 
-        if (game.Sprites)
+        if (game.IsShared || game.Boxes)
+        {
+            stop.Add("        jsr rt_sprites_off      // no sprites while their pictures change");
+        }
+        else if (game.Sprites)
         {
             stop.AddRange(["        lda #0                  // no sprites while their pictures change", "        sta rt_sprite_on", "        sta VIC_SPRITE_ENABLE"]);
         }

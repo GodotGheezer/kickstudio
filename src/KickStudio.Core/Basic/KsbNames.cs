@@ -431,6 +431,32 @@ internal sealed partial class KsbNames
                 }
 
                 return new KsbBitsValue(g => g.Add($"lda {(port == 2 ? "CIA1_PORT_A" : "CIA1_PORT_B")}", $"and #{1 << bit}"), TrueWhenZero: true);
+            case "HIT" when Game.IsShared || call.Arguments.Count == 2:
+                var pair = call.Arguments.Select(BindSprite).ToList();
+                if (pair.Contains(null))
+                {
+                    return Unknowable;
+                }
+
+                Game.Sprites = true;
+                if (pair.Count == 2)
+                {
+                    return new KsbBitsValue(g =>
+                    {
+                        g.Pass((pair[0]!, "rt_a", null), (pair[1]!, "rt_b", null));
+                        g.Add("ldx rt_a", "ldy rt_b", "jsr rt_hit_pair");
+                    }, TrueWhenZero: false);
+                }
+
+                Game.HitsAny = true;
+                return new KsbBitsValue(g =>
+                {
+                    g.Byte(pair[0]!);
+                    g.Add("jsr rt_hit_any");
+                }, TrueWhenZero: false);
+            case "HITBG" when Game.IsShared:
+                Error("HITBG only works with 8 sprites, because more of them share the C64's own. FLAGS tells what is on the map at a place.", call.Span);
+                return Unknowable;
             case "HIT":
             case "HITBG":
                 Game.Hits = true;
@@ -484,12 +510,13 @@ internal sealed partial class KsbNames
     public KsbValue? BindSprite(KsbExpression expression)
     {
         var number = BindWhole(expression);
-        if (number.Minimum <= 7 && number.Maximum >= 0)
+        if (number.Minimum < Game.SpriteCount && number.Maximum >= 0)
         {
             return number;
         }
 
-        Error("The C64 has sprites 0 to 7.", expression.Span);
+        Error(Game.IsShared ? $"The program has sprites 0 to {Game.SpriteCount - 1}, from DIM SPRITE({Game.SpriteCount - 1})."
+            : $"The C64 has sprites 0 to 7. For more, begin the program with DIM SPRITE({KsbSprites.Most - 1}).", expression.Span);
         return null;
     }
 

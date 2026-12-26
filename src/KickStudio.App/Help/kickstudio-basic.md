@@ -159,10 +159,11 @@ play:
 
 | Command | What it does |
 | --- | --- |
-| `SPRITE n, name, x, y` | Shows hardware sprite 0 to 7. An `x` of 24 to 343 and a `y` of 50 to 249 is on the screen |
+| `SPRITE n, name, x, y` | Shows sprite 0 to 7. For more, see [More than 8 sprites](#more-than-8-sprites). An `x` of 24 to 343 and a `y` of 50 to 249 is on the screen |
 | `SPRITE n, name(frame), x, y` | Shows a frame of an animation. Frames start at 0 and begin again after the last |
 | `SPRITE n OFF`, `SPRITE OFF` | Hides one sprite, or all |
 | `HIT(n)` | True when sprite `n` touches another sprite |
+| `HIT(a, b)` | True when sprites `a` and `b` touch |
 | `HITBG(n)` | True when sprite `n` touches the picture behind it |
 | `SHOW name` | Shows a PETSCII screen or a bitmap |
 | `DRAW name, row` | Clears the screen and draws a tile map, from the top row if you leave out `row` |
@@ -182,12 +183,34 @@ An asset has its file name: `assets/title.bitmap.json` is `TITLE`. The sprites a
 
 ### Limits
 
-- There are 8 sprites. Objects with several sprites don't work yet.
 - Sprites are hidden while a bitmap shows.
-- `HIT` and `HITBG` tell what happened between the last two `VSYNC`s.
+- `HIT(n)` and `HITBG` tell what happened between the last two `VSYNC`s. `HIT(a, b)` looks at where the last `SPRITE` commands put the two. It compares the boxes around what is drawn in them, so it can be true for corners that only nearly touch.
 - `SHOW` can't show FLI pictures.
 - After `DRAW`, `PRINT` uses the characters of the map's charset, so the letters have to be in it.
 - Sprites and charsets share 8 KB. That is room for 96 sprites and a full charset.
+
+### More than 8 sprites
+
+`DIM SPRITE(23)` gives a program sprites 0 to 23. The C64 has 8, so KickStudio uses each of them again further down the screen.
+
+```
+DIM SPRITE(23)
+DIM I AS BYTE, Y(23) AS BYTE
+
+fall:
+  VSYNC
+  FOR I = 0 TO 23
+    Y(I) = Y(I) + 1
+    SPRITE I, SPRITES.ALIEN(0), 30 + I * 12, Y(I)
+  NEXT
+  GOTO fall
+```
+
+- You can have fewer, such as `DIM SPRITE(11)` for 12.
+- At most 8 sprites can be next to each other. When there are more at about the same height, the lowest of them are left out. Two full rows of 8 need 36 lines from one `y` to the next.
+- The sprites show and move at `VSYNC`.
+- `HIT(n)` works like `HIT(a, b)` here, with boxes. `HITBG` doesn't work, but `FLAGS` tells what is on the map at a place.
+- Moving 24 sprites and sorting them takes most of a frame. For smooth movement, move half of them in one frame and the other half in the next.
 
 ### Maps that scroll
 
