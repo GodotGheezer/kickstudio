@@ -1,0 +1,104 @@
+using KickStudio.Core.Assets;
+using KickStudio.Core.Basic;
+using KickStudio.Core.Build;
+using KickStudio.Core.Projects;
+
+namespace KickStudio.Core.Tests;
+
+/// <summary>The game commands of KickStudio BASIC, with the assets of the Alien Dodge sample.</summary>
+public sealed class KsbGameTests
+{
+    private static readonly KickProject Project = KickProject.Load(Path.Combine(ExampleProjectTests.FindExamples(), "alien-dodge"));
+
+    private static KsbConverter.Result Convert(string text) => KsbConverter.Convert(text, Project.EntryPath, KsbAssets.Read(Project));
+
+    private static string[] Code(string statement)
+    {
+        const string Before = "DIM S AS BYTE, W AS WORD, G AS INTEGER\n";
+        var result = Convert(Before + statement);
+        Assert.Empty(result.Diagnostics);
+        return [.. result.Output!.Text.Split('\n').Zip(result.Output.Lines).Where(l => l.Second.Line == 2).Select(l => l.First.Trim())];
+    }
+
+    [Fact]
+    public void TheSampleConvertsAndUsesOnlyNamesThatTheExportWrites()
+    {
+        var result = Convert(File.ReadAllText(Project.EntryPath));
+        Assert.Empty(result.Diagnostics);
+        var generated = AssetPipeline.GenerateIncludes(Project);
+        var text = result.Output!.Text;
+        foreach (var include in KsbAssets.Read(Project).Includes)
+        {
+            Assert.True(generated.ContainsKey(include.File), include.File);
+            Assert.Contains($"#import \"{include.File}\"", text);
+        }
+
+        var names = string.Join('\n', generated.Values);
+        foreach (var name in new[] { "title_show", "gameover_show", "playfield_draw", "sprites_alien_fly_frames", "SPRITES_SHIP_BODY_POINTER", "SPRITES_MC1", "FONT_D018", "FONT_ECM", "SUBTUNE_TITLE", "SUBTUNE_GAMEOVER", "SFX_LEVELUP", "sound_init", "sound_play", "music_start" })
+        {
+            Assert.Contains(name, text);
+            Assert.Contains(name, names);
+        }
+    }
+
+    [Theory]
+    [InlineData("IF JOY(2, LEFT) THEN END", "lda CIA1_PORT_A|and #4|bne line_2_else1|jmp rt_end|line_2_else1:")]
+    [InlineData("IF NOT JOY(1, FIRE) THEN END", "lda CIA1_PORT_B|and #16|beq line_2_else1|jmp rt_end|line_2_else1:")]
+    [InlineData("IF HIT(3) THEN END", "lda rt_hit|and #8|beq line_2_else1|jmp rt_end|line_2_else1:")]
+    [InlineData("BORDER S", "lda var_s|sta VIC_BORDER_COLOR")]
+    [InlineData("BACKGROUND 6", "lda #6|sta VIC_BG_COLOR0")]
+    [InlineData("VSYNC", "jsr rt_vsync")]
+    [InlineData("W = RANDOM(300)", "lda #44|ldx #1|jsr rt_random|sta var_w|stx var_w + 1")]
+    [InlineData("SPRITE 2 OFF", "lda rt_sprite_on|and #251|sta rt_sprite_on")]
+    [InlineData("SPRITE OFF", "lda #0|sta rt_sprite_on")]
+    [InlineData("SHOW TITLE", "jsr show_title")]
+    [InlineData("DRAW PLAYFIELD, 1", "jsr draw_playfield_1")]
+    [InlineData("MUSIC GAME", "lda #SUBTUNE_GAME|jsr rt_music")]
+    [InlineData("MUSIC OFF", "jsr rt_music_off")]
+    [InlineData("SOUND SHOOT", "lda #SFX_SHOOT|jsr rt_sound")]
+    public void CommandsBecomeShortCode(string statement, string code) =>
+        Assert.Equal(code.Split('|'), Code(statement).Where(l => l.Length > 0 && !l.StartsWith("//", StringComparison.Ordinal)));
+
+    [Fact]
+    public void OnlyTheAssetsInUseAreInTheProgram()
+    {
+        var text = Convert("SHOW GAMEOVER").Output!.Text;
+        Assert.Contains("gameover.screen.asm", text);
+        Assert.DoesNotContain("sprites.sprites.asm", text);
+        Assert.DoesNotContain("sound.asm", text);
+        Assert.DoesNotContain("title.bitmap.asm", text);
+        Assert.DoesNotContain("rt_frame_interrupt", text);
+
+        // A name in an ASM block counts too.
+        Assert.Contains("sprites.sprites.asm", Convert("ASM\n    lda #SPRITES_SHIP_BODY_POINTER\nEND ASM").Output!.Text);
+    }
+
+    [Theory]
+    [InlineData("SPRITE 8, SPRITES.SHIP_BODY, 1, 2", "2:8", "sprites 0 to 7")]
+    [InlineData("SPRITE 0, SPRITES.SHIPS, 1, 2", "2:11", "There is no sprite SPRITES.SHIPS. The project has ")]
+    [InlineData("SPRITE 0, NOBODY.SHIP, 1, 2", "2:11", "There is no sprite NOBODY.SHIP. The project has SPRITES.")]
+    [InlineData("SPRITE 0, SPRITES.ALIEN_FLY, 1, 2", "2:11", "needs a frame: SPRITES.ALIEN_FLY(0)")]
+    [InlineData("SPRITE 0, SPRITES.SHIP_BODY(1), 1, 2", "2:11", "takes no frame")]
+    [InlineData("SHOW NOTHING", "2:6", "There is no screen or bitmap NOTHING. The project has GAMEOVER, TITLE.")]
+    [InlineData("DRAW PLAYFIELD, 2", "2:17", "rows 0 to 1")]
+    [InlineData("DRAW PLAYFIELD, S", "2:17", "fixed number")]
+    [InlineData("MUSIC NONE", "2:7", "There is no tune NONE")]
+    [InlineData("SOUND BANG", "2:7", "There is no sound effect BANG")]
+    [InlineData("PRINT AT 40, 0; S", "2:10", "columns are 0 to 39")]
+    [InlineData("PRINT AT 0, 25; S", "2:13", "rows are 0 to 24")]
+    [InlineData("S = RANDOM(0)", "2:12", "1 or more")]
+    [InlineData("IF JOY(3, UP) THEN END", "2:8", "ports are 1 and 2")]
+    [InlineData("IF JOY(2, JUMP) THEN END", "2:11", "UP, DOWN, LEFT, RIGHT or FIRE")]
+    public void MistakesShowWhereTheyAre(string statement, string place, string message)
+    {
+        var result = Convert("DIM S AS BYTE\n" + statement);
+        Assert.Null(result.Output);
+        var error = Assert.Single(result.Diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+        Assert.Equal(place, $"{error.Line}:{error.Column}");
+        Assert.Contains(message, error.Message);
+    }
+
+    [Fact]
+    public void WithoutAssetsTheMessageSaysSo() =>
+        Assert.Contains("The project has none yet", Assert.Single(KsbConverter.Convert("SHOW TITLE", "/game/main.ksb").Diagnostics).Message);
+}

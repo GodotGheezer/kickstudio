@@ -1,0 +1,375 @@
+# KickStudio BASIC
+
+A project whose entry file ends in `.ksb` is written in KickStudio BASIC. It looks like Commodore BASIC, but KickStudio converts it to Kick Assembler source, so it runs as machine code.
+
+Choose **File > New KickStudio BASIC Project** to start one. **F5** builds the program and debugs it in VICE. For programs that the C64's own BASIC runs, see [BASIC V2](basic-v2.md).
+
+The sample `examples/alien-dodge` is a complete game with sprites, a map, music and sound effects in about 60 lines. A program can be a PRG, be on a disk, or be a [cartridge](#cartridges).
+
+```
+' Count in the corner of the screen.
+CONST SCREEN = 1024
+DIM X AS BYTE
+
+loop:
+  FOR X = 48 TO 57
+    POKE SCREEN, X
+  NEXT
+  GOTO loop
+```
+
+## Variables have types
+
+| Declaration | Holds |
+| --- | --- |
+| `X` | A decimal number, as in BASIC V2. It needs no `DIM` |
+| `A$` | Text of up to 255 characters. It needs no `DIM` |
+| `DIM X AS BYTE` | 0 to 255. The fastest type |
+| `DIM S AS WORD` | 0 to 65535 |
+| `DIM D AS INTEGER` | -32768 to 32767 |
+| `D%` | The same as `INTEGER`, without a `DIM` |
+| `DIM A(4) AS BYTE` | An array with the items 0 to 4 |
+| `DIM M(20, 10)`, `DIM N$(5)` | Arrays of decimal numbers and of text. Without a `DIM`, an array has the items 0 to 10 |
+
+`DIM X, Y AS BYTE` gives both variables the type. Variables start at zero, or as empty text. `CONST SPEED = 2` and `CONST TITLE$ = "HI"` give fixed values a name.
+
+Decimal maths is the C64's own, with about nine digits, so it takes about as long as in BASIC V2. Give loop counters, positions and everything else that has to be fast a type.
+
+### Whole numbers
+
+`BYTE`, `WORD` and `INTEGER` variables, `PEEK`, `LEN`, `ASC` and the game functions are whole numbers. As long as a calculation only has those, it stays fast and follows these rules:
+
+- It uses 16 bits and is then cut to fit. With X=200 and Y=100 as `BYTE`, `(X + Y) / 2` is 150.
+- A number that is too big wraps around: a `BYTE` at 255 plus 1 becomes 0.
+- Division drops the fraction. Dividing by zero gives the largest number instead of an error.
+
+One decimal number makes it decimal maths. With X=5 as `BYTE`, `X / 2` is 2 and `X / 2.0` is 2.5. Two fixed numbers such as `1 / 2` also keep their fraction. A decimal number that goes into a whole variable is rounded down.
+
+An array index that you work out is not checked while the program runs. One outside the array reads or changes other memory.
+
+## Differences from BASIC V2
+
+- Line numbers are optional. A label such as `play:` at the start of a line works with `GOTO play` and `GOSUB play`.
+- Words need spaces between them, and the whole name of a variable counts. `SCORE` is a fine name.
+- Capital and small letters mean the same.
+- Numbers can be hexadecimal (`$D020`) or binary (`%00011000`). A comment starts with `'` or `REM`.
+- After a `FOR` loop with a `BYTE`, `WORD` or `INTEGER`, the variable keeps the last value the loop used, and the step has to be a fixed number. With a decimal variable, `FOR` works as in BASIC V2.
+- A function made with `DEF FN` works in the whole program, also above its line, and each name can have one.
+- `LOAD name, 8, 1` loads data and goes on with the next line. BASIC V2 begins the program again.
+- `SAVE` saves memory, not the program: `SAVE name, 8, first, last`.
+- The STOP key doesn't stop the program. STOP with RESTORE does.
+- `LIST`, `NEW`, `CONT`, `VERIFY` and `USR` don't work.
+- `AND` and `OR` between comparisons skip the right side when the left side decides the result.
+- Empty delay loops finish much faster than in BASIC V2.
+
+## Blocks
+
+```
+IF LIVES = 0 THEN
+  GOSUB game_over
+ELSE IF SCORE > 1000 THEN
+  LEVEL = LEVEL + 1
+ELSE
+  GOSUB move
+END IF
+
+WHILE PEEK(197) = 64
+WEND
+```
+
+`IF X = 5 THEN GOTO play` on one line works as in BASIC V2, and can have an `ELSE` on the same line.
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `PRINT`, `?` | Prints text and numbers, `TAB(n)` and `SPC(n)`, with `;` and `,` as in BASIC V2. Colour and cursor keys go in braces, as on the [BASIC V2](basic-v2.md) page |
+| `INPUT "NAME"; A$, X` | Asks for text or numbers, and asks again when a number is wrong |
+| `GET A$` | The key that is pressed, or empty text |
+| `FOR`, `NEXT`, `STEP` | A loop. With a `BYTE` it can go all the way to 255 or down to 0 |
+| `GOTO`, `GOSUB`, `RETURN`, `ON` | Jumps and subroutines |
+| `POKE`, `PEEK`, `WAIT` | Memory |
+| `SYS address` | Calls machine code. Registers are not passed through 780 to 783 |
+| `DATA`, `READ`, `RESTORE` | Fixed numbers and text. `RESTORE label` continues with the `DATA` after a label |
+| `ABS`, `SGN`, `INT`, `SQR`, `SIN`, `COS`, `TAN`, `ATN`, `EXP`, `LOG`, `RND` | Functions for numbers, as in BASIC V2. `X ^ Y` is a power, and `π` is there too |
+| `LEFT$`, `RIGHT$`, `MID$`, `LEN`, `ASC`, `CHR$`, `STR$`, `VAL` | Functions for text, as in BASIC V2. `+` joins texts, and `=`, `<` and `>` compare them |
+| `DEF FNA(X) = X * X` | Makes a function for numbers |
+| `TI`, `TI$`, `POS(0)`, `FRE(0)` | The clock, the cursor's column, and the memory that is free for text. `TI$ = "000000"` sets the clock |
+| `CLR`, `RUN` | Empties all variables, or starts the program again |
+| `END`, `STOP` | Ends the program and goes back to `READY` |
+
+## Files
+
+```
+OPEN 1, 8, 2, "SCORES,S,W"
+PRINT#1, NAME$
+PRINT#1, SCORE
+CLOSE 1
+
+OPEN 1, 8, 2, "SCORES"
+INPUT#1, NAME$, SCORE
+CLOSE 1
+```
+
+| Command | What it does |
+| --- | --- |
+| `OPEN file, device, channel, name`, `CLOSE file` | Opens and closes a file. Device 8 is the disk drive and 4 the printer |
+| `PRINT#file, ...` | Writes to a file, with the same rules as `PRINT` |
+| `INPUT#file, ...` | Reads whole lines. A comma in the file separates two values |
+| `GET#file, A$` | Reads one character |
+| `ST` | 0 while there is more to read, and 64 at the end of the file |
+| `CMD file` | Sends what `PRINT` writes to a file, up to the next `PRINT#` |
+| `LOAD name, 8, 1` | Loads data to the address it was saved from |
+| `LOAD name, 8` | Loads another program in place of this one and runs it |
+| `SAVE name, 8, first, last` | Saves the memory from one address to another |
+
+To have a disk to write to, choose **D64** in **Build > Project Options**. A full build makes a new disk image, so files that the program wrote are gone after it.
+
+## Cartridges
+
+Choose **CRT** in **Build > Project Options** and one of these types. The cartridge copies the program to memory when the C64 starts, so everything works as it does from a disk.
+
+| Type | Room |
+| --- | --- |
+| Normal 8K | 8,046 bytes for the program with its assets |
+| Magic Desk | A program of any size |
+
+## Games
+
+These commands use the pictures, maps, sprites, tunes and sounds you make in KickStudio's own editors. KickStudio puts the ones your program uses into memory by itself.
+
+```
+DIM X AS WORD, T AS BYTE
+X = 172
+SHOW TITLE
+MUSIC THEME
+WHILE NOT JOY(2, FIRE) : VSYNC : WEND
+DRAW LEVEL, 1
+
+play:
+  VSYNC
+  T = T + 1
+  SPRITE 0, SPRITES.SHIP, X, 210
+  SPRITE 1, SPRITES.ALIEN(T / 8), 100, T
+  IF JOY(2, LEFT) AND X > 24 THEN X = X - 2
+  IF JOY(2, RIGHT) AND X < 320 THEN X = X + 2
+  IF HIT(0) THEN SOUND BOOM
+  GOTO play
+```
+
+| Command | What it does |
+| --- | --- |
+| `SPRITE n, name, x, y` | Shows sprite 0 to 7. For more, see [More than 8 sprites](#more-than-8-sprites). An `x` of 24 to 343 and a `y` of 50 to 249 is on the screen |
+| `SPRITE n, name(frame), x, y` | Shows a frame of an animation. Frames start at 0 and begin again after the last |
+| `SPRITE n OFF`, `SPRITE OFF` | Hides one sprite, or all |
+| `HIT(n)` | True when sprite `n` touches another sprite |
+| `HIT(a, b)` | True when sprites `a` and `b` touch |
+| `HITBG(n)` | True when sprite `n` touches the picture behind it |
+| `SHOW name` | Shows a PETSCII screen or a bitmap |
+| `DRAW name, row` | Clears the screen and draws a tile map, from the top row if you leave out `row` |
+| `SCROLL x, y` | Moves a map that is bigger than the screen. See [Maps that scroll](#maps-that-scroll) |
+| `FLAGS(column, row)` | The flags of the tile drawn at a place on the screen |
+| `TILE(column, row)` | The number of the tile there |
+| `TILE(column, row) = n` | Puts another tile there. See [Changing a map](#changing-a-map) |
+| `MUSIC name`, `MUSIC OFF` | Starts a tune, or stops the music |
+| `SOUND name` | Plays a sound effect |
+| `JOY(port, direction)` | True while the joystick is held. The direction is `UP`, `DOWN`, `LEFT`, `RIGHT` or `FIRE` |
+| `VSYNC` | Waits for the next frame, 50 a second on PAL and 60 on NTSC. A game loop with it runs at a steady speed |
+| `RANDOM(n)` | A random whole number from 0 to `n` - 1 |
+| `BORDER c`, `BACKGROUND c` | Sets a colour, 0 to 15 |
+| `PRINT AT column, row; ...` | Prints at a place on the screen, counted from 0. End with `;` to stay on that line |
+
+### Names of assets
+
+An asset has its file name: `assets/title.bitmap.json` is `TITLE`. The sprites and animations of a sheet follow a dot, as in `SPRITES.SHIP`. With more than one song, write `SONG.TUNE` if two songs have a tune with the same name. The names show up while you type.
+
+### Limits
+
+- Sprites are hidden while a bitmap shows.
+- `HIT(n)` and `HITBG` tell what happened between the last two `VSYNC`s. `HIT(a, b)` looks at where the last `SPRITE` commands put the two. It compares the boxes around what is drawn in them, so it can be true for corners that only nearly touch.
+- `SHOW` can't show FLI pictures.
+- After `DRAW`, `PRINT` uses the characters of the map's charset, so the letters have to be in it.
+- Sprites and charsets share 8 KB. That is room for 96 sprites and a full charset.
+
+### More than 8 sprites
+
+`DIM SPRITE(23)` gives a program sprites 0 to 23. The C64 has 8, so KickStudio uses each of them again further down the screen.
+
+```
+DIM SPRITE(23)
+DIM I AS BYTE, Y(23) AS BYTE
+
+fall:
+  VSYNC
+  FOR I = 0 TO 23
+    Y(I) = Y(I) + 1
+    SPRITE I, SPRITES.ALIEN(0), 30 + I * 12, Y(I)
+  NEXT
+  GOTO fall
+```
+
+- You can have fewer, such as `DIM SPRITE(11)` for 12.
+- At most 8 sprites can be next to each other. When there are more at about the same height, the lowest of them are left out. Two full rows of 8 need 36 lines from one `y` to the next.
+- The sprites show and move at `VSYNC`.
+- `HIT(n)` works like `HIT(a, b)` here, with boxes. `HITBG` doesn't work, but `FLAGS` tells what is on the map at a place.
+- Moving 24 sprites and sorting them takes most of a frame. For smooth movement, move half of them in one frame and the other half in the next.
+
+### Maps that scroll
+
+`DRAW` shows the top left corner of a map that is bigger than the screen. `SCROLL x, y` then moves it, so that the pixel at `x`, `y` of the map is in the corner. Leave out `y` for a map that only goes sideways.
+
+```
+DIM X AS WORD, CAMERA AS WORD
+DRAW LEVEL, 1
+PRINT AT 0, 0; "SCORE";
+
+walk:
+  VSYNC
+  SCROLL CAMERA
+  SPRITE 0, SPRITES.HERO, X - CAMERA + 31, 150
+  IF JOY(2, LEFT) AND X > 0 THEN X = X - 2
+  IF JOY(2, RIGHT) AND X < 1200 THEN X = X + 2
+  IF X > 150 THEN CAMERA = X - 150 ELSE CAMERA = 0
+  GOTO walk
+```
+
+- Call `SCROLL` once for each `VSYNC`. A place beyond the edge of the map shows the edge.
+- A map that goes sideways can start at any row, and can end above the last one. The rows above and below it stay where they are, for a score or lives.
+- A map with more than 25 rows of characters goes up and down too. It takes the whole screen, so put a score there with sprites.
+- Pixel 0 of the picture is at sprite `x` 31. It is at sprite `y` 55 for a map that goes up and down, and at 51 + 8 times the map's first row for one that only goes sideways.
+- While a map scrolls, `FLAGS(column, row)` and `TILE(column, row)` count from the corner of the map instead of the screen. The tile below the pixel at `X`, `Y` of the map is `FLAGS(X / 8, Y / 8)`.
+- A map in which everything has the same colour runs smoothly at up to 4 pixels a frame. With several colours it is 2, because the C64 has to move the colours too. Slow game code lowers that.
+- `PRINT` only works on the rows that stay.
+- The rows that stay flicker while the program uses a disk file.
+- `SCROLL` takes 1 KB from the memory for sprites and charsets, which leaves 7 KB.
+
+### Changing a map
+
+`TILE(column, row) = n` puts tile `n` of the map's tile set in place of the tile that is there, such as a door that opens or a coin that is gone. The first tile is number 0.
+
+```
+CONST EMPTY = 0, COIN = 5
+DIM X AS WORD, Y AS WORD, COINS AS BYTE
+
+take_coin:
+  IF TILE(X / 8, Y / 8) = COIN THEN TILE(X / 8, Y / 8) = EMPTY : COINS = COINS + 1
+  RETURN
+```
+
+- The column and row are places of characters, as for `FLAGS`. Any place in a tile stands for the whole tile. In a map that scrolls they count from the corner of the map, and tiles that are out of sight can change too.
+- Nothing happens for a place outside the map, or a tile number the map doesn't have. `TILE(column, row)` is 0 outside the map.
+- `FLAGS` gives the flags of the new tile from then on.
+- The change stays in memory, so the next `DRAW` of the map shows it too. To begin a level again, put the old tiles back, or put the map in a [part](#parts-that-load-while-the-program-runs): it is as you drew it each time that part loads again.
+- A map that scrolls counts as one with several colours if any tile in its set has another colour, because `TILE` could bring it in.
+
+## Parts that load while the program runs
+
+Everything a program uses is in memory from the start, unless you put it in a part. Only one part is in memory at a time, so a game can have more rooms, pictures, music and code than the C64 has room for.
+
+```
+PART WOLF = WOLF_*
+PART PIGS = PIGS_ROOM, PIGS_CAST, PIGS_SONG
+
+LOAD PART WOLF
+DRAW WOLF_ROOM
+MUSIC WOLF_SONG.MAIN
+```
+
+`PART` lists sprite sheets, maps, screens, bitmaps, charsets and songs. `WOLF_*` stands for every asset whose name begins with `WOLF_`. A long list can go on in another `PART` line with the same name.
+
+`LOAD PART` loads a part in place of the one before it. When a command uses something from a part that isn't in memory, the program loads that part first, so `LOAD PART` only decides when the wait comes.
+
+- Parts need an output type to load from: **D64**, or **CRT** with the type **Magic Desk**. KickStudio puts the files there by itself. A cartridge loads a part in less than a second, and a real disk drive needs about 25 seconds for 10 KB.
+- What two parts need, such as the sprites of the hero, stays out of both and is then always in memory. A charset goes with the maps and screens that use it.
+- Loading a part hides all sprites, and stops the music if there are songs in parts. A map stops scrolling until the next `DRAW`. A picture or map from the part before breaks up on the screen, so `SHOW` something that is always in memory first.
+- Songs can be in parts when the project has at least two. A sprite sheet, map or song with an address of its own can't.
+- Bitmaps in different parts can have the same address, such as $e000. See [Memory](#memory).
+- Sound effects, `DATA` and functions made with `DEF FN` always stay in memory. So does your code, unless you put it in a part too.
+
+### Code in parts
+
+Code between `PART WOLF` and `END PART`, each on a line of its own, is only in memory while the part `WOLF` is, with the texts it prints.
+
+```
+PART WOLF = WOLF_*
+PART PIGS = PIGS_*
+
+GOSUB wolf_story
+GOSUB pigs_story
+END
+
+PART WOLF
+wolf_story:
+  DRAW WOLF_ROOM
+  PRINT AT 2, 2; "ONCE UPON A TIME";
+  GOSUB wait_for_fire
+  RETURN
+END PART
+
+PART PIGS
+pigs_story:
+  DRAW PIGS_ROOM
+  GOSUB wait_for_fire
+  RETURN
+END PART
+
+wait_for_fire:
+  WHILE NOT JOY(2, FIRE) : VSYNC : WEND
+  RETURN
+```
+
+`GOTO`, `GOSUB` and `ON` load the part that a label is in by themselves. Coming to a `PART` from the line above it does too. Variables are always in memory, so all parts can use them.
+
+- A subroutine that several parts use belongs outside the parts.
+- Code in a part can't use the assets of another one or load it, because it would be replaced while it runs. It can go there with `GOTO`, or call code there or outside the parts with `GOSUB`.
+- When a `GOSUB` in a part ends up loading another part, `RETURN` loads the first one again. That works, but from a disk it takes a while.
+- A part can have code without assets, and several blocks of code.
+- KickStudio doesn't know the size of macros and imports in an `ASM` block. Put blocks with those outside the parts.
+
+## Assembly code
+
+Everything between `ASM` and `END ASM`, each on a line of its own, goes to Kick Assembler as it is:
+
+```
+DIM X AS BYTE
+ASM
+    lda VIC_RASTER
+    sta var_x
+END ASM
+PRINT X
+```
+
+| In BASIC | In assembly code |
+| --- | --- |
+| `X` with a type | `var_x`. A `WORD` or `INTEGER` has its low byte first |
+| `D%` | `var_d_int` |
+| `A$` | `var_a_text`: the length, then the address of the text |
+| An undeclared `X`, or `DIM X` | `var_x`: five bytes, as in BASIC V2 |
+| An array `A` of bytes | `var_a` |
+| An array `W` of words, up to 256 items | `var_w_lo` and `var_w_hi`, the low bytes and the high bytes |
+| `CONST SPEED` | `const_speed` |
+| `play:` | `lbl_play` |
+
+The names of the hardware registers are there too, as on the [generated labels](labels.md) page. The program uses zero page $02 to $21, and BASIC's maths and text use $22 to $2a and $57 to $72. An interrupt routine of your own has to be below $8000 and set the processor port ($01) to $36 while it runs, because decimal maths turns BASIC's ROM on for moments.
+
+## Finding mistakes
+
+Mistakes show while you type, on the line they are in, including those in assembly code. KickStudio also warns about comparisons that are never or always true, such as `IF X < 0` with a `BYTE`, fixed numbers that don't fit, and variables that are read but never get a value, which are often spelled wrong.
+
+Mistakes that only happen while the program runs, such as a square root of a negative number, end it with the error message of BASIC V2.
+
+Breakpoints go on BASIC lines. **Step Into** and **Step Over** run to the next BASIC line, and inside an `ASM` block to the next instruction. See [Debugging](debugging.md).
+
+## The generated code
+
+The build writes the converted program to `build/basic`, with each BASIC line as a comment above its code. The file is replaced on every build.
+
+To go on in assembly, choose **Build > Export as Kick Assembler** and save a copy. Changes to the copy don't go back into the BASIC program.
+
+### Memory
+
+The program, its assets, variables and arrays have to end below $d000. Text gets what is left up to there. A bitmap is the exception: set **Bitmap at** to $e000 in its editor, and 8,000 bytes of it go to memory that nothing else can use. Only its colours, 2,000 bytes, stay below $d000.
+
+One such bitmap can always be in memory. It loads behind the program and then moves, so while the program loads there has to be room for all of it below $d000. Each part can have one too, and that goes straight to $e000.
+
+BASIC's ROM is switched off while the program runs, so code in an `ASM` block can't call it without switching it on. You get an error when something doesn't fit.

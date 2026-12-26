@@ -75,7 +75,7 @@ public static class AssetPipeline
     }
 
     /// <summary>The include a build writes for a graphics asset or for one of several songs.</summary>
-    private static string IncludeName(KickProject project, string path, string extension) =>
+    internal static string IncludeName(KickProject project, string path, string extension) =>
         GeneratedStem(project, path, extension) + Path.ChangeExtension(extension, ".asm");
 
     /// <summary>What assets.asm imports. With several songs, their own includes are left out.</summary>

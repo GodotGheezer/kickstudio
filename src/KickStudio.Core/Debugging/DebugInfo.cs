@@ -7,7 +7,16 @@ namespace KickStudio.Core.Debugging;
 public sealed record SourceLocation(string File, int Line);
 
 /// <summary>A run of bytes produced by one source line.</summary>
-public sealed record LineMapping(ushort Start, ushort End, string Block, SourceLocation Location);
+public sealed record LineMapping(ushort Start, ushort End, string Block, SourceLocation Location)
+{
+    /// <summary>The number of the overlay the code is in, or 0 when it is always in memory.</summary>
+    public int Overlay { get; init; }
+}
+
+/// <summary>Pieces of a program that take turns at the same addresses.</summary>
+/// <param name="Address">Where the program keeps the number of the one that is in memory.</param>
+/// <param name="Blocks">The number of each one, by the name of its memory block.</param>
+public sealed record OverlayInfo(ushort Address, IReadOnlyDictionary<string, int> Blocks);
 
 public sealed record DebugLabel(ushort Address, string Name, SourceLocation Location);
 
@@ -118,8 +127,86 @@ public sealed class DebugInfo
         return new DebugInfo(lines, labels, breakpoints, watchpoints);
     }
 
+    /// <summary>
+    /// True when the lines are those of a language that Kick Assembler source was generated from. One line can then be many
+    /// instructions, and stepping goes by line.
+    /// </summary>
+    public bool StepsByLine { get; private init; }
+
+    /// <summary>The overlays of a program that says which one is in memory, or null.</summary>
+    public OverlayInfo? Overlays { get; private init; }
+
+    /// <summary>The same information, with the overlays the code is in.</summary>
+    public DebugInfo WithOverlays(OverlayInfo overlays) =>
+        new([.. Lines.Select(l => l with { Overlay = overlays.Blocks.GetValueOrDefault(l.Block) })], [.. Labels], [.. Breakpoints], [.. Watchpoints]) { StepsByLine = StepsByLine, Overlays = overlays };
+
+    /// <summary>
+    /// The same information for a program that was generated from another file, by line of that file. Instructions in a row
+    /// that belong to one line become one piece. Generated code that belongs to no line is left out.
+    /// </summary>
+    /// <param name="generated">The generated Kick Assembler file.</param>
+    /// <param name="source">The file it was made from.</param>
+    /// <param name="sourceLines">For each generated line, the line in <paramref name="source"/>, or 0.</param>
+    public DebugInfo WithSourceLines(string generated, string source, IReadOnlyList<int> sourceLines)
+    {
+        source = NormalizePath(source);
+        var lines = new List<LineMapping>();
+        foreach (var line in _byAddress.OrderBy(l => l.Overlay))
+        {
+            if (Move(line.Location) is not { } location)
+            {
+                continue;
+            }
+
+            if (lines.Count > 0 && lines[^1] is var last && last.Location == location && last.End + 1 == line.Start && last.Overlay == line.Overlay)
+            {
+                lines[^1] = last with { End = line.End };
+            }
+            else
+            {
+                lines.Add(line with { Location = location });
+            }
+        }
+
+        return new DebugInfo(lines, [.. Labels.Select(l => l with { Location = Move(l.Location) ?? l.Location })], [.. Breakpoints], [.. Watchpoints]) { StepsByLine = true, Overlays = Overlays };
+
+        SourceLocation? Move(SourceLocation location) =>
+            !SamePath(location.File, generated) ? location
+            : location.Line >= 1 && location.Line <= sourceLines.Count && sourceLines[location.Line - 1] > 0 ? new SourceLocation(source, sourceLines[location.Line - 1])
+            : null;
+    }
+
+    /// <summary>The code of every line except the one at an address, as few ranges as possible.</summary>
+    /// <param name="address">An address in the line.</param>
+    /// <param name="overlay">The number of the overlay that is in memory.</param>
+    public IReadOnlyList<(ushort Start, ushort End, int Overlay)> CodeOutsideLine(ushort address, int overlay = 0)
+    {
+        var current = _byAddress.FirstOrDefault(l => l.Start <= address && address <= l.End && (l.Overlay == 0 || l.Overlay == overlay));
+        var ranges = new List<(ushort Start, ushort End, int Overlay)>();
+        foreach (var line in _byAddress.OrderBy(l => l.Overlay))
+        {
+            if (line == current || line.Location.File.StartsWith("KickAss.jar:", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            if (ranges.Count > 0 && ranges[^1].Overlay == line.Overlay && ranges[^1].End + 1 >= line.Start)
+            {
+                ranges[^1] = (ranges[^1].Start, Math.Max(ranges[^1].End, line.End), line.Overlay);
+            }
+            else
+            {
+                ranges.Add((line.Start, line.End, line.Overlay));
+            }
+        }
+
+        return ranges;
+    }
+
     /// <summary>Finds the source line that produced the byte at <paramref name="address"/>.</summary>
-    public SourceLocation? FindLocation(ushort address)
+    /// <param name="address">The address.</param>
+    /// <param name="overlay">The number of the overlay that is in memory.</param>
+    public SourceLocation? FindLocation(ushort address, int overlay = 0)
     {
         LineMapping? best = null;
         foreach (var line in _byAddress)
@@ -129,7 +216,7 @@ public sealed class DebugInfo
                 break;
             }
 
-            if (address <= line.End && (best is null || line.End - line.Start < best.End - best.Start))
+            if (address <= line.End && (line.Overlay == 0 || line.Overlay == overlay) && (best is null || line.End - line.Start < best.End - best.Start))
             {
                 best = line;
             }
@@ -148,7 +235,7 @@ public sealed class DebugInfo
         var normalized = NormalizePath(file);
         var direct = Lines.Where(l => l.Location.Line == line && PathComparer.Equals(l.Location.File, normalized))
             .Select(l => l.Start).Distinct().ToList();
-        if (direct.Count > 0 || sourceLines is null)
+        if (direct.Count > 0 || sourceLines is null || StepsByLine)
         {
             return direct;
         }
@@ -269,6 +356,13 @@ public sealed class DebugInfo
             && (char.IsLetter(text[0]) || text[0] == '_')
             && !text.StartsWith('}')
             && !NoCodeDirectives.Any(d => text.StartsWith(d, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>The number of the overlay with the code of a source line at an address, or 0.</summary>
+    public int OverlayOf(string file, int line, ushort address)
+    {
+        var normalized = NormalizePath(file);
+        return Lines.FirstOrDefault(l => l.Start == address && l.Location.Line == line && PathComparer.Equals(l.Location.File, normalized))?.Overlay ?? 0;
     }
 
     /// <summary>The nearest line at or after <paramref name="line"/> (within a few lines) that produced code.</summary>

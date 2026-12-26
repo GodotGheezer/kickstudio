@@ -1,0 +1,99 @@
+using System.Text.RegularExpressions;
+using AvaloniaEdit.Document;
+using KickStudio.Core.Basic;
+
+namespace KickStudio.App.Editor;
+
+/// <summary>Completion for KickStudio BASIC: its words, and the names of the project's assets.</summary>
+public static partial class KsbCompletion
+{
+    private static readonly IReadOnlyList<(string Word, string Description)> Words =
+    [
+        ("ASC", "ASC(text)\nThe code of the first character"),
+        ("ATN", "ATN(n)\nThe angle that has this tangent"),
+        ("BACKGROUND", "BACKGROUND colour\nSets the background colour, 0 to 15"),
+        ("BORDER", "BORDER colour\nSets the border colour, 0 to 15"),
+        ("CHR$", "CHR$(n)\nThe character with this code"),
+        ("CLOSE", "CLOSE file\nCloses a file"),
+        ("CLR", "CLR\nEmpties all variables"),
+        ("CMD", "CMD file\nSends what PRINT writes to a file, up to the next PRINT#"),
+        ("DEF", "DEF FNA(X) = X * X\nMakes a function for numbers"),
+        ("DRAW", "DRAW map, row\nClears the screen and draws a tile map. The row is 0 without one"),
+        ("FLAGS", "FLAGS(column, row)\nThe flags of the tile at a place on the screen, or in a map that scrolls"),
+        ("FRE", "FRE(0)\nThe memory that is free for text"),
+        ("GET", "GET text\nThe key that is pressed, or empty text. GET#file, text reads one character of a file"),
+        ("HIT", "HIT(sprite)\nTrue when the sprite touches another sprite. HIT(a, b) tells about two of them"),
+        ("HITBG", "HITBG(sprite)\nTrue when the sprite touches the picture behind it"),
+        ("INPUT", "INPUT \"question\"; variable\nAsks for text or numbers. INPUT#file, variable reads a line of a file"),
+        ("JOY", "JOY(port, direction)\nTrue while the joystick is held. The port is 1 or 2, the direction UP, DOWN, LEFT, RIGHT or FIRE"),
+        ("LEFT$", "LEFT$(text, count)\nThe first characters of a text"),
+        ("LEN", "LEN(text)\nHow many characters a text has"),
+        ("LOAD", "LOAD name, 8, 1\nLoads data to the address it was saved from. Without the 1, it loads another program and runs it\nLOAD PART name loads a part made with PART"),
+        ("MID$", "MID$(text, first, count)\nCharacters from the middle of a text. The first character is number 1"),
+        ("MUSIC", "MUSIC tune, or MUSIC OFF\nStarts a tune, or stops the music"),
+        ("OPEN", "OPEN file, device, channel, name\nOpens a file. OPEN 1, 8, 2, \"SCORES,S,W\" writes one to a disk"),
+        ("PART", "PART WOLF = WOLF_MAP, WOLF_SONG\nAssets that load from the disk or cartridge together. WOLF_* stands for all names that begin like that\nPART WOLF on a line of its own begins code that loads with the part, up to END PART"),
+        ("PRINT", "PRINT text; number\nPRINT AT column, row; text prints at a place on the screen, and PRINT#file, text writes to a file"),
+        ("RANDOM", "RANDOM(n)\nA random whole number from 0 to n - 1"),
+        ("RIGHT$", "RIGHT$(text, count)\nThe last characters of a text"),
+        ("RND", "RND(1)\nA random decimal number from 0 up to 1"),
+        ("SAVE", "SAVE name, 8, first, last\nSaves the memory from one address to another"),
+        ("SCROLL", "SCROLL x, y\nMoves the map from DRAW, so that its pixel x, y is in the top left corner. The y is 0 without one"),
+        ("SHOW", "SHOW picture\nShows a PETSCII screen or a bitmap"),
+        ("SOUND", "SOUND effect\nPlays a sound effect"),
+        ("SPRITE", "SPRITE number, sprite, x, y\nShows sprite 0 to 7, or up to 23 with DIM SPRITE(23). An animation takes a frame: SPRITE 1, SHEET.WALK(F), X, Y\nSPRITE number OFF hides it, and SPRITE OFF hides them all"),
+        ("SQR", "SQR(n)\nThe square root"),
+        ("STR$", "STR$(n)\nA number as text, as PRINT shows it"),
+        ("TILE", "TILE(column, row)\nThe number of the tile at a place on the screen, or in a map that scrolls\nTILE(column, row) = 3 puts tile 3 there"),
+        ("VAL", "VAL(text)\nThe number that a text begins with"),
+        ("VSYNC", "VSYNC\nWaits for the next frame: 50 a second on PAL, 60 on NTSC"),
+    ];
+
+    /// <summary>What can go in place of <paramref name="prefix"/>. Small letters stay small.</summary>
+    public static IEnumerable<KickAssCompletionData> For(string prefix, IEnumerable<(string Name, string Description)> assets)
+    {
+        var small = !prefix.Any(char.IsUpper);
+        var described = Words.Select(w => w.Word).ToHashSet();
+        return Words
+            .Concat(KsbLanguage.Words.Where(w => !described.Contains(w)).Select(w => (w, "KickStudio BASIC")))
+            .Where(w => w.Item1.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            .Concat(assets.Where(a => KickAssCompletionData.Matches(a.Name, prefix) || a.Name.Contains("." + prefix, StringComparison.OrdinalIgnoreCase)))
+            .OrderBy(w => w.Item1.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) ? 0 : 1)
+            .ThenBy(w => w.Item1, StringComparer.Ordinal)
+            .Select(w => new KickAssCompletionData(small ? w.Item1.ToLowerInvariant() : w.Item1, w.Item2));
+    }
+
+    /// <summary>True on a PART line, where names stand for whole sheets, charsets and songs too.</summary>
+    public static bool IsPartLine(string lineBeforeCaret) => PartLine().IsMatch(lineBeforeCaret);
+
+    /// <summary>True inside a text or a comment, where nothing needs completing.</summary>
+    public static bool IsInTextOrComment(string lineBeforeCaret) =>
+        TextOrComment().IsMatch(Quoted().Replace(lineBeforeCaret, string.Empty));
+
+    /// <summary>True between ASM and END ASM, where the code is for Kick Assembler.</summary>
+    public static bool IsInAsmBlock(TextDocument document, int offset)
+    {
+        for (var line = document.GetLineByOffset(offset).PreviousLine; line is not null; line = line.PreviousLine)
+        {
+            var match = AsmLine().Match(document.GetText(line));
+            if (match.Success)
+            {
+                return !match.Groups["end"].Success;
+            }
+        }
+
+        return false;
+    }
+
+    [GeneratedRegex(@"^\s*PART\b.*=", RegexOptions.IgnoreCase)]
+    private static partial Regex PartLine();
+
+    [GeneratedRegex("\"[^\"]*\"")]
+    private static partial Regex Quoted();
+
+    [GeneratedRegex(@"[""']|\bREM\b", RegexOptions.IgnoreCase)]
+    private static partial Regex TextOrComment();
+
+    [GeneratedRegex(@"^\s*(?<end>END\s+)?ASM\s*$", RegexOptions.IgnoreCase)]
+    private static partial Regex AsmLine();
+}

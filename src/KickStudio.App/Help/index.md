@@ -19,10 +19,14 @@ Press **F1** anywhere to open this help. In an editor, F1 opens the page for tha
 
 `examples/sprite-swarm` shows 24 sprites at once with the sprite multiplexer.
 
+`examples/alien-dodge` is a small game in [KickStudio BASIC](kickstudio-basic.md), with sprites, a map, music and effects in about 60 lines.
+
 ## Pages
 
 - [Projects and building](projects.md): the project folder, building, profiles and Project Options (PRG, D64, CRT, machine, REU)
 - [Code editor](code-editor.md): highlighting, completion, live error checking
+- [BASIC V2](basic-v2.md): `.bas` programs that run in the C64's own BASIC
+- [KickStudio BASIC](kickstudio-basic.md): `.ksb` programs that become machine code
 - [Debugging](debugging.md): breakpoints, stepping, registers, memory viewer, memory map
 - [How assets become code](assets.md): `assets.asm`, generated files, naming and placement
 - [Sprite editor](sprites.md)

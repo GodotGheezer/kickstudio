@@ -37,6 +37,12 @@ The Problems list shows a note with the new names after a build. Code that used 
 
 Lower case names are data (`hero_walk_frames`). Upper case names are constants (`HERO_POINTER`). See [Generated labels and macros](labels.md) for the full list.
 
+## Your game's licence
+
+KickStudio is under the GNU GPL, but your game doesn't have to be. You may use, change and release the code KickStudio puts into your game under any licence, open or closed, free or paid. That covers everything a build writes to `build/gen`, including the sound player and the multiplexer, as well as the starter program and the code examples in this help. The full terms are in `LICENSE-EXCEPTION.txt`, in the KickStudio download.
+
+Pictures, music and code made by other people keep their own licences when you import them.
+
 ## Where data goes
 
 Each editor has an **Address** box.

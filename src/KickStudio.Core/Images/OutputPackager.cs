@@ -53,6 +53,11 @@ public static class OutputPackager
             {
                 var disk = new D64Image(string.IsNullOrWhiteSpace(target.DiskName) ? name : target.DiskName, target.DiskId);
                 disk.AddFile(project.Manifest.OutputName, prg);
+                foreach (var part in project.Parts)
+                {
+                    disk.AddFile(part.DiskName, File.ReadAllBytes(Path.Combine(project.OutputDirectory, part.FileName)));
+                }
+
                 foreach (var file in target.DiskFiles.Where(f => !string.IsNullOrWhiteSpace(f)))
                 {
                     var path = project.Resolve(file);
@@ -70,7 +75,9 @@ public static class OutputPackager
             {
                 var cartName = string.IsNullOrWhiteSpace(target.CartridgeName) ? name : target.CartridgeName;
                 var type = project.Manifest.GetCartridgeType();
-                var crt = RawImage(project) is { } raw
+                var crt = project.IsConverted
+                    ? CartridgeImage.FromBinary(type, Basic.KsbCartridge.ToRom(type, prg, [.. project.Parts.Select(p => File.ReadAllBytes(Path.Combine(project.OutputDirectory, p.FileName)))]), cartName)
+                    : RawImage(project) is { } raw
                     ? CartridgeImage.FromBinary(type, raw, cartName)
                     : CartridgeImage.FromProgram(type, prg, cartName);
                 File.WriteAllBytes(project.CartridgePath, crt);

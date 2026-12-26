@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 
 namespace KickStudio.Core.Debugging;
 
@@ -61,11 +62,13 @@ public sealed class DebugSession : IAsyncDisposable
     private readonly Dictionary<SourceLocation, List<uint>> _lineBreakpoints = new();
     private readonly HashSet<uint> _sourceCheckpoints = [];
     private readonly HashSet<uint> _watchpoints = [];
+    private readonly HashSet<uint> _stepCheckpoints = [];
     private Dictionary<byte, string> _registerNames = new();
     private IReadOnlyDictionary<byte, ushort>? _lastRegisters;
     private CheckpointInfo? _lastHit;
     private PauseReason? _pendingReason;
     private int _silent;
+    private int _overlay;
     private Process? _vice;
 
     private DebugSession(ViceMonitorClient client, DebugInfo debugInfo)
@@ -174,11 +177,50 @@ public sealed class DebugSession : IAsyncDisposable
 
     public Task ContinueAsync(CancellationToken ct = default) => ResumeWithAsync(() => _client.ExitAsync(ct), PauseReason.Breakpoint, ct);
 
-    /// <summary>Runs one instruction, following a JSR into the subroutine.</summary>
-    public Task StepIntoAsync(CancellationToken ct = default) => ResumeWithAsync(() => _client.AdvanceAsync(false, 1, ct), PauseReason.Step, ct);
+    /// <summary>Runs one instruction or one line, following a JSR into the subroutine.</summary>
+    public Task StepIntoAsync(CancellationToken ct = default) =>
+        ResumeWithAsync(() => DebugInfo.StepsByLine ? RunToOtherLineAsync(null, ct) : _client.AdvanceAsync(false, 1, ct), PauseReason.Step, ct);
 
-    /// <summary>Runs one instruction, running a JSR to completion.</summary>
-    public Task StepOverAsync(CancellationToken ct = default) => ResumeWithAsync(() => _client.AdvanceAsync(true, 1, ct), PauseReason.Step, ct);
+    /// <summary>Runs one instruction or one line, running a JSR to completion.</summary>
+    public Task StepOverAsync(CancellationToken ct = default) =>
+        ResumeWithAsync(() => DebugInfo.StepsByLine ? RunToOtherLineAsync(LastPause?.Cpu.SP, ct) : _client.AdvanceAsync(true, 1, ct), PauseReason.Step, ct);
+
+    /// <summary>Runs until the program gets to the code of another source line.</summary>
+    /// <param name="stackPointer">Only stop when the stack is no deeper than this, which leaves out subroutines.</param>
+    /// <param name="ct">Cancels the wait for VICE.</param>
+    private async Task RunToOtherLineAsync(byte? stackPointer, CancellationToken ct)
+    {
+        Interlocked.Increment(ref _silent);
+        try
+        {
+            foreach (var (start, end, overlay) in DebugInfo.CodeOutsideLine(LastPause?.Cpu.PC ?? 0, _overlay))
+            {
+                var info = await _client.SetCheckpointAsync(start, end, CheckpointOperation.Exec, ct: ct);
+                _stepCheckpoints.Add(info.Number);
+                var isShallow = stackPointer is { } sp ? string.Create(CultureInfo.InvariantCulture, $"SP >= ${sp:x2}") : null;
+                var isLoaded = OverlayCondition(overlay);
+                if ((isShallow is null || isLoaded is null ? isShallow ?? isLoaded : $"({isShallow}) && ({isLoaded})") is { } condition)
+                {
+                    await _client.SetConditionAsync(info.Number, condition, ct);
+                }
+            }
+        }
+        finally
+        {
+            Interlocked.Decrement(ref _silent);
+        }
+
+        await _client.ExitAsync(ct);
+    }
+
+    private async Task DeleteStepCheckpointsAsync(CancellationToken ct)
+    {
+        foreach (var number in _stepCheckpoints.ToList())
+        {
+            await _client.DeleteCheckpointAsync(number, ct);
+            _stepCheckpoints.Remove(number);
+        }
+    }
 
     /// <summary>Runs until the current subroutine returns.</summary>
     public Task StepOutAsync(CancellationToken ct = default) => ResumeWithAsync(() => _client.ExecuteUntilReturnAsync(ct), PauseReason.Step, ct);
@@ -307,12 +349,21 @@ public sealed class DebugSession : IAsyncDisposable
         var numbers = new List<uint>();
         foreach (var address in addresses)
         {
-            numbers.Add((await _client.SetCheckpointAsync(address, address, CheckpointOperation.Exec, ct: ct)).Number);
+            var number = (await _client.SetCheckpointAsync(address, address, CheckpointOperation.Exec, ct: ct)).Number;
+            numbers.Add(number);
+            if (OverlayCondition(DebugInfo.OverlayOf(location.File, location.Line, address)) is { } condition)
+            {
+                await TrySetConditionAsync(number, condition, ct);
+            }
         }
 
         _lineBreakpoints[key] = numbers;
         return true;
     }
+
+    /// <summary>A condition that holds while an overlay is in memory, or null for code that always is.</summary>
+    private string? OverlayCondition(int overlay) =>
+        overlay == 0 || DebugInfo.Overlays is not { } overlays ? null : string.Create(CultureInfo.InvariantCulture, $"@cpu:${overlays.Address:x4} == ${overlay:x2}");
 
     private async Task TrySetConditionAsync(uint number, string condition, CancellationToken ct)
     {
@@ -369,7 +420,11 @@ public sealed class DebugSession : IAsyncDisposable
         _pendingReason = reason;
         State = DebugState.Running;
         Resumed?.Invoke();
-        await LockedAsync(action, ct);
+        await LockedAsync(async () =>
+        {
+            await DeleteStepCheckpointsAsync(ct);
+            await action();
+        }, ct);
     }
 
     private async Task LockedAsync(Func<Task> action, CancellationToken ct)
@@ -394,7 +449,7 @@ public sealed class DebugSession : IAsyncDisposable
                 break;
             case MonitorResponse.CheckpointInfo:
                 var info = MonitorProtocol.DecodeCheckpoint(packet.Body);
-                if (info.CurrentlyHit)
+                if (info.CurrentlyHit && (_lastHit is null || !_stepCheckpoints.Contains(info.Number)))
                 {
                     _lastHit = info;
                 }
@@ -439,14 +494,42 @@ public sealed class DebugSession : IAsyncDisposable
         var hit = _lastHit;
         _lastHit = null;
         var reason = jam ? PauseReason.Jam
+            : hit is not null && _stepCheckpoints.Contains(hit.Number) ? PauseReason.Step
             : hit is not null ? (_watchpoints.Contains(hit.Number) || hit.Operation != CheckpointOperation.Exec ? PauseReason.Watchpoint : PauseReason.Breakpoint)
             : _pendingReason ?? PauseReason.PauseRequested;
         _pendingReason = null;
 
-        var pause = new PauseInfo(CpuState.From(byName), DebugInfo.FindLocation(pc), reason, hit);
-        LastPause = pause;
         State = DebugState.Paused;
-        Paused?.Invoke(pause);
+        if (DebugInfo.Overlays is null)
+        {
+            Pause();
+        }
+        else
+        {
+            // The answer comes through the loop that called this, so it can't be waited for here.
+            _ = FindOverlayAsync();
+        }
+
+        async Task FindOverlayAsync()
+        {
+            try
+            {
+                _overlay = (await _client.ReadMemoryAsync(DebugInfo.Overlays.Address, DebugInfo.Overlays.Address))[0];
+            }
+            catch (MonitorException)
+            {
+                // VICE is closing, or doesn't answer. The line may then be one of another overlay.
+            }
+
+            Pause();
+        }
+
+        void Pause()
+        {
+            var pause = new PauseInfo(CpuState.From(byName), DebugInfo.FindLocation(pc, _overlay), reason, hit);
+            LastPause = pause;
+            Paused?.Invoke(pause);
+        }
     }
 
     private void EnsureActive()
