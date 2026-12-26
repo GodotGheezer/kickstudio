@@ -29,6 +29,9 @@ internal sealed class KsbGame
 
     public bool Flags { get; set; }
 
+    /// <summary>True when the program has parts.</summary>
+    public bool Parts { get; set; }
+
     /// <summary>Whether the program needs the frame interrupt.</summary>
     public bool HasInterrupt => Sprites || Hits || Vsync || Sound;
 
@@ -360,6 +363,9 @@ internal sealed class KsbGame
         }
 
         Add(HasInterrupt, "rt_frame", 1);
+        Add(Parts, "rt_part", 1);
+        Add(Parts, "rt_part_file", 1);
+        Add(Parts, "rt_part_last", 1);
         Add(Hits, "rt_hit", 2);
         Add(Hits, "rt_hit_background", 2);
         Add(Random, "rt_seed", 2);

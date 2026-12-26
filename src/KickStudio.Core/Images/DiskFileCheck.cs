@@ -27,6 +27,7 @@ public static partial class DiskFileCheck
 
         var known = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { Path.GetFullPath(project.ProgramPath) };
         known.UnionWith(project.Manifest.Target.DiskFiles.Where(f => !string.IsNullOrWhiteSpace(f)).Select(f => project.Resolve(f.Trim())));
+        known.UnionWith(project.Parts.Select(p => Path.GetFullPath(Path.Combine(project.OutputDirectory, p.FileName))));
 
         var written = WritingLine().Matches(output).Select(m => Path.GetFullPath(Path.Combine(project.OutputDirectory, m.Groups["path"].Value)));
         return written.Concat(SongPrograms(project, info))
@@ -49,7 +50,9 @@ public static partial class DiskFileCheck
     private static IEnumerable<string> SongPrograms(KickProject project, AsmInfoFile? info)
     {
         var songs = AssetPipeline.FindAssets(project, Song.Extension).ToList();
-        if (songs.Count < 2)
+
+        // A converted BASIC program has the songs it uses in it or in its parts.
+        if (songs.Count < 2 || project.IsConverted)
         {
             return [];
         }

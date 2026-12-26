@@ -983,7 +983,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        var items = (isBasic ? KsbCompletion.For(prefix, _project is null ? [] : RefreshAssetSymbols().BasicNames)
+        var items = (isBasic ? KsbCompletion.For(prefix, _project is null ? [] : RefreshAssetSymbols().BasicNames.Where(n => !n.IsPartOnly || KsbCompletion.IsPartLine(text.GetText(line.Offset, start - line.Offset))).Select(n => (n.Name, n.Description)))
             : _project is null
             ? KickAssCompletionData.For(prefix)
             : importing

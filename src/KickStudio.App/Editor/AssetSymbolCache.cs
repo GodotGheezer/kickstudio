@@ -20,7 +20,7 @@ public sealed class AssetSymbolCache
     public IReadOnlyList<string> Includes { get; private set; } = [];
 
     /// <summary>What the assets are called in KickStudio BASIC, with a description.</summary>
-    public IReadOnlyList<(string Name, string Description)> BasicNames { get; private set; } = [];
+    public IReadOnlyList<(string Name, string Description, bool IsPartOnly)> BasicNames { get; private set; } = [];
 
     public void Clear()
     {

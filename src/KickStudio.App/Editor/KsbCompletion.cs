@@ -28,10 +28,11 @@ public static partial class KsbCompletion
         ("JOY", "JOY(port, direction)\nTrue while the joystick is held. The port is 1 or 2, the direction UP, DOWN, LEFT, RIGHT or FIRE"),
         ("LEFT$", "LEFT$(text, count)\nThe first characters of a text"),
         ("LEN", "LEN(text)\nHow many characters a text has"),
-        ("LOAD", "LOAD name, 8, 1\nLoads data to the address it was saved from. Without the 1, it loads another program and runs it"),
+        ("LOAD", "LOAD name, 8, 1\nLoads data to the address it was saved from. Without the 1, it loads another program and runs it\nLOAD PART name loads a part made with PART"),
         ("MID$", "MID$(text, first, count)\nCharacters from the middle of a text. The first character is number 1"),
         ("MUSIC", "MUSIC tune, or MUSIC OFF\nStarts a tune, or stops the music"),
         ("OPEN", "OPEN file, device, channel, name\nOpens a file. OPEN 1, 8, 2, \"SCORES,S,W\" writes one to a disk"),
+        ("PART", "PART WOLF = WOLF_MAP, WOLF_SONG\nAssets that load from the disk or cartridge together. WOLF_* stands for all names that begin like that"),
         ("PRINT", "PRINT text; number\nPRINT AT column, row; text prints at a place on the screen, and PRINT#file, text writes to a file"),
         ("RANDOM", "RANDOM(n)\nA random whole number from 0 to n - 1"),
         ("RIGHT$", "RIGHT$(text, count)\nThe last characters of a text"),
@@ -60,6 +61,9 @@ public static partial class KsbCompletion
             .Select(w => new KickAssCompletionData(small ? w.Item1.ToLowerInvariant() : w.Item1, w.Item2));
     }
 
+    /// <summary>True on a PART line, where names stand for whole sheets, charsets and songs too.</summary>
+    public static bool IsPartLine(string lineBeforeCaret) => PartLine().IsMatch(lineBeforeCaret);
+
     /// <summary>True inside a text or a comment, where nothing needs completing.</summary>
     public static bool IsInTextOrComment(string lineBeforeCaret) =>
         TextOrComment().IsMatch(Quoted().Replace(lineBeforeCaret, string.Empty));
@@ -78,6 +82,9 @@ public static partial class KsbCompletion
 
         return false;
     }
+
+    [GeneratedRegex(@"^\s*PART\b.*=", RegexOptions.IgnoreCase)]
+    private static partial Regex PartLine();
 
     [GeneratedRegex("\"[^\"]*\"")]
     private static partial Regex Quoted();

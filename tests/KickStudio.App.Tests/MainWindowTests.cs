@@ -658,6 +658,8 @@ public class MainWindowTests
             window.Completion?.Close();
             Assert.Equal("hero.ship", Assert.Single(TypeAndComplete(window, "\nhero.")).Text);
             window.Completion?.Close();
+            Assert.Contains(TypeAndComplete(window, "\nPART A = HE"), d => d.Text == "HERO");
+            window.Completion?.Close();
 
             // Nothing inside a text or a comment, and assembly code between ASM and END ASM.
             foreach (var c in "\nPRINT \"SPRITE\" ' SPRITE")

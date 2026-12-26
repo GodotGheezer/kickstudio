@@ -55,10 +55,16 @@ public sealed class KsbBuilder(IProjectBuilder assembler) : IProjectBuilder
 
         var generated = GeneratedPath(project, mode);
         Directory.CreateDirectory(Path.GetDirectoryName(generated)!);
+        var partsDirectory = Path.Combine(mode == BuildMode.Check ? project.CheckDirectory : project.OutputDirectory, KsbParts.Folder);
+        if (output.Parts.Count > 0)
+        {
+            Directory.CreateDirectory(partsDirectory);
+        }
+
         await File.WriteAllTextAsync(generated, output.Text, cancellationToken).ConfigureAwait(false);
 
         var result = await assembler.BuildAsync(
-            project.WithGeneratedEntry(generated),
+            project.WithGeneratedEntry(generated, output.Parts),
             mode,
             replacements?.Where(r => !DebugInfo.SamePath(r.Key, path)).ToDictionary(),
             onOutputLine,

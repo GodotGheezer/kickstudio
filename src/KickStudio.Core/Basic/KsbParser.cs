@@ -12,7 +12,7 @@ internal sealed partial class KsbParser
         "ASM", "CONST", "DATA", "DIM", "ELSE", "END", "ENDIF", "FOR", "GOSUB", "GOTO", "IF", "LET", "NEXT", "ON", "POKE", "PRINT",
         "READ", "REM", "RESTORE", "RETURN", "STEP", "STOP", "SYS", "THEN", "TO", "WAIT", "WEND", "WHILE", "AS",
         "AT", "BACKGROUND", "BORDER", "DRAW", "MUSIC", "OFF", "SHOW", "SOUND", "SPRITE", "VSYNC",
-        "CLOSE", "CLR", "CMD", "DEF", "FN", "GET", "INPUT", "LOAD", "OPEN", "RUN", "SAVE",
+        "CLOSE", "CLR", "CMD", "DEF", "FN", "GET", "INPUT", "LOAD", "OPEN", "PART", "RUN", "SAVE",
     ];
 
     public static readonly IReadOnlyList<string> TypeWords = ["BYTE", "WORD", "INTEGER"];
@@ -180,6 +180,11 @@ internal sealed partial class KsbParser
                 }
                 while (Accept(","));
                 break;
+            case "PART":
+                var part = ReadName("a name for the part");
+                Expect("=");
+                _source.Parts.Add(new KsbPart(new KsbTarget(SpanOf(part), part.Text), ReadList(ReadPartAsset)));
+                break;
             case "IF":
                 ReadIf(span, chained: false);
                 break;
@@ -222,6 +227,9 @@ internal sealed partial class KsbParser
                 Accept(",");
                 _source.HasCmd = true;
                 ReadPrint(span, output, staysOpen: true);
+                break;
+            case "LOAD" when Accept("PART"):
+                Add(new KsbLoadPart(span, ReadAssetName("the name of a part")));
                 break;
             case "LOAD":
                 var loaded = ReadList(ReadExpression);
@@ -564,6 +572,13 @@ internal sealed partial class KsbParser
 
         _next++;
         return new KsbTarget(SpanOf(token), token.Text);
+    }
+
+    /// <summary>The name of an asset, or the beginning of some with an asterisk behind it.</summary>
+    private KsbTarget ReadPartAsset()
+    {
+        var name = ReadAssetName("the name of an asset");
+        return Accept("*") ? new KsbTarget(name.Span with { EndColumn = _tokens[_next - 1].EndColumn }, name.Name + "*") : name;
     }
 
     /// <summary>A lone word can be any word, because it may stand for itself.</summary>
