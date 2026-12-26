@@ -1,0 +1,143 @@
+{
+  "formatVersion": 1,
+  "backgroundColor": 14,
+  "multiColor1": 0,
+  "multiColor2": 10,
+  "sprites": [
+    {
+      "name": "run_right0",
+      "multicolor": true,
+      "color": 4,
+      "data": "AVUABqpABqqUBXdAHffAH//QB/1AAf0ABqpAGmmkelVtdVVUEVVAAVVAAVVQBVVQFUFUVQBUaQBpGkBpBQAU"
+    },
+    {
+      "name": "run_right1",
+      "multicolor": true,
+      "color": 4,
+      "data": "AVUABqpABqqUBXdAHffAH//QB/1AAf0ABqpAGmmQGlWQHap0HVV0BVVQAVVAAVVAAVVAAVFAAVFABqaQBVVQ"
+    },
+    {
+      "name": "run_right2",
+      "multicolor": true,
+      "color": 4,
+      "data": "AAAAAVUABqpABqqUBXdAHffAH//QB/1AAf0ABqpABqZABr5ABX1AAVVAAVVAAVUAAVVABVUAGWkAGmpABVUA"
+    },
+    {
+      "name": "run_right3",
+      "multicolor": true,
+      "color": 4,
+      "data": "AVUABqpABqqUBXdAHffAH//QB/1AAf0ABqpAGmmQGlWQHap0HVV0BVVQAVVAAVVAAVVAAVFAAVFABqaQBVVQ"
+    },
+    {
+      "name": "run_left0",
+      "multicolor": true,
+      "color": 4,
+      "data": "AFVAAaqQFqqQAd1QA990B//0AX/QAH9AAaqQGmmkeVWtFVVdAVVEAVVABVVABVVQFUFUFQBVaQBpaQGkFABQ"
+    },
+    {
+      "name": "run_left1",
+      "multicolor": true,
+      "color": 4,
+      "data": "AFVAAaqQFqqQAd1QA990B//0AX/QAH9AAaqQBmmkBlWkHap0HVV0BVVQAVVAAVVAAVVAAUVAAUVABpqQBVVQ"
+    },
+    {
+      "name": "run_left2",
+      "multicolor": true,
+      "color": 4,
+      "data": "AAAAAFVAAaqQFqqQAd1QA990B//0AX/QAH9AAaqQAZqQAb6QAX1QAVVAAVVAAFVAAVVAAFVQAGlkAamkAFVQ"
+    },
+    {
+      "name": "run_left3",
+      "multicolor": true,
+      "color": 4,
+      "data": "AFVAAaqQFqqQAd1QA990B//0AX/QAH9AAaqQBmmkBlWkHap0HVV0BVVQAVVAAVVAAVVAAUVAAUVABpqQBVVQ"
+    },
+    {
+      "name": "jump_right",
+      "multicolor": true,
+      "color": 4,
+      "data": "AVUEBqpdBqqdBXdpHffkH//QB/1AAf1ABqqQGppAaVVAfVVAFVVAAVVQAVVUBVVkFVFpaUBkaQAQGQAABAAA"
+    },
+    {
+      "name": "jump_left",
+      "multicolor": true,
+      "color": 4,
+      "data": "EFVAdaqQdqqQad1QG990B//0AX/QAX9ABqqQAaakAVVpAVV9AVVUBVVAFVVAGVVQaUVUGQFpBABpAABkAAAQ"
+    },
+    {
+      "name": "ouch",
+      "multicolor": true,
+      "color": 4,
+      "data": "EFUEdapddqqdGVVkG33kB//QB9fQAddAAH0AAapAAapAAVVAAVVAAVVABVVQBVVQFUFUFQBUaQBpaQBpFAAU"
+    },
+    {
+      "name": "slime0",
+      "multicolor": true,
+      "color": 5,
+      "data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFUAAapABq6QBquQGqqkG2tkG2tkaqqpalWpaqqpaqqpaqqpFVVU"
+    },
+    {
+      "name": "slime1",
+      "multicolor": true,
+      "color": 5,
+      "data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVVABquQGqrkGqqka2tpa2tpaqqpalWpaqqpaqqpFVVU"
+    },
+    {
+      "name": "flat",
+      "multicolor": true,
+      "color": 5,
+      "data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABVVQGapkaqqpFVVU"
+    },
+    {
+      "name": "bee0",
+      "multicolor": true,
+      "color": 7,
+      "data": "AAAAAAAADwDwP8P8P/P8D//wA//AAVVABlpUGlpZalpZdlpZdlpZalpZGlpUBVVQAAAAAAAAAAAAAAAAAAAA"
+    },
+    {
+      "name": "bee1",
+      "multicolor": true,
+      "color": 7,
+      "data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAVVABlpUGvr5av/5dv/5dv/5a/v5G9r0BVVQAAAAAAAAAAAAAAAAAAAA"
+    }
+  ],
+  "animations": [
+    {
+      "name": "run_right",
+      "frames": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "fps": 8
+    },
+    {
+      "name": "run_left",
+      "frames": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "fps": 8
+    },
+    {
+      "name": "slime",
+      "frames": [
+        11,
+        12
+      ],
+      "fps": 8
+    },
+    {
+      "name": "bee",
+      "frames": [
+        14,
+        15
+      ],
+      "fps": 8
+    }
+  ],
+  "objects": []
+}

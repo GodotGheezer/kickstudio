@@ -1,0 +1,224 @@
+' Coin Hills: a map that scrolls, a player who runs and jumps, enemies and a status row. Joystick in port 2.
+CONST SOLID = 1, DEADLY = 2, GOAL = 4, COIN = 8         ' the flags of the tiles in the map
+CONST EMPTY = 0, COIN_TILE = 1                          ' tile numbers
+CONST ALL_COINS = 48
+CONST LAST_CAMERA = 1744                                ' the map is 2048 pixels wide, and 304 are in sight
+CONST LEFT_EDGE = 31, TOP_EDGE = 75                     ' where a sprite covers the first pixel of the map
+CONST HALFWAY = 1088
+CONST LAST_ENEMY = 11
+CONST SLIME = 0, BEE = 1, FLAT = 2, GONE = 3
+
+DIM I AS BYTE, S AS BYTE, T AS BYTE, F AS BYTE, ROW AS BYTE, COLUMN AS WORD
+DIM X AS WORD, Y AS BYTE, FINE_Y AS INTEGER, SPEED AS INTEGER, NEW_X AS WORD
+DIM STANDING AS BYTE, HELD AS BYTE, FACES_LEFT AS BYTE, STEPS AS BYTE, HURT AS BYTE, WON AS BYTE, NEWS AS BYTE
+DIM CAMERA AS WORD, START_X AS WORD
+DIM SCORE AS WORD, BEST AS WORD, COINS AS BYTE, LIVES AS BYTE
+DIM TAKEN AS BYTE, TAKEN_COLUMN(ALL_COINS) AS BYTE, TAKEN_ROW(ALL_COINS) AS BYTE
+DIM KIND(LAST_ENEMY) AS BYTE, EX(LAST_ENEMY) AS WORD, EY(LAST_ENEMY) AS BYTE, GOES_LEFT(LAST_ENEMY) AS BYTE
+DIM FIRST_X(LAST_ENEMY) AS WORD, LAST_X(LAST_ENEMY) AS WORD, REST(LAST_ENEMY) AS BYTE
+
+BORDER 0 : BACKGROUND 0
+PRINT "{clr}{white}";
+DRAW LEVEL, 3
+ON RASTER 80 GOSUB sky
+ON RASTER 249 GOSUB night
+MUSIC HILLS
+
+title:
+  SPRITE OFF
+  PRINT AT 0, 0; "COIN HILLS                              ";
+  PRINT AT 31, 0; "BEST"; BEST;
+  PRINT AT 15, 1; "PRESS FIRE";
+  CAMERA = 0
+  ' The camera flies over the level and back.
+  WHILE NOT JOY(2, FIRE)
+    VSYNC
+    SCROLL CAMERA
+    IF CAMERA = 0 THEN FACES_LEFT = 0
+    IF CAMERA = LAST_CAMERA THEN FACES_LEFT = 1
+    IF FACES_LEFT THEN CAMERA = CAMERA - 2 ELSE CAMERA = CAMERA + 2
+  WEND
+  SCORE = 0 : LIVES = 3
+
+new_level:
+  GOSUB put_coins_back
+  START_X = 32
+
+new_life:
+  GOSUB place_enemies
+  SPRITE OFF
+  X = START_X : Y = 120 : FINE_Y = 1920 : SPEED = 0
+  FACES_LEFT = 0 : HURT = 0 : WON = 0 : HELD = 1
+  GOSUB move_camera
+  PRINT AT 0, 0; "SCORE         COINS    OF"; ALL_COINS; "    LIVES  ";
+  PRINT AT 15, 1; "          ";
+  GOSUB show_all
+
+play:
+  VSYNC
+  SCROLL CAMERA
+  GOSUB draw_player
+  GOSUB run_enemies
+  GOSUB show_status
+  T = T + 1
+  GOSUB move_player
+  GOSUB move_camera
+  IF WON THEN GOTO level_done
+  IF HURT = 0 THEN GOTO play
+
+' The player falls out of the picture.
+  SOUND OUCH
+  SPEED = -60
+  FINE_Y = Y * 16
+  WHILE FINE_Y < 2800
+    VSYNC
+    SCROLL CAMERA
+    SPRITE 0, THINGS.OUCH, X - CAMERA + LEFT_EDGE, FINE_Y / 16 + TOP_EDGE
+    SPEED = SPEED + 3
+    FINE_Y = FINE_Y + SPEED
+    IF FINE_Y < 0 THEN FINE_Y = 0
+  WEND
+  LIVES = LIVES - 1
+  IF LIVES > 0 THEN GOTO new_life
+  GOSUB show_all
+  PRINT AT 15, 1; "GAME OVER ";
+  GOSUB wait_a_moment
+  IF SCORE > BEST THEN BEST = SCORE
+  GOTO title
+
+level_done:
+  SOUND WIN
+  SCORE = SCORE + 100
+  GOSUB show_all
+  IF TAKEN = ALL_COINS THEN PRINT AT 15, 1; "ALL COINS!"; ELSE PRINT AT 15, 1; "WELL DONE!";
+  GOSUB wait_a_moment
+  GOTO new_level
+
+wait_a_moment:
+  FOR I = 1 TO 150
+    VSYNC
+    SCROLL CAMERA
+  NEXT
+  RETURN
+
+' The rows at the top have their own background color.
+sky:   BACKGROUND 14 : RETURN
+night: BACKGROUND 0 : RETURN
+
+' Printing takes a while, so the game shows one number in each frame after something has changed.
+show_status:
+  ON NEWS GOSUB show_lives, show_coins, show_score
+  IF NEWS > 0 THEN NEWS = NEWS - 1
+  RETURN
+
+show_all:
+  GOSUB show_score
+  GOSUB show_coins
+  GOSUB show_lives
+  RETURN
+
+show_score: PRINT AT 5, 0; SCORE; : RETURN
+show_coins: PRINT AT 19, 0; TAKEN; : RETURN
+show_lives: PRINT AT 38, 0; LIVES; : RETURN
+
+draw_player:
+  IF STANDING = 0 THEN
+    IF FACES_LEFT THEN
+      SPRITE 0, THINGS.JUMP_LEFT, X - CAMERA + LEFT_EDGE, Y + TOP_EDGE
+    ELSE
+      SPRITE 0, THINGS.JUMP_RIGHT, X - CAMERA + LEFT_EDGE, Y + TOP_EDGE
+    END IF
+  ELSE IF FACES_LEFT THEN
+    SPRITE 0, THINGS.RUN_LEFT(STEPS / 8), X - CAMERA + LEFT_EDGE, Y + TOP_EDGE
+  ELSE
+    SPRITE 0, THINGS.RUN_RIGHT(STEPS / 8), X - CAMERA + LEFT_EDGE, Y + TOP_EDGE
+  END IF
+  RETURN
+
+move_player:
+  ' To the side, if there is no wall at the head or the feet.
+  IF JOY(2, LEFT) AND X > 0 THEN
+    FACES_LEFT = 1 : NEW_X = X - 2 : COLUMN = (NEW_X + 6) / 8
+    GOSUB walk
+  ELSE IF JOY(2, RIGHT) AND X < 2020 THEN
+    FACES_LEFT = 0 : NEW_X = X + 2 : COLUMN = (NEW_X + 17) / 8
+    GOSUB walk
+  ELSE
+    STEPS = 8
+  END IF
+
+  ' A jump is as long as the button is held.
+  IF JOY(2, FIRE) THEN
+    IF STANDING AND HELD = 0 THEN SPEED = -76 : SOUND JUMP
+    HELD = 1
+  ELSE
+    HELD = 0
+    IF SPEED < -24 THEN SPEED = -24
+  END IF
+
+  ' Up and down. The speed is in 16ths of a pixel, and gravity adds to it in every frame.
+  SPEED = SPEED + 3
+  IF SPEED > 64 THEN SPEED = 64
+  FINE_Y = FINE_Y + SPEED
+  IF FINE_Y < 0 THEN FINE_Y = 0 : SPEED = 0
+  Y = FINE_Y / 16
+  STANDING = 0
+  IF SPEED > 0 THEN
+    ROW = (Y + 21) / 8
+    IF (FLAGS((X + 7) / 8, ROW) OR FLAGS((X + 16) / 8, ROW)) AND SOLID THEN
+      Y = ROW * 8 - 21 : FINE_Y = Y * 16
+      SPEED = 0 : STANDING = 1
+    END IF
+  ELSE
+    ROW = Y / 8
+    IF (FLAGS((X + 8) / 8, ROW) OR FLAGS((X + 15) / 8, ROW)) AND SOLID THEN SPEED = 0
+  END IF
+  IF Y > 170 THEN HURT = 1 : RETURN
+
+  ' What the player touches: at the head in one frame, at the feet in the next.
+  COLUMN = (X + 12) / 8
+  IF T AND 1 THEN ROW = (Y + 5) / 8 ELSE ROW = (Y + 17) / 8
+  F = FLAGS(COLUMN, ROW)
+  IF F AND COIN THEN GOSUB take_coin
+  IF F AND DEADLY THEN HURT = 1
+  IF F AND GOAL THEN WON = 1
+  RETURN
+
+walk:
+  STEPS = STEPS + 1
+  ' In every fourth step the player's side gets to another column of the map.
+  IF (NEW_X AND 7) = 0 THEN
+    IF (FLAGS(COLUMN, (Y + 6) / 8) OR FLAGS(COLUMN, (Y + 20) / 8)) AND SOLID THEN RETURN
+  END IF
+  X = NEW_X
+  RETURN
+
+move_camera:
+  IF X < 140 THEN
+    CAMERA = 0
+  ELSE IF X > LAST_CAMERA + 140 THEN
+    CAMERA = LAST_CAMERA
+  ELSE
+    CAMERA = X - 140
+  END IF
+  IF X > HALFWAY THEN START_X = HALFWAY
+  RETURN
+
+' The program remembers each coin that is gone, to put it back for the next game.
+take_coin:
+  TILE(COLUMN, ROW) = EMPTY
+  TAKEN_COLUMN(TAKEN) = COLUMN : TAKEN_ROW(TAKEN) = ROW
+  TAKEN = TAKEN + 1
+  SCORE = SCORE + 1
+  SOUND COIN
+  NEWS = 3
+  RETURN
+
+put_coins_back:
+  WHILE TAKEN > 0
+    TAKEN = TAKEN - 1
+    TILE(TAKEN_COLUMN(TAKEN), TAKEN_ROW(TAKEN)) = COIN_TILE
+  WEND
+  RETURN
+
+INCLUDE "enemies.ksb"

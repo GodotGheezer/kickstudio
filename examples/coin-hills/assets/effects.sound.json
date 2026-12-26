@@ -1,0 +1,300 @@
+{
+  "formatVersion": 1,
+  "effects": [
+    {
+      "name": "coin",
+      "instrument": {
+        "name": "coin",
+        "attackDecay": 6,
+        "sustainRelease": 199,
+        "wave": [
+          {
+            "wave": "pulse",
+            "note": 16,
+            "absolute": false
+          },
+          {
+            "wave": "pulse",
+            "note": 16,
+            "absolute": false
+          },
+          {
+            "wave": "pulse",
+            "note": 19,
+            "absolute": false
+          },
+          {
+            "wave": "pulse",
+            "note": 19,
+            "absolute": false
+          },
+          {
+            "wave": "pulse",
+            "note": 12,
+            "absolute": false
+          },
+          {
+            "wave": "pulse",
+            "note": 12,
+            "absolute": false
+          },
+          {
+            "wave": "pulse",
+            "note": 16,
+            "absolute": false
+          },
+          {
+            "wave": "pulse",
+            "note": 16,
+            "absolute": false
+          },
+          {
+            "wave": "pulse",
+            "note": 19,
+            "absolute": false
+          },
+          {
+            "wave": "pulse",
+            "note": 19,
+            "absolute": false
+          },
+          {
+            "wave": "pulse",
+            "note": 19,
+            "absolute": false
+          },
+          {
+            "wave": "pulse",
+            "note": 19,
+            "absolute": false
+          },
+          {
+            "wave": "pulse",
+            "note": 16,
+            "absolute": false
+          },
+          {
+            "wave": "pulse",
+            "note": 16,
+            "absolute": false
+          }
+        ],
+        "waveLoop": -1,
+        "pulseStart": 949,
+        "pulseSpeed": 68,
+        "pulseLow": 512,
+        "pulseHigh": 3584,
+        "filter": "none",
+        "resonance": 0,
+        "cutoff": 128,
+        "cutoffSpeed": 0,
+        "vibratoDelay": 0,
+        "vibratoSpeed": 4,
+        "vibratoDepth": 0
+      },
+      "note": 68,
+      "voice": 2,
+      "gateFrames": 15,
+      "lengthFrames": 28,
+      "slide": 0,
+      "priority": 0
+    },
+    {
+      "name": "jump",
+      "instrument": {
+        "name": "jump",
+        "attackDecay": 6,
+        "sustainRelease": 134,
+        "wave": [
+          {
+            "wave": "saw",
+            "note": 0,
+            "absolute": false
+          }
+        ],
+        "waveLoop": -1,
+        "pulseStart": 2048,
+        "pulseSpeed": 0,
+        "pulseLow": 512,
+        "pulseHigh": 3584,
+        "filter": "none",
+        "resonance": 0,
+        "cutoff": 128,
+        "cutoffSpeed": 0,
+        "vibratoDelay": 0,
+        "vibratoSpeed": 4,
+        "vibratoDepth": 0
+      },
+      "note": 40,
+      "voice": 2,
+      "gateFrames": 12,
+      "lengthFrames": 24,
+      "slide": 248,
+      "priority": 0
+    },
+    {
+      "name": "stomp",
+      "instrument": {
+        "name": "stomp",
+        "attackDecay": 6,
+        "sustainRelease": 6,
+        "wave": [
+          {
+            "wave": "noise",
+            "note": 5,
+            "absolute": false
+          },
+          {
+            "wave": "saw",
+            "note": 3,
+            "absolute": false
+          },
+          {
+            "wave": "saw",
+            "note": 13,
+            "absolute": false
+          }
+        ],
+        "waveLoop": 1,
+        "pulseStart": 2048,
+        "pulseSpeed": 0,
+        "pulseLow": 512,
+        "pulseHigh": 3584,
+        "filter": "none",
+        "resonance": 0,
+        "cutoff": 128,
+        "cutoffSpeed": 0,
+        "vibratoDelay": 0,
+        "vibratoSpeed": 4,
+        "vibratoDepth": 0
+      },
+      "note": 50,
+      "voice": 2,
+      "gateFrames": 11,
+      "lengthFrames": 12,
+      "slide": -255,
+      "priority": 1
+    },
+    {
+      "name": "ouch",
+      "instrument": {
+        "name": "ouch",
+        "attackDecay": 10,
+        "sustainRelease": 10,
+        "wave": [
+          {
+            "wave": "noise",
+            "note": 19,
+            "absolute": false
+          },
+          {
+            "wave": "pulse",
+            "note": 0,
+            "absolute": false
+          },
+          {
+            "wave": "pulse",
+            "note": -2,
+            "absolute": false
+          },
+          {
+            "wave": "pulse",
+            "note": -4,
+            "absolute": false
+          },
+          {
+            "wave": "noise",
+            "note": -3,
+            "absolute": false
+          }
+        ],
+        "waveLoop": -1,
+        "pulseStart": 1584,
+        "pulseSpeed": 0,
+        "pulseLow": 512,
+        "pulseHigh": 3584,
+        "filter": "none",
+        "resonance": 0,
+        "cutoff": 128,
+        "cutoffSpeed": 0,
+        "vibratoDelay": 0,
+        "vibratoSpeed": 4,
+        "vibratoDepth": 0
+      },
+      "note": 35,
+      "voice": 2,
+      "gateFrames": 75,
+      "lengthFrames": 76,
+      "slide": -13,
+      "priority": 1
+    },
+    {
+      "name": "win",
+      "instrument": {
+        "name": "win",
+        "attackDecay": 6,
+        "sustainRelease": 153,
+        "wave": [
+          {
+            "wave": "pulse",
+            "note": 0,
+            "absolute": false
+          },
+          {
+            "wave": "pulse",
+            "note": 0,
+            "absolute": false
+          },
+          {
+            "wave": "pulse",
+            "note": 5,
+            "absolute": false
+          },
+          {
+            "wave": "pulse",
+            "note": 5,
+            "absolute": false
+          },
+          {
+            "wave": "pulse",
+            "note": 9,
+            "absolute": false
+          },
+          {
+            "wave": "pulse",
+            "note": 9,
+            "absolute": false
+          },
+          {
+            "wave": "pulse",
+            "note": 12,
+            "absolute": false
+          },
+          {
+            "wave": "pulse",
+            "note": 12,
+            "absolute": false
+          }
+        ],
+        "waveLoop": -1,
+        "pulseStart": 682,
+        "pulseSpeed": 80,
+        "pulseLow": 512,
+        "pulseHigh": 3584,
+        "filter": "none",
+        "resonance": 0,
+        "cutoff": 128,
+        "cutoffSpeed": 0,
+        "vibratoDelay": 8,
+        "vibratoSpeed": 2,
+        "vibratoDepth": 198
+      },
+      "note": 56,
+      "voice": 2,
+      "gateFrames": 21,
+      "lengthFrames": 60,
+      "slide": 0,
+      "priority": 1
+    }
+  ]
+}
