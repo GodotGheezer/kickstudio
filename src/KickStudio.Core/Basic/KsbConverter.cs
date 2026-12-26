@@ -5,7 +5,7 @@ using KickStudio.Core.Build;
 namespace KickStudio.Core.Basic;
 
 /// <summary>Converts a KickStudio BASIC (.ksb) program to Kick Assembler source.</summary>
-public sealed class KsbConverter
+public sealed partial class KsbConverter
 {
     /// <summary>The first address the program can't use: the VIC-II, SID and CIA registers are here.</summary>
     public const int EndOfMemory = 0xd000;
@@ -29,6 +29,8 @@ public sealed class KsbConverter
     private readonly KsbAssets _assets;
     private readonly KsbGame _game;
     private readonly HashSet<KsbInclude> _used = [];
+    private readonly List<(KsbTarget Name, List<KsbInclude> Includes)> _parts = [];
+    private KsbParts _partFiles = new([], KsbPartStorage.None);
 
     // Routines that show a picture or draw a map, and tables, each with its label.
     private readonly Dictionary<string, Func<string>> _drawings = new(StringComparer.Ordinal);
@@ -67,6 +69,7 @@ public sealed class KsbConverter
     private void Write(KsbSource source)
     {
         FindLabels(source.Statements);
+        ReadParts(source);
         if (_data.Count > 0)
         {
             Restore("data_start");
@@ -93,6 +96,7 @@ public sealed class KsbConverter
             CheckTarget(target);
         }
 
+        PlaceParts(source);
         _names.WarnAboutUnset(string.Join('\n', AsmBlocks(source.Statements).SelectMany(b => b.Lines)));
     }
 
@@ -118,6 +122,9 @@ public sealed class KsbConverter
                     sta rt_saved_end - 1
                     tsx
                     stx rt_stack
+            """);
+        start.Source(_partFiles.Start());
+        start.Source("""
             rt_restart:
                     lda #$36                // BASIC's ROM makes room for more memory
                     sta CPU_PORT
@@ -192,7 +199,7 @@ public sealed class KsbConverter
                     .fill 36, 0
             rt_saved_end:
             """);
-        foreach (var part in _runtime.LowSource().Prepend(_game.Interrupt()).Where(p => p.Length > 0))
+        foreach (var part in _runtime.LowSource().Prepend(_partFiles.Routines(_game)).Prepend(_game.Interrupt()).Where(p => p.Length > 0))
         {
             start.Text(string.Empty);
             start.Source(part);
@@ -252,8 +259,8 @@ public sealed class KsbConverter
         output.Text(string.Empty);
         output.Text("BasicUpstart2(start)");
         // The show and draw macros only show as a call in the code, so their size is added.
-        new KsbLayout(UsedIncludes(source), start, (program, program.EstimatedSize), (support, support.EstimatedSize + _macroSizes.Values.Sum()), Variables(), _runtime.HasText).Write(output);
-        return output.ToOutput();
+        new KsbLayout([.. UsedIncludes(source).Except(_partFiles.Includes)], _partFiles, start, (program, program.EstimatedSize), (support, support.EstimatedSize + _macroSizes.Values.Sum()), Variables(), _runtime.HasText).Write(output);
+        return output.ToOutput() with { Parts = _partFiles.Files };
     }
 
     /// <summary>Code that sets the variables from a label on to zero.</summary>
@@ -673,6 +680,9 @@ public sealed class KsbConverter
             case KsbSprite sprite:
                 WriteSprite(sprite);
                 break;
+            case KsbLoadPart load:
+                WriteLoadPart(load);
+                break;
             case KsbShow show:
                 WriteShow(show);
                 break;
@@ -1083,6 +1093,7 @@ public sealed class KsbConverter
         }
 
         _used.Add(sheet.Include);
+        _code.Add([.. LoadPartOf(sheet.Include)]);
         var upper = sheet.Include.Label.ToUpperInvariant();
         if (frame is null)
         {
@@ -1148,6 +1159,7 @@ public sealed class KsbConverter
         _drawings["show_" + id] = () => string.Join('\n',
         [
             $"show_{id}:",
+            .. LoadPartOf(picture.Include).Select(l => "        " + l),
             "        lda #$0b                // the screen is off until the picture is there",
             "        sta VIC_CONTROL1",
             .. SetBitmap(picture.IsBitmap),
@@ -1200,6 +1212,10 @@ public sealed class KsbConverter
             var lines = new List<string>
             {
                 $"{name}:",
+            };
+            lines.AddRange(LoadPartOf(map.Include).Select(l => "        " + l));
+            lines.AddRange(
+            [
                 "        lda #$0b                // the screen is off until the map is there",
                 "        sta VIC_CONTROL1",
                 "        lda #147                // clears the screen",
@@ -1207,7 +1223,7 @@ public sealed class KsbConverter
                 "        lda CIA2_PORT_A",
                 "        ora #%00000011          // VIC bank 0",
                 "        sta CIA2_PORT_A",
-            };
+            ]);
             void Set(string value, string register) => lines.AddRange([$"        lda #{value}", $"        sta {register}"]);
             if (charset is null)
             {
@@ -1258,6 +1274,7 @@ public sealed class KsbConverter
             if (tune.Song is { } song)
             {
                 _used.Add(song);
+                _code.Add([.. LoadPartOf(song)]);
                 _code.Add("sei", $"lda #<{song.Label}", $"ldx #>{song.Label}", "jsr music_select");
             }
 

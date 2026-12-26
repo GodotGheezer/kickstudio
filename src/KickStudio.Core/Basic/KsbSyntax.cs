@@ -101,6 +101,9 @@ internal sealed record KsbSpriteOff(KsbSpan Span, KsbExpression? Number) : KsbSt
 /// <param name="Frame">The picture of an animation, for a <paramref name="Picture"/> that is one.</param>
 internal sealed record KsbSprite(KsbSpan Span, KsbExpression Number, KsbTarget Picture, KsbExpression? Frame, KsbExpression X, KsbExpression Y) : KsbStatement(Span);
 
+/// <summary>LOAD PART.</summary>
+internal sealed record KsbLoadPart(KsbSpan Span, KsbTarget Part) : KsbStatement(Span);
+
 internal sealed record KsbShow(KsbSpan Span, KsbTarget Picture) : KsbStatement(Span);
 
 internal sealed record KsbDraw(KsbSpan Span, KsbTarget Map, KsbExpression? Row) : KsbStatement(Span);
@@ -134,6 +137,10 @@ internal sealed record KsbDeclaration(KsbSpan Span, string Name, IReadOnlyList<K
 
 internal sealed record KsbConstant(KsbSpan Span, string Name, KsbExpression Value);
 
+/// <summary>PART: assets that are in memory together, and only while the program uses them.</summary>
+/// <param name="Assets">Names of assets. One with an asterisk at its end stands for all that begin like it.</param>
+internal sealed record KsbPart(KsbTarget Name, IReadOnlyList<KsbTarget> Assets);
+
 internal sealed class KsbSource
 {
     public List<KsbStatement> Statements { get; } = [];
@@ -144,6 +151,9 @@ internal sealed class KsbSource
     public List<KsbConstant> Constants { get; } = [];
 
     public List<KsbDefine> Functions { get; } = [];
+
+    /// <summary>Every PART line, in order. Several can add to one part.</summary>
+    public List<KsbPart> Parts { get; } = [];
 
     /// <summary>True when CMD can send what PRINT writes to a file.</summary>
     public bool HasCmd { get; set; }

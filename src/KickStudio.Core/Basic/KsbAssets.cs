@@ -9,7 +9,18 @@ namespace KickStudio.Core.Basic;
 /// <param name="File">The include in build/gen.</param>
 /// <param name="VideoSize">For sprites and charsets, which the VIC-II reads: their size in bytes. Otherwise 0.</param>
 /// <param name="Reserved">For a bitmap, which has a fixed address: the memory it uses.</param>
-public sealed record KsbInclude(string Label, string File, int VideoSize, IReadOnlyList<(int Start, int End)> Reserved);
+public sealed record KsbInclude(string Label, string File, int VideoSize, IReadOnlyList<(int Start, int End)> Reserved)
+{
+    /// <summary>How much memory all of it takes.</summary>
+    public int Size { get; init; }
+
+    public bool IsCharset { get; init; }
+
+    public bool IsSong { get; init; }
+
+    /// <summary>True for one with an address of its own that isn't a bitmap.</summary>
+    public bool IsFixed { get; init; }
+}
 
 public sealed record KsbSpriteImage(string Name, int Color, bool Multicolor);
 
@@ -51,6 +62,8 @@ public sealed class KsbAssets
     private readonly Dictionary<string, KsbMap> _maps = new(StringComparer.Ordinal);
     private readonly Dictionary<string, KsbTune> _tunes = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _effects = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, KsbInclude> _charsets = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, KsbInclude> _songs = new(StringComparer.Ordinal);
     private readonly List<KsbInclude> _includes = [];
 
     private KsbAssets()
@@ -65,6 +78,20 @@ public sealed class KsbAssets
 
     public IReadOnlyDictionary<string, KsbTune> Tunes => _tunes;
 
+    public IReadOnlyDictionary<string, KsbInclude> Charsets => _charsets;
+
+    /// <summary>The songs of a project with several. The data of a lone song is in the sound player.</summary>
+    public IReadOnlyDictionary<string, KsbInclude> Songs => _songs;
+
+    /// <summary>The name of a project's only song, which can't be in a part.</summary>
+    public string? OnlySong { get; private set; }
+
+    /// <summary>Where the program can load parts from.</summary>
+    public KsbPartStorage PartStorage { get; private init; }
+
+    /// <summary>What the program is called on a disk, which no part can be called too.</summary>
+    public string ProgramName { get; private init; } = string.Empty;
+
     /// <summary>The constant with the number of each sound effect, by name.</summary>
     public IReadOnlyDictionary<string, string> Effects => _effects;
 
@@ -74,7 +101,16 @@ public sealed class KsbAssets
     /// <summary>Reads the assets of a project. One that can't be read is left out, because the build reports it.</summary>
     public static KsbAssets Read(KickProject project)
     {
-        var result = new KsbAssets();
+        var result = new KsbAssets
+        {
+            PartStorage = project.Manifest.GetOutputFormat() switch
+            {
+                OutputFormat.D64 => KsbPartStorage.Disk,
+                OutputFormat.Crt when project.Manifest.GetCartridgeType() == CartridgeType.MagicDesk => KsbPartStorage.MagicDesk,
+                _ => KsbPartStorage.None,
+            },
+            ProgramName = project.Manifest.OutputName.ToUpperInvariant(),
+        };
         var labels = AssetLabels.Resolve(project);
         result.ReadGraphics(project, labels);
         result.ReadSound(project);
@@ -99,9 +135,14 @@ public sealed class KsbAssets
     private void ReadGraphics(KickProject project, AssetLabels labels)
     {
         var charsets = new Dictionary<string, KsbInclude>(StringComparer.OrdinalIgnoreCase);
-        KsbInclude Include(string path, string extension, int videoSize = 0, IReadOnlyList<(int, int)>? reserved = null)
+        KsbInclude Include(string path, string extension, int size, int videoSize = 0, IReadOnlyList<(int, int)>? reserved = null, string? address = null)
         {
-            var include = new KsbInclude(labels.For(path)!, AssetPipeline.IncludeName(project, path, extension), videoSize, reserved ?? []);
+            var include = new KsbInclude(labels.For(path)!, AssetPipeline.IncludeName(project, path, extension), videoSize, reserved ?? [])
+            {
+                Size = size,
+                IsCharset = extension == CharSet.Extension,
+                IsFixed = AssetNames.TryParseAddress(address, out _),
+            };
             _includes.Add(include);
             return include;
         }
@@ -113,18 +154,25 @@ public sealed class KsbAssets
             var sheet = SpriteSheet.Load(path);
             var names = AssetNames.UniqueIdentifiers(sheet.Sprites.Select(s => s.Name));
             var animationNames = AssetNames.UniqueIdentifiers(sheet.Animations.Select(a => a.Name));
-            var include = Include(path, SpriteSheet.Extension, sheet.Sprites.Count * 64);
+            var include = Include(path, SpriteSheet.Extension, (sheet.Sprites.Count * 64) + DataOf(SpriteExporter.ToAssembly(sheet, "x", "x", "x")), sheet.Sprites.Count * 64, address: sheet.Address);
             _sheets[Name(include)] = new KsbSpriteSheet(
                 include,
                 [.. sheet.Sprites.Select((s, i) => new KsbSpriteImage(names[i], s.Color, s.Multicolor))],
                 [.. sheet.Animations.Select((a, i) => new KsbAnimation(animationNames[i], [.. a.Frames.Where(f => f >= 0 && f < sheet.Sprites.Count)]))]);
         });
-        Each(project, CharSet.Extension, path => charsets[Path.GetFullPath(path)] = Include(path, CharSet.Extension, CharSet.Load(path).Data.Length));
+        Each(project, CharSet.Extension, path =>
+        {
+            var set = CharSet.Load(path);
+            var include = Include(path, CharSet.Extension, set.Data.Length + set.Colors.Length, set.Data.Length, address: set.Address);
+            charsets[Path.GetFullPath(path)] = include;
+            _charsets[Name(include)] = include;
+        });
         Each(project, TileMap.Extension, path =>
         {
             var map = TileMap.Load(path);
-            var include = Include(path, TileMap.Extension);
             var assembly = TileMapExporter.ToAssembly(map, "x", new TileMapExporter.Files("x", "x", "x", "x"), "x", "x");
+            var size = map.TileCharBytes().Length + map.TileColorBytes(null).Length + map.TileFlagBytes().Length + map.MapBytes().Length + DataOf(assembly);
+            var include = Include(path, TileMap.Extension, size, address: map.Address);
             _maps[Name(include)] = new KsbMap(
                 include,
                 CharsetOf(map.CharsetPath(path)),
@@ -136,7 +184,7 @@ public sealed class KsbAssets
         Each(project, PetsciiScreen.Extension, path =>
         {
             var screen = PetsciiScreen.Load(path);
-            var include = Include(path, PetsciiScreen.Extension);
+            var include = Include(path, PetsciiScreen.Extension, screen.Chars.Length + screen.Colors.Length, address: screen.Address);
             var assembly = PetsciiScreenExporter.ToAssembly(screen, "x", "x", "x", "x", "x");
             _pictures[Name(include)] = new KsbPicture(include, false, CharsetOf(screen.CharsetPath(path)), KsbCode.SizeOf(assembly),
                 screen.Width == PetsciiScreen.DefaultWidth && screen.Height == PetsciiScreen.DefaultHeight ? null
@@ -146,7 +194,7 @@ public sealed class KsbAssets
         {
             var bitmap = C64Bitmap.Load(path);
             var reserved = BitmapExporter.ReservedRanges(bitmap).ToList();
-            var include = Include(path, C64Bitmap.Extension, reserved: reserved);
+            var include = Include(path, C64Bitmap.Extension, bitmap.Bitmap.Length + bitmap.Screen.Length + bitmap.ColorRam.Length, reserved: reserved);
             _pictures[Name(include)] = new KsbPicture(include, true, null, bitmap.IsFli ? 0 : KsbCode.SizeOf(BitmapExporter.ToAssembly(bitmap, "x", new BitmapExporter.Files("x", "x", "x"), "x", "x")),
                 bitmap.IsFli ? "is an FLI or AFLI picture, which SHOW can't show yet"
                     : reserved.Any(r => r.End >= KsbConverter.EndOfMemory) ? "is above $cfff, where a BASIC program can't read its colours. Give it the address $6000"
@@ -159,11 +207,14 @@ public sealed class KsbAssets
         var songs = AssetPipeline.SongNames(project);
         var paths = AssetPipeline.FindAssets(project, Song.Extension).ToList();
         var hasSound = paths.Count > 0;
+        Song? onlySong = null;
         if (paths.Count == 1)
         {
+            OnlySong = AssetNames.Identifier(Path.GetFileName(paths[0])[..^Song.Extension.Length]).ToUpperInvariant();
             Each(project, Song.Extension, path =>
             {
-                foreach (var name in AssetNames.UniqueIdentifiers(SoundTables.Compile(Song.Load(path), []).SubtuneNames))
+                onlySong = Song.Load(path);
+                foreach (var name in AssetNames.UniqueIdentifiers(SoundTables.Compile(onlySong, []).SubtuneNames))
                 {
                     _tunes[name.ToUpperInvariant()] = new KsbTune("SUBTUNE_" + name.ToUpperInvariant(), null);
                 }
@@ -175,8 +226,14 @@ public sealed class KsbAssets
         foreach (var path in paths.Where(p => songs.ContainsKey(Path.GetFullPath(p))))
         {
             var song = songs[Path.GetFullPath(path)];
-            var include = new KsbInclude("song_" + song.Id, Path.ChangeExtension(AssetPipeline.IncludeName(project, path, Song.Extension), null) + ".asm", 0, []);
+            var include = new KsbInclude("song_" + song.Id, Path.ChangeExtension(AssetPipeline.IncludeName(project, path, Song.Extension), null) + ".asm", 0, [])
+            {
+                Size = song.Bytes.Length,
+                IsSong = true,
+                IsFixed = song.Address is not null,
+            };
             _includes.Add(include);
+            _songs[song.Id.ToUpperInvariant()] = include;
             var names = AssetNames.UniqueIdentifiers(song.Tables.SubtuneNames);
             for (var i = 0; i < names.Count; i++)
             {
@@ -207,7 +264,11 @@ public sealed class KsbAssets
 
         if (hasSound)
         {
-            Sound = new KsbInclude("sound", SoundExporter.FileName, 0, []);
+            Sound = new KsbInclude("sound", SoundExporter.FileName, 0, [])
+            {
+                Size = KsbCode.SizeOf(songs.Count > 1 ? SoundExporter.ToSharedAssembly([.. songs.Values], banks, "x") : SoundExporter.ToAssembly(SoundTables.Compile(onlySong, banks), "x")),
+                IsFixed = AssetNames.TryParseAddress(onlySong?.Address, out _),
+            };
             _includes.Add(Sound);
         }
     }
@@ -215,16 +276,39 @@ public sealed class KsbAssets
     /// <summary>The sound player with the effects, if the project has sound.</summary>
     public KsbInclude? Sound { get; private set; }
 
+    /// <summary>The bytes that are written out in an include. The rest comes from its binary files.</summary>
+    private static int DataOf(string assembly) => KsbCode.SizeOf(string.Join('\n', assembly.Split('\n').Where(l => l.Contains(".byte", StringComparison.Ordinal))));
+
+    /// <summary>What a name in PART stands for. An asset can share its name with one of another kind, and then it is both.</summary>
+    /// <param name="name">A name, or the beginning of names with an asterisk behind it.</param>
+    public IReadOnlyList<KsbInclude> Named(string name) =>
+    [
+        .. PartNames().Where(p => name.EndsWith('*') ? p.Name.StartsWith(name[..^1], StringComparison.Ordinal) : p.Name == name).Select(p => p.Include),
+    ];
+
+    /// <summary>Everything that can be in a part.</summary>
+    public IEnumerable<(string Name, KsbInclude Include)> PartNames() =>
+    [
+        .. _sheets.Select(s => (s.Key, s.Value.Include)),
+        .. _charsets.Select(c => (c.Key, c.Value)),
+        .. _maps.Select(m => (m.Key, m.Value.Include)),
+        .. _pictures.Select(p => (p.Key, p.Value.Include)),
+        .. _songs.Select(s => (s.Key, s.Value)),
+    ];
+
     private static string Name(KsbInclude include) => include.Label.ToUpperInvariant();
 
-    /// <summary>Every name that can follow a command, with what it is, for the editor.</summary>
-    public IEnumerable<(string Name, string Description)> Names() =>
+    /// <summary>Every name that can follow a command, with what it is, for the editor. Some only have a meaning in PART.</summary>
+    public IEnumerable<(string Name, string Description, bool IsPartOnly)> Names() =>
     [
-        .. _sheets.SelectMany(s => s.Value.Sprites.Select(p => ($"{s.Key}.{p.Name.ToUpperInvariant()}", "Sprite"))),
-        .. _sheets.SelectMany(s => s.Value.Animations.Select(a => ($"{s.Key}.{a.Name.ToUpperInvariant()}", $"Animation with {a.Frames.Count} frames: {s.Key}.{a.Name.ToUpperInvariant()}(F)"))),
-        .. _pictures.Select(p => (p.Key, p.Value.IsBitmap ? "Bitmap, for SHOW" : "PETSCII screen, for SHOW")),
-        .. _maps.Select(m => (m.Key, $"Map of {m.Value.Rows} rows, for DRAW")),
-        .. _tunes.Keys.Select(t => (t, "Tune, for MUSIC")),
-        .. _effects.Keys.Select(e => (e, "Sound effect, for SOUND")),
+        .. _sheets.SelectMany(s => s.Value.Sprites.Select(p => ($"{s.Key}.{p.Name.ToUpperInvariant()}", "Sprite", false))),
+        .. _sheets.SelectMany(s => s.Value.Animations.Select(a => ($"{s.Key}.{a.Name.ToUpperInvariant()}", $"Animation with {a.Frames.Count} frames: {s.Key}.{a.Name.ToUpperInvariant()}(F)", false))),
+        .. _pictures.Select(p => (p.Key, p.Value.IsBitmap ? "Bitmap, for SHOW" : "PETSCII screen, for SHOW", false)),
+        .. _maps.Select(m => (m.Key, $"Map of {m.Value.Rows} rows, for DRAW", false)),
+        .. _tunes.Keys.Select(t => (t, "Tune, for MUSIC", false)),
+        .. _effects.Keys.Select(e => (e, "Sound effect, for SOUND", false)),
+        .. _sheets.Keys.Select(s => (s, "Sprite sheet, for PART", true)),
+        .. _charsets.Keys.Select(c => (c, "Charset, for PART", true)),
+        .. _songs.Keys.Select(s => (s, "Song, for PART", true)),
     ];
 }

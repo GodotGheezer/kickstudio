@@ -8,11 +8,18 @@ namespace KickStudio.Core.Basic;
 /// Puts a converted program in a cartridge. The cartridge starts the C64 as usual, copies the program to where it runs in
 /// memory and starts it, so the program is the same as on a disk.
 /// </summary>
-internal static class KsbCartridge
+public static class KsbCartridge
 {
     // Where the loader compares its place with the end of the program.
     private const int EndLow = 0x72;
     private const int EndHigh = 0x78;
+
+    // Where it reads the place of the program.
+    private const int FromLow = 0x38;
+    private const int FromHigh = 0x3c;
+
+    /// <summary>Where the list of the parts' files begins, for a program that has parts.</summary>
+    public static int DirectoryOffset => Loader.Length;
 
     /// <summary>Machine code for $8000. From "lda #&lt;program" on it runs at $0334, because the banks change below it.</summary>
     private static readonly byte[] Loader =
@@ -85,9 +92,12 @@ internal static class KsbCartridge
         0x4c, 0x10, 0x08,               // jmp $0810
     ];
 
-    /// <summary>The cartridge's ROM: the loader and then the program.</summary>
+    /// <summary>The cartridge's ROM: the loader, the list of the parts' files, the program, and those files.</summary>
+    /// <param name="type">The type of cartridge.</param>
+    /// <param name="prg">The program, as a .prg file.</param>
+    /// <param name="parts">The files of the program's parts, which are .prg files too.</param>
     /// <exception cref="InvalidDataException">The program can't be a cartridge of this type.</exception>
-    public static byte[] ToRom(CartridgeType type, byte[] prg)
+    public static byte[] ToRom(CartridgeType type, byte[] prg, IReadOnlyList<byte[]>? parts = null)
     {
         if (type is not (CartridgeType.Normal8K or CartridgeType.MagicDesk))
         {
@@ -102,9 +112,27 @@ internal static class KsbCartridge
         }
 
         var end = BasicProgram.LoadAddress + program.Length;
-        byte[] rom = [.. Loader, .. program];
+        var from = Loader.Length + ((parts?.Count ?? 0) * KsbParts.DirectoryEntrySize);
+        List<byte> rom = [.. Loader, .. new byte[from - Loader.Length], .. program];
+        rom[FromLow] = (byte)from;
+        rom[FromHigh] = (byte)(0x80 + (from >> 8));
         rom[EndLow] = (byte)end;
         rom[EndHigh] = (byte)(end >> 8);
-        return rom;
+        for (var i = 0; i < (parts?.Count ?? 0); i++)
+        {
+            // Each file starts at a page, so the program can copy whole pages.
+            var file = parts![i];
+            rom.AddRange(new byte[-rom.Count & 0xff]);
+            var length = file.Length - 2;
+            byte[] entry = [(byte)(rom.Count >> 13), (byte)(0x80 + ((rom.Count >> 8) & 0x1f)), file[0], file[1], (byte)length, (byte)(length >> 8)];
+            for (var b = 0; b < entry.Length; b++)
+            {
+                rom[Loader.Length + (i * entry.Length) + b] = entry[b];
+            }
+
+            rom.AddRange(file[2..]);
+        }
+
+        return [.. rom];
     }
 }

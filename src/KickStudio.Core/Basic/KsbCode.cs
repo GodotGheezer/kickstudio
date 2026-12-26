@@ -170,4 +170,8 @@ public readonly record struct KsbLineSource(int Line, bool IsAssembly);
 
 /// <param name="Text">Kick Assembler source.</param>
 /// <param name="Lines">The origin of each line of <paramref name="Text"/>.</param>
-public sealed record KsbOutput(string Text, IReadOnlyList<KsbLineSource> Lines);
+public sealed record KsbOutput(string Text, IReadOnlyList<KsbLineSource> Lines)
+{
+    /// <summary>The files the program loads its parts from, which Kick Assembler writes.</summary>
+    public IReadOnlyList<KsbPartFile> Parts { get; init; } = [];
+}

@@ -188,6 +188,30 @@ An asset has its file name: `assets/title.bitmap.json` is `TITLE`. The sprites a
 - After `DRAW`, `PRINT` uses the characters of the map's charset, so the letters have to be in it.
 - Sprites and charsets share 8 KB. That is room for 96 sprites and a full charset.
 
+## Parts that load while the program runs
+
+Everything a program uses is in memory from the start, unless you put it in a part. Only one part is in memory at a time, so a game can have more rooms, pictures and music than the C64 has room for.
+
+```
+PART WOLF = WOLF_*
+PART PIGS = PIGS_ROOM, PIGS_CAST, PIGS_SONG
+
+LOAD PART WOLF
+DRAW WOLF_ROOM
+MUSIC WOLF_SONG.MAIN
+```
+
+`PART` lists sprite sheets, maps, screens, bitmaps, charsets and songs. `WOLF_*` stands for every asset whose name begins with `WOLF_`. A long list can go on in another `PART` line with the same name.
+
+`LOAD PART` loads a part in place of the one before it. When a command uses something from a part that isn't in memory, the program loads that part first, so `LOAD PART` only decides when the wait comes.
+
+- Parts need an output type to load from: **D64**, or **CRT** with the type **Magic Desk**. KickStudio puts the files there by itself. A cartridge loads a part in less than a second, and a real disk drive needs about 25 seconds for 10 KB.
+- What two parts need, such as the sprites of the hero, stays out of both and is then always in memory. A charset goes with the maps and screens that use it.
+- Loading a part hides all sprites, and stops the music if there are songs in parts. A picture or map from the part before breaks up on the screen, so `SHOW` something that is always in memory first.
+- Songs can be in parts when the project has at least two. A sprite sheet, map or song with an address of its own can't.
+- Bitmaps in different parts can have the same address.
+- Your code, texts and sound effects always stay in memory.
+
 ## Assembly code
 
 Everything between `ASM` and `END ASM`, each on a line of its own, goes to Kick Assembler as it is:
