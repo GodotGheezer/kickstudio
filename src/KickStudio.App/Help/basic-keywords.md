@@ -2,7 +2,7 @@
 
 Every word of KickStudio BASIC, with what goes behind it, what it does exactly, and an example. For the rules of the language, such as types, blocks and parts, see [KickStudio BASIC](kickstudio-basic.md).
 
-In the descriptions, small words such as `number` stand for something you fill in. Square brackets mean that you can leave a piece out: `DRAW map [, row]`. Wherever a number goes, a calculation can go too, unless the description says that it has to be fixed. A fixed number is one that KickStudio knows when it builds the program, such as `40`, a `CONST`, or `SIZE * 2`.
+In the descriptions, small words such as `number` stand for something you fill in. Square brackets mean that you can leave a piece out: `DRAW map [, row]`. Wherever a number goes, a calculation can go too, unless the description says that it has to be fixed. A fixed number is one that KickStudio knows when it builds the program, such as `40`, a `CONST`, `SIZE * 2`, or a [name of the C64's hardware](kickstudio-basic.md#names-for-the-c64s-hardware) such as `VIC_BORDER_COLOR`.
 
 The keywords are in groups: [variables](#variables-and-values), [decisions and loops](#decisions-and-loops), [jumps](#jumps-and-subroutines), [the screen and the keyboard](#screen-and-keyboard), [data](#fixed-data), [numbers](#functions-for-numbers), [text](#functions-for-text), [memory](#memory-and-machine-code), [files](#files), [saved games](#saved-games), [graphics](#graphics), [sprites](#sprites), [sound](#sound), [time and controls](#time-and-controls) [parts](#parts) and [programs of several files](#several-files).
 
@@ -262,7 +262,7 @@ Set the color of the border and of the screen behind the characters. The colors 
 
 `DATA item, ...`, `READ variable, ...`, `RESTORE [label]`
 
-`DATA` has numbers and texts that belong to the program. `READ` puts the next ones in variables, in the order in which they stand in the program, whatever lines are between them. A text needs quotes only if it has a comma, a colon or spaces at its ends. A word that is also the name of a `CONST` stands for its value, so put it in quotes when you mean the word. `DATA` lines do nothing by themselves, so they can stand anywhere.
+`DATA` has numbers and texts that belong to the program. `READ` puts the next ones in variables, in the order in which they stand in the program, whatever lines are between them. A text needs quotes only if it has a comma, a colon or spaces at its ends. A word that is also the name of a `CONST` or of the C64's hardware stands for its value, so put it in quotes when you mean the word. `DATA` lines do nothing by themselves, so they can stand anywhere.
 
 `RESTORE` begins with the first `DATA` again, or with the first one after a label. Reading past the last item ends the program with `?OUT OF DATA`.
 
@@ -352,10 +352,10 @@ When you ask for more characters than there are, you get those that are there.
 
 `POKE address, value`
 
-Puts a byte, 0 to 255, at an address. A fixed address is as fast as in assembly code. For a bigger number, the lowest 8 bits count.
+Puts a byte, 0 to 255, at an address. A fixed address is as fast as in assembly code. For a bigger number, the lowest 8 bits count. The C64's registers have [names](kickstudio-basic.md#names-for-the-c64s-hardware), so `VIC_BORDER_COLOR` is the same as 53280 or `$D020`.
 
 ```
-POKE 53280, 0 : POKE $D021, 0
+POKE VIC_BORDER_COLOR, 0 : POKE $D021, 0
 POKE 1024, PEEK(1024) + 1
 ```
 
@@ -369,7 +369,7 @@ Stops the program until `PEEK(address) AND mask` isn't zero. With `flip`, a fixe
 
 `SYS address`
 
-Calls machine code, which comes back with an `RTS`. The registers aren't passed in 780 to 783, as in BASIC V2. Use variables, which have names in assembly code, or an `ASM` block.
+Calls machine code, which comes back with an `RTS`. The Kernal's routines have names, such as `SYS KERNAL_CINT`. The registers aren't passed in 780 to 783, as in BASIC V2. Use variables, which have names in assembly code, or an `ASM` block.
 
 ### ASM and END ASM
 

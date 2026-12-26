@@ -395,8 +395,8 @@ public sealed partial class KsbConverter
                     case KsbData data:
                         foreach (var item in data.Items)
                         {
-                            // A word without quotes is text, unless it is the name of a constant.
-                            _data.Add(item is KsbName word && !_names.Constants.ContainsKey(word.Name) ? new KsbTextConstant(KsbLexer.TextOf(word.Name))
+                            // A word without quotes is text, unless it is the name of a constant or a hardware address.
+                            _data.Add(item is KsbName word && !_names.IsConstant(word.Name) ? new KsbTextConstant(KsbLexer.TextOf(word.Name))
                                 : _names.FixedValue(item, "DATA needs fixed values.") ?? new KsbConstantValue(0));
                             if (waiting.Count > 0)
                             {

@@ -661,6 +661,11 @@ public class MainWindowTests
             Assert.Contains(TypeAndComplete(window, "\nPART A = HE"), d => d.Text == "HERO");
             window.Completion?.Close();
 
+            Assert.Contains(TypeAndComplete(window, "\nPOKE VIC_BO"), d => d.Text == "VIC_BORDER_COLOR" && ((string)d.Description).StartsWith("$d020", StringComparison.Ordinal));
+            window.Completion?.Close();
+            Assert.Equal("SIN", TypeAndComplete(window, "\nX = SI")[0].Text);
+            window.Completion?.Close();
+
             // The other .ksb files after INCLUDE, by their path from this one.
             var folder = Path.GetDirectoryName(KickProject.Load(dir).EntryPath)!;
             Directory.CreateDirectory(Path.Combine(folder, "lib"));

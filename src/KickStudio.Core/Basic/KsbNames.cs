@@ -1,3 +1,4 @@
+using KickStudio.Core.Assets;
 using KickStudio.Core.Build;
 
 namespace KickStudio.Core.Basic;
@@ -5,6 +6,10 @@ namespace KickStudio.Core.Basic;
 /// <summary>The variables and constants of a program. Turns expressions into <see cref="KsbValue"/>s and reports what is wrong with them.</summary>
 internal sealed partial class KsbNames
 {
+    // The names of hardware.asm, such as VIC_BORDER_COLOR. They are constants, unless the program has its own of that name.
+    private static readonly Dictionary<string, KsbConstantValue> Hardware = HardwareSource.All
+        .ToDictionary(l => l.Name, l => new KsbConstantValue(l.Address), StringComparer.Ordinal);
+
     private readonly KsbProgramText _text;
     private readonly List<Diagnostic> _diagnostics;
     private readonly Dictionary<string, KsbVariable> _variables = new(StringComparer.Ordinal);
@@ -57,6 +62,11 @@ internal sealed partial class KsbNames
     public IReadOnlyCollection<KsbVariable> Variables => _variables.Values;
 
     public IReadOnlyDictionary<string, KsbValue> Constants => _constants;
+
+    /// <summary>True for a name that stands for a fixed value: a CONST, or an address of the C64's hardware.</summary>
+    public bool IsConstant(string name) => _constants.ContainsKey(name) || IsHardware(name);
+
+    private bool IsHardware(string name) => Hardware.ContainsKey(name) && !_constants.ContainsKey(name) && !_variables.ContainsKey(name);
 
     /// <summary>The label of a name in the generated code: SHIP_Y is ship_y, D% is d_int and D$ is d_text.</summary>
     public static string LabelPart(string name) => name.ToLowerInvariant().Replace("%", "_int", StringComparison.Ordinal).Replace("$", "_text", StringComparison.Ordinal);
@@ -144,7 +154,7 @@ internal sealed partial class KsbNames
 
     private KsbExpression? Unknown(KsbExpression expression) => expression switch
     {
-        KsbName n => _constants.ContainsKey(n.Name) ? null : n,
+        KsbName n => IsConstant(n.Name) ? null : n,
         KsbUnary u => Unknown(u.Operand),
         KsbBinary b => Unknown(b.Left) ?? Unknown(b.Right),
         KsbCall c when c.Name is "ABS" or "SGN" or "INT" or "CHR$" || Calculations.ContainsKey(c.Name) => c.Arguments.Select(Unknown).FirstOrDefault(u => u is not null),
@@ -158,6 +168,12 @@ internal sealed partial class KsbNames
         if (target is KsbName name && _constants.ContainsKey(name.Name))
         {
             Error($"{name.Name} is a constant, so it can't change.", name.Span);
+            return null;
+        }
+
+        if (target is KsbName address && IsHardware(address.Name))
+        {
+            Error($"{address.Name} is an address of the C64, so it can't change. To store a byte there, write POKE {address.Name}, value.", address.Span);
             return null;
         }
 
@@ -184,6 +200,12 @@ internal sealed partial class KsbNames
         if (_constants.ContainsKey(name))
         {
             Error($"{name} is a constant, so there is nothing to save.", target.Span);
+            return null;
+        }
+
+        if (IsHardware(name))
+        {
+            Error($"{name} is an address of the C64, so there is nothing to save. Put PEEK({name}) in a variable, and save that.", target.Span);
             return null;
         }
 
@@ -319,6 +341,11 @@ internal sealed partial class KsbNames
                 if (_constants.TryGetValue(name.Name, out var constant))
                 {
                     return constant;
+                }
+
+                if (IsHardware(name.Name))
+                {
+                    return Hardware[name.Name];
                 }
 
                 if (name.Name is "TI" or "TI$" or "ST" && !_variables.ContainsKey(name.Name))

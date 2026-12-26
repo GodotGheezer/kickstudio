@@ -56,7 +56,7 @@ public sealed class KsbIntegrationTests : IDisposable
             B = B * C : B = B / C : S = S * D : S = S / 7 : D = D / 7 : D = ABS(D) + SGN(D)
             PRINT "A"; B, D; TAB(5); S; SPC(B); CHR$(C)
             ON B GOTO more, more : ON S GOSUB more
-            SYS 65490 : SYS S : WAIT 53265, 128 : WAIT S, 1, 1
+            SYS 65490 : SYS KERNAL_CHROUT : POKE CPU_PORT, PEEK(CPU_PORT) : SYS S : WAIT 53265, 128 : WAIT S, 1, 1
             S = PEEK(S) + PEEK(S + B) : POKE S, B : POKE S + D, L(S)
             END
             more: DATA 1, 2, 3, -4, $FF, %101
