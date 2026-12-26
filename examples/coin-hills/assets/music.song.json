@@ -1,0 +1,5095 @@
+{
+  "formatVersion": 1,
+  "timing": "auto",
+  "keepPalTempo": true,
+  "title": "Coin Hills",
+  "author": "KickStudio sample",
+  "released": "2026 KickStudio",
+  "instruments": [
+    {
+      "name": "lead",
+      "attackDecay": 10,
+      "sustainRelease": 137,
+      "wave": [
+        {
+          "wave": "pulse",
+          "note": 0,
+          "absolute": false
+        }
+      ],
+      "waveLoop": -1,
+      "pulseStart": 1406,
+      "pulseSpeed": 11,
+      "pulseLow": 384,
+      "pulseHigh": 3574,
+      "filter": "none",
+      "resonance": 0,
+      "cutoff": 128,
+      "cutoffSpeed": 0,
+      "vibratoDelay": 17,
+      "vibratoSpeed": 3,
+      "vibratoDepth": 34
+    },
+    {
+      "name": "lead",
+      "attackDecay": 25,
+      "sustainRelease": 150,
+      "wave": [
+        {
+          "wave": "saw",
+          "note": 0,
+          "absolute": false
+        }
+      ],
+      "waveLoop": -1,
+      "pulseStart": 2112,
+      "pulseSpeed": 28,
+      "pulseLow": 384,
+      "pulseHigh": 2701,
+      "filter": "none",
+      "resonance": 0,
+      "cutoff": 128,
+      "cutoffSpeed": 0,
+      "vibratoDelay": 10,
+      "vibratoSpeed": 3,
+      "vibratoDepth": 38
+    },
+    {
+      "name": "bass",
+      "attackDecay": 9,
+      "sustainRelease": 166,
+      "wave": [
+        {
+          "wave": "pulse",
+          "note": 0,
+          "absolute": false
+        }
+      ],
+      "waveLoop": -1,
+      "pulseStart": 1912,
+      "pulseSpeed": 28,
+      "pulseLow": 384,
+      "pulseHigh": 2301,
+      "filter": "lowPass",
+      "resonance": 8,
+      "cutoff": 121,
+      "cutoffSpeed": -1,
+      "vibratoDelay": 0,
+      "vibratoSpeed": 4,
+      "vibratoDepth": 0
+    },
+    {
+      "name": "kick",
+      "attackDecay": 8,
+      "sustainRelease": 7,
+      "wave": [
+        {
+          "wave": "noise",
+          "note": 64,
+          "absolute": true
+        },
+        {
+          "wave": "pulse",
+          "note": 49,
+          "absolute": true
+        },
+        {
+          "wave": "pulse",
+          "note": 42,
+          "absolute": true
+        },
+        {
+          "wave": "pulse",
+          "note": 35,
+          "absolute": true
+        },
+        {
+          "wave": "pulse",
+          "note": 28,
+          "absolute": true
+        },
+        {
+          "wave": "pulse",
+          "note": 21,
+          "absolute": true
+        }
+      ],
+      "waveLoop": -1,
+      "pulseStart": 2048,
+      "pulseSpeed": 0,
+      "pulseLow": 512,
+      "pulseHigh": 3584,
+      "filter": "none",
+      "resonance": 0,
+      "cutoff": 128,
+      "cutoffSpeed": 0,
+      "vibratoDelay": 0,
+      "vibratoSpeed": 4,
+      "vibratoDepth": 0
+    },
+    {
+      "name": "snare",
+      "attackDecay": 8,
+      "sustainRelease": 7,
+      "wave": [
+        {
+          "wave": "noise",
+          "note": 72,
+          "absolute": true
+        },
+        {
+          "wave": "pulse",
+          "note": 53,
+          "absolute": true
+        },
+        {
+          "wave": "pulse",
+          "note": 48,
+          "absolute": true
+        },
+        {
+          "wave": "noise",
+          "note": 69,
+          "absolute": true
+        }
+      ],
+      "waveLoop": -1,
+      "pulseStart": 2048,
+      "pulseSpeed": 0,
+      "pulseLow": 512,
+      "pulseHigh": 3584,
+      "filter": "none",
+      "resonance": 0,
+      "cutoff": 128,
+      "cutoffSpeed": 0,
+      "vibratoDelay": 0,
+      "vibratoSpeed": 4,
+      "vibratoDepth": 0
+    },
+    {
+      "name": "hihat",
+      "attackDecay": 3,
+      "sustainRelease": 3,
+      "wave": [
+        {
+          "wave": "noise",
+          "note": 87,
+          "absolute": true
+        }
+      ],
+      "waveLoop": -1,
+      "pulseStart": 2048,
+      "pulseSpeed": 0,
+      "pulseLow": 512,
+      "pulseHigh": 3584,
+      "filter": "none",
+      "resonance": 0,
+      "cutoff": 128,
+      "cutoffSpeed": 0,
+      "vibratoDelay": 0,
+      "vibratoSpeed": 4,
+      "vibratoDepth": 0
+    },
+    {
+      "name": "major",
+      "attackDecay": 10,
+      "sustainRelease": 103,
+      "wave": [
+        {
+          "wave": "pulse",
+          "note": 12,
+          "absolute": false
+        },
+        {
+          "wave": "pulse",
+          "note": 12,
+          "absolute": false
+        },
+        {
+          "wave": "pulse",
+          "note": 7,
+          "absolute": false
+        },
+        {
+          "wave": "pulse",
+          "note": 7,
+          "absolute": false
+        },
+        {
+          "wave": "pulse",
+          "note": 4,
+          "absolute": false
+        },
+        {
+          "wave": "pulse",
+          "note": 4,
+          "absolute": false
+        },
+        {
+          "wave": "pulse",
+          "note": 0,
+          "absolute": false
+        },
+        {
+          "wave": "pulse",
+          "note": 0,
+          "absolute": false
+        }
+      ],
+      "waveLoop": 0,
+      "pulseStart": 1622,
+      "pulseSpeed": 29,
+      "pulseLow": 384,
+      "pulseHigh": 3193,
+      "filter": "none",
+      "resonance": 0,
+      "cutoff": 128,
+      "cutoffSpeed": 0,
+      "vibratoDelay": 0,
+      "vibratoSpeed": 4,
+      "vibratoDepth": 0
+    },
+    {
+      "name": "minor",
+      "attackDecay": 10,
+      "sustainRelease": 103,
+      "wave": [
+        {
+          "wave": "pulse",
+          "note": 12,
+          "absolute": false
+        },
+        {
+          "wave": "pulse",
+          "note": 12,
+          "absolute": false
+        },
+        {
+          "wave": "pulse",
+          "note": 7,
+          "absolute": false
+        },
+        {
+          "wave": "pulse",
+          "note": 7,
+          "absolute": false
+        },
+        {
+          "wave": "pulse",
+          "note": 3,
+          "absolute": false
+        },
+        {
+          "wave": "pulse",
+          "note": 3,
+          "absolute": false
+        },
+        {
+          "wave": "pulse",
+          "note": 0,
+          "absolute": false
+        },
+        {
+          "wave": "pulse",
+          "note": 0,
+          "absolute": false
+        }
+      ],
+      "waveLoop": 0,
+      "pulseStart": 1622,
+      "pulseSpeed": 29,
+      "pulseLow": 384,
+      "pulseHigh": 3193,
+      "filter": "none",
+      "resonance": 0,
+      "cutoff": 128,
+      "cutoffSpeed": 0,
+      "vibratoDelay": 0,
+      "vibratoSpeed": 4,
+      "vibratoDepth": 0
+    }
+  ],
+  "patterns": [
+    {
+      "name": "melody",
+      "rows": [
+        {
+          "note": -2,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 55,
+          "instrument": 0,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 57,
+          "instrument": 0,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 55,
+          "instrument": 0,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 55,
+          "instrument": 0,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 59,
+          "instrument": 0,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 60,
+          "instrument": 0,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 59,
+          "instrument": 0,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 50,
+          "instrument": 0,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 47,
+          "instrument": 0,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 50,
+          "instrument": 0,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 43,
+          "instrument": 0,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 43,
+          "instrument": 0,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 43,
+          "instrument": 0,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 52,
+          "instrument": 0,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 43,
+          "instrument": 0,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 47,
+          "instrument": 0,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        }
+      ]
+    },
+    {
+      "name": "melody",
+      "rows": [
+        {
+          "note": -2,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 55,
+          "instrument": 0,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 57,
+          "instrument": 0,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 55,
+          "instrument": 0,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 55,
+          "instrument": 0,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 59,
+          "instrument": 0,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 60,
+          "instrument": 0,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 59,
+          "instrument": 0,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 53,
+          "instrument": 0,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 55,
+          "instrument": 0,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 57,
+          "instrument": 0,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        }
+      ]
+    },
+    {
+      "name": "melody",
+      "rows": [
+        {
+          "note": 57,
+          "instrument": 0,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 55,
+          "instrument": 0,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 57,
+          "instrument": 0,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 55,
+          "instrument": 0,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 53,
+          "instrument": 0,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -2,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 53,
+          "instrument": 0,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 52,
+          "instrument": 0,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 53,
+          "instrument": 0,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 47,
+          "instrument": 0,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 47,
+          "instrument": 0,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 43,
+          "instrument": 0,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        }
+      ]
+    },
+    {
+      "name": "melody",
+      "rows": [
+        {
+          "note": -2,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 55,
+          "instrument": 0,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 57,
+          "instrument": 0,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 55,
+          "instrument": 0,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 55,
+          "instrument": 0,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 59,
+          "instrument": 0,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 60,
+          "instrument": 0,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 59,
+          "instrument": 0,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 59,
+          "instrument": 0,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 62,
+          "instrument": 0,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 62,
+          "instrument": 0,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 60,
+          "instrument": 0,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 59,
+          "instrument": 0,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -2,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 55,
+          "instrument": 0,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 53,
+          "instrument": 0,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 52,
+          "instrument": 0,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        }
+      ]
+    },
+    {
+      "name": "melody",
+      "rows": [
+        {
+          "note": -2,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 55,
+          "instrument": 0,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 57,
+          "instrument": 0,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 57,
+          "instrument": 0,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 55,
+          "instrument": 0,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 53,
+          "instrument": 0,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 55,
+          "instrument": 0,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 59,
+          "instrument": 0,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 59,
+          "instrument": 0,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 60,
+          "instrument": 0,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 59,
+          "instrument": 0,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 53,
+          "instrument": 0,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 55,
+          "instrument": 0,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 57,
+          "instrument": 0,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        }
+      ]
+    },
+    {
+      "name": "melody",
+      "rows": [
+        {
+          "note": 62,
+          "instrument": 0,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 57,
+          "instrument": 0,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 59,
+          "instrument": 0,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 60,
+          "instrument": 0,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -2,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 59,
+          "instrument": 0,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 57,
+          "instrument": 0,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 57,
+          "instrument": 0,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 47,
+          "instrument": 0,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 47,
+          "instrument": 0,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 43,
+          "instrument": 0,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        }
+      ]
+    },
+    {
+      "name": "melody",
+      "rows": [
+        {
+          "note": -2,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 65,
+          "instrument": 1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 65,
+          "instrument": 1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 65,
+          "instrument": 1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -2,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 60,
+          "instrument": 1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 65,
+          "instrument": 1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -2,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 65,
+          "instrument": 1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 57,
+          "instrument": 1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 60,
+          "instrument": 1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 62,
+          "instrument": 1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 57,
+          "instrument": 1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        }
+      ]
+    },
+    {
+      "name": "melody",
+      "rows": [
+        {
+          "note": -2,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 65,
+          "instrument": 1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 65,
+          "instrument": 1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 65,
+          "instrument": 1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -2,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 60,
+          "instrument": 1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 64,
+          "instrument": 1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 57,
+          "instrument": 1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -2,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        }
+      ]
+    },
+    {
+      "name": "melody",
+      "rows": [
+        {
+          "note": 55,
+          "instrument": 1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 67,
+          "instrument": 1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 64,
+          "instrument": 1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 64,
+          "instrument": 1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 48,
+          "instrument": 1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -2,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 45,
+          "instrument": 1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 43,
+          "instrument": 1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 53,
+          "instrument": 1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        }
+      ]
+    },
+    {
+      "name": "bass",
+      "rows": [
+        {
+          "note": 24,
+          "instrument": 2,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 28,
+          "instrument": 2,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 31,
+          "instrument": 2,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 28,
+          "instrument": 2,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 31,
+          "instrument": 2,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 35,
+          "instrument": 2,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 38,
+          "instrument": 2,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 35,
+          "instrument": 2,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        }
+      ]
+    },
+    {
+      "name": "bass",
+      "rows": [
+        {
+          "note": 31,
+          "instrument": 2,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 35,
+          "instrument": 2,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 38,
+          "instrument": 2,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 35,
+          "instrument": 2,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 26,
+          "instrument": 2,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 29,
+          "instrument": 2,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 33,
+          "instrument": 2,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 29,
+          "instrument": 2,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 23,
+          "instrument": 2,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        }
+      ]
+    },
+    {
+      "name": "bass",
+      "rows": [
+        {
+          "note": 24,
+          "instrument": 2,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 28,
+          "instrument": 2,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 31,
+          "instrument": 2,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 28,
+          "instrument": 2,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 31,
+          "instrument": 2,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 35,
+          "instrument": 2,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 38,
+          "instrument": 2,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 35,
+          "instrument": 2,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 28,
+          "instrument": 2,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        }
+      ]
+    },
+    {
+      "name": "bass",
+      "rows": [
+        {
+          "note": 26,
+          "instrument": 2,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 29,
+          "instrument": 2,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 33,
+          "instrument": 2,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 29,
+          "instrument": 2,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 31,
+          "instrument": 2,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 35,
+          "instrument": 2,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 38,
+          "instrument": 2,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 35,
+          "instrument": 2,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 23,
+          "instrument": 2,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        }
+      ]
+    },
+    {
+      "name": "bass",
+      "rows": [
+        {
+          "note": 26,
+          "instrument": 2,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 29,
+          "instrument": 2,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 33,
+          "instrument": 2,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 29,
+          "instrument": 2,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 31,
+          "instrument": 2,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 35,
+          "instrument": 2,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 38,
+          "instrument": 2,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 35,
+          "instrument": 2,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 28,
+          "instrument": 2,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        }
+      ]
+    },
+    {
+      "name": "bass",
+      "rows": [
+        {
+          "note": 29,
+          "instrument": 2,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 33,
+          "instrument": 2,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 36,
+          "instrument": 2,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 33,
+          "instrument": 2,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 31,
+          "instrument": 2,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 35,
+          "instrument": 2,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 38,
+          "instrument": 2,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 35,
+          "instrument": 2,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 23,
+          "instrument": 2,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        }
+      ]
+    },
+    {
+      "name": "bass",
+      "rows": [
+        {
+          "note": 24,
+          "instrument": 2,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 28,
+          "instrument": 2,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 31,
+          "instrument": 2,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 28,
+          "instrument": 2,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 33,
+          "instrument": 2,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 36,
+          "instrument": 2,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 40,
+          "instrument": 2,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 36,
+          "instrument": 2,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 28,
+          "instrument": 2,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        }
+      ]
+    },
+    {
+      "name": "bass",
+      "rows": [
+        {
+          "note": 24,
+          "instrument": 2,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 28,
+          "instrument": 2,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 31,
+          "instrument": 2,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 28,
+          "instrument": 2,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 29,
+          "instrument": 2,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 33,
+          "instrument": 2,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 36,
+          "instrument": 2,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 33,
+          "instrument": 2,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 23,
+          "instrument": 2,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        }
+      ]
+    },
+    {
+      "name": "drums",
+      "rows": [
+        {
+          "note": 36,
+          "instrument": 3,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 48,
+          "instrument": 6,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 48,
+          "instrument": 4,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 36,
+          "instrument": 3,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 90,
+          "instrument": 5,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 48,
+          "instrument": 6,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 36,
+          "instrument": 3,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 48,
+          "instrument": 4,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 36,
+          "instrument": 3,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 55,
+          "instrument": 6,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 48,
+          "instrument": 4,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 36,
+          "instrument": 3,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 90,
+          "instrument": 5,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 55,
+          "instrument": 6,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 36,
+          "instrument": 3,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 48,
+          "instrument": 4,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        }
+      ]
+    },
+    {
+      "name": "drums",
+      "rows": [
+        {
+          "note": 36,
+          "instrument": 3,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 55,
+          "instrument": 6,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 48,
+          "instrument": 4,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 36,
+          "instrument": 3,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 90,
+          "instrument": 5,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 55,
+          "instrument": 6,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 36,
+          "instrument": 3,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 48,
+          "instrument": 4,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 36,
+          "instrument": 3,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 50,
+          "instrument": 7,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 48,
+          "instrument": 4,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 36,
+          "instrument": 3,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 90,
+          "instrument": 5,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 50,
+          "instrument": 7,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 36,
+          "instrument": 3,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 48,
+          "instrument": 4,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        }
+      ]
+    },
+    {
+      "name": "drums",
+      "rows": [
+        {
+          "note": 36,
+          "instrument": 3,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 50,
+          "instrument": 7,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 48,
+          "instrument": 4,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 36,
+          "instrument": 3,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 90,
+          "instrument": 5,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 50,
+          "instrument": 7,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 36,
+          "instrument": 3,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 48,
+          "instrument": 4,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 36,
+          "instrument": 3,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 55,
+          "instrument": 6,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 48,
+          "instrument": 4,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 36,
+          "instrument": 3,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 90,
+          "instrument": 5,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 48,
+          "instrument": 4,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 48,
+          "instrument": 4,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 48,
+          "instrument": 4,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        }
+      ]
+    },
+    {
+      "name": "drums",
+      "rows": [
+        {
+          "note": 36,
+          "instrument": 3,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 90,
+          "instrument": 5,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 53,
+          "instrument": 6,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 48,
+          "instrument": 4,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 36,
+          "instrument": 3,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 36,
+          "instrument": 3,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 53,
+          "instrument": 6,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 53,
+          "instrument": 6,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 48,
+          "instrument": 4,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 53,
+          "instrument": 6,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 36,
+          "instrument": 3,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 90,
+          "instrument": 5,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 55,
+          "instrument": 6,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 48,
+          "instrument": 4,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 36,
+          "instrument": 3,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 36,
+          "instrument": 3,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 55,
+          "instrument": 6,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 55,
+          "instrument": 6,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 48,
+          "instrument": 4,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 55,
+          "instrument": 6,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        }
+      ]
+    },
+    {
+      "name": "drums",
+      "rows": [
+        {
+          "note": 36,
+          "instrument": 3,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 90,
+          "instrument": 5,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 48,
+          "instrument": 6,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 48,
+          "instrument": 4,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 36,
+          "instrument": 3,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 36,
+          "instrument": 3,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 48,
+          "instrument": 6,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 48,
+          "instrument": 6,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 48,
+          "instrument": 4,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 48,
+          "instrument": 6,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 36,
+          "instrument": 3,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 90,
+          "instrument": 5,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 57,
+          "instrument": 7,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 48,
+          "instrument": 4,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 36,
+          "instrument": 3,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 36,
+          "instrument": 3,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 57,
+          "instrument": 7,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 57,
+          "instrument": 7,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 48,
+          "instrument": 4,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 57,
+          "instrument": 7,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        }
+      ]
+    },
+    {
+      "name": "drums",
+      "rows": [
+        {
+          "note": 36,
+          "instrument": 3,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 90,
+          "instrument": 5,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 48,
+          "instrument": 6,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 48,
+          "instrument": 4,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 36,
+          "instrument": 3,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 36,
+          "instrument": 3,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 48,
+          "instrument": 6,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 48,
+          "instrument": 6,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 48,
+          "instrument": 4,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 48,
+          "instrument": 6,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 36,
+          "instrument": 3,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 90,
+          "instrument": 5,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 53,
+          "instrument": 6,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 48,
+          "instrument": 4,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 36,
+          "instrument": 3,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 36,
+          "instrument": 3,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 48,
+          "instrument": 4,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 48,
+          "instrument": 4,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": 48,
+          "instrument": 4,
+          "command": 0,
+          "param": 0
+        },
+        {
+          "note": -1,
+          "instrument": -1,
+          "command": 0,
+          "param": 0
+        }
+      ]
+    }
+  ],
+  "subtunes": [
+    {
+      "name": "hills",
+      "speed": 6,
+      "orders": [
+        [
+          {
+            "pattern": 0,
+            "transpose": 0
+          },
+          {
+            "pattern": 1,
+            "transpose": 0
+          },
+          {
+            "pattern": 0,
+            "transpose": 0
+          },
+          {
+            "pattern": 2,
+            "transpose": 0
+          },
+          {
+            "pattern": 3,
+            "transpose": 0
+          },
+          {
+            "pattern": 4,
+            "transpose": 0
+          },
+          {
+            "pattern": 0,
+            "transpose": 0
+          },
+          {
+            "pattern": 5,
+            "transpose": 0
+          },
+          {
+            "pattern": 6,
+            "transpose": 0
+          },
+          {
+            "pattern": 7,
+            "transpose": 0
+          },
+          {
+            "pattern": 6,
+            "transpose": 0
+          },
+          {
+            "pattern": 8,
+            "transpose": 0
+          },
+          {
+            "pattern": 0,
+            "transpose": 0
+          },
+          {
+            "pattern": 1,
+            "transpose": 0
+          },
+          {
+            "pattern": 0,
+            "transpose": 0
+          },
+          {
+            "pattern": 2,
+            "transpose": 0
+          }
+        ],
+        [
+          {
+            "pattern": 9,
+            "transpose": 0
+          },
+          {
+            "pattern": 10,
+            "transpose": 0
+          },
+          {
+            "pattern": 11,
+            "transpose": 0
+          },
+          {
+            "pattern": 12,
+            "transpose": 0
+          },
+          {
+            "pattern": 9,
+            "transpose": 0
+          },
+          {
+            "pattern": 10,
+            "transpose": 0
+          },
+          {
+            "pattern": 11,
+            "transpose": 0
+          },
+          {
+            "pattern": 13,
+            "transpose": 0
+          },
+          {
+            "pattern": 14,
+            "transpose": 0
+          },
+          {
+            "pattern": 15,
+            "transpose": 0
+          },
+          {
+            "pattern": 14,
+            "transpose": 0
+          },
+          {
+            "pattern": 16,
+            "transpose": 0
+          },
+          {
+            "pattern": 9,
+            "transpose": 0
+          },
+          {
+            "pattern": 10,
+            "transpose": 0
+          },
+          {
+            "pattern": 11,
+            "transpose": 0
+          },
+          {
+            "pattern": 12,
+            "transpose": 0
+          }
+        ],
+        [
+          {
+            "pattern": 17,
+            "transpose": 0
+          },
+          {
+            "pattern": 18,
+            "transpose": 0
+          },
+          {
+            "pattern": 17,
+            "transpose": 0
+          },
+          {
+            "pattern": 19,
+            "transpose": 0
+          },
+          {
+            "pattern": 17,
+            "transpose": 0
+          },
+          {
+            "pattern": 18,
+            "transpose": 0
+          },
+          {
+            "pattern": 17,
+            "transpose": 0
+          },
+          {
+            "pattern": 19,
+            "transpose": 0
+          },
+          {
+            "pattern": 20,
+            "transpose": 0
+          },
+          {
+            "pattern": 21,
+            "transpose": 0
+          },
+          {
+            "pattern": 20,
+            "transpose": 0
+          },
+          {
+            "pattern": 22,
+            "transpose": 0
+          },
+          {
+            "pattern": 17,
+            "transpose": 0
+          },
+          {
+            "pattern": 18,
+            "transpose": 0
+          },
+          {
+            "pattern": 17,
+            "transpose": 0
+          },
+          {
+            "pattern": 19,
+            "transpose": 0
+          }
+        ]
+      ],
+      "loop": [
+        0,
+        0,
+        0
+      ],
+      "recipe": {
+        "mood": "happy",
+        "key": 0,
+        "scale": "major",
+        "chords": [
+          0,
+          4,
+          4,
+          1,
+          0,
+          4,
+          1,
+          4,
+          0,
+          4,
+          4,
+          1,
+          0,
+          4,
+          1,
+          4,
+          3,
+          4,
+          0,
+          5,
+          3,
+          4,
+          0,
+          3,
+          0,
+          4,
+          4,
+          1,
+          0,
+          4,
+          1,
+          4
+        ]
+      }
+    }
+  ]
+}

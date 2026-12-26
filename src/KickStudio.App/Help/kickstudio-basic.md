@@ -290,6 +290,8 @@ walk:
 - The rows that stay flicker while the program uses a disk file.
 - `SCROLL` takes 1 KB from the memory for sprites and charsets, which leaves 7 KB.
 
+`examples/coin-hills` is a game with such a map.
+
 ### Sounds that last
 
 `SOUND name` plays an effect for its length. For an engine or a lift, `SOUND name ON` keeps it sounding until `SOUND name OFF` fades it out.
