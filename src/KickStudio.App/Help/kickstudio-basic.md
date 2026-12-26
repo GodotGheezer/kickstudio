@@ -4,7 +4,7 @@ A project whose entry file ends in `.ksb` is written in KickStudio BASIC. It loo
 
 Choose **File > New KickStudio BASIC Project** to start one. **F5** builds the program and debugs it in VICE. For programs that the C64's own BASIC runs, see [BASIC V2](basic-v2.md).
 
-The sample `examples/alien-dodge` is a complete game with sprites, a map, music and sound effects in about 60 lines. A program can be a PRG, be on a disk, or be a [cartridge](#cartridges).
+The sample `examples/kickstudio-basic/alien-dodge` is a complete game with sprites, a map, music and sound effects in about 60 lines. A program can be a PRG, be on a disk, or be a [cartridge](#cartridges).
 
 ```
 ' Count in the corner of the screen.
@@ -259,7 +259,7 @@ fall:
 - `HIT(n)` works like `HIT(a, b)` here, with boxes. `HITBG` doesn't work, but `FLAGS` tells what is on the map at a place.
 - Moving 24 sprites and sorting them takes most of a frame. For smooth movement, move half of them in one frame and the other half in the next.
 
-`examples/helix` moves 14 sprites in every frame, with three raster bars behind them and music. That is about what fits in a frame on both PAL and NTSC.
+`examples/kickstudio-basic/helix` moves 14 sprites in every frame, with three raster bars behind them and music. That is about what fits in a frame on both PAL and NTSC.
 
 ### Maps that scroll
 
@@ -290,7 +290,7 @@ walk:
 - The rows that stay flicker while the program uses a disk file.
 - `SCROLL` takes 1 KB from the memory for sprites and charsets, which leaves 7 KB.
 
-`examples/coin-hills` is a game with such a map.
+`examples/kickstudio-basic/coin-hills` is a game with such a map.
 
 ### Sounds that last
 
@@ -308,6 +308,8 @@ drive:
 - Each of the three voices holds one effect.
 - `MUSIC` leaves held sounds alone, so turn them off yourself when a scene ends.
 - Any effect can be held. The [sound effects editor](sound-effects.md#held-effects) has the settings that suit one.
+
+`examples/kickstudio-basic/moon-cargo` holds an engine, a crane, a pump and an alarm, all from one short file.
 
 ### Raster lines
 
@@ -390,7 +392,7 @@ MUSIC WOLF_SONG.MAIN
 - Bitmaps in different parts can have the same address, such as $e000. See [Memory](#memory).
 - Sound effects, `DATA` and functions made with `DEF FN` always stay in memory. So does your code, unless you put it in a part too.
 
-`examples/lighthouse` has eight bitmaps in parts, for an EasyFlash and for a disk.
+`examples/kickstudio-basic/lighthouse` has eight bitmaps in parts, for an EasyFlash and for a disk.
 
 ### Code in parts
 

@@ -24,7 +24,21 @@ Phases 1 to 4 (the code loop, the debugger, the graphics editors, and sound and 
 | Sound player | A 6502 player (about 1.6 KB) for your game's music and effects, on PAL and NTSC | [Sound player](src/KickStudio.App/Help/sound-player.md) |
 | Generated code | Every asset becomes Kick Assembler data with labels and macros on each build, and `hardware.asm` names the C64's registers | [Assets](src/KickStudio.App/Help/assets.md), [Labels](src/KickStudio.App/Help/labels.md) |
 
-Seven samples in `examples` show it all working together: Nebula Guard (`sample-game`, a one-screen shooter), Cave Runner (`scroll-sample`, a sideways scroller on a D64), Swarm (`sprite-swarm`, the multiplexer), Alien Dodge (`alien-dodge`, a small game in KickStudio BASIC), Coin Hills (`coin-hills`, a scrolling game in KickStudio BASIC), Lighthouse (`lighthouse`, a text adventure with pictures and saved games in KickStudio BASIC) and Helix (`helix`, 14 sprites, raster bars and music in KickStudio BASIC). All of them run on PAL and NTSC.
+Eight samples in `examples` show it all working together, sorted by language. All of them run on PAL and NTSC.
+
+In `examples/kick-assembler`:
+
+- `sample-game`: Nebula Guard, a one-screen shooter
+- `scroll-sample`: Cave Runner, a sideways scroller on a D64
+- `sprite-swarm`: Swarm, 24 sprites with the multiplexer
+
+In `examples/kickstudio-basic`:
+
+- `alien-dodge`: Alien Dodge, a small game
+- `coin-hills`: Coin Hills, a scrolling game
+- `lighthouse`: Lighthouse, a text adventure with pictures and saved games
+- `moon-cargo`: Moon Cargo, a flying game with a program in six files
+- `helix`: Helix, 14 sprites, raster bars and music
 
 See [docs/design.md](docs/design.md) for the full design and roadmap.
 
@@ -37,7 +51,7 @@ You also need:
 - [Kick Assembler](http://theweb.dk/KickAssembler/) `KickAss.jar` (set its path in Tools > Settings)
 - VICE: on Windows, KickStudio can download it from Tools > Settings; on macOS and Linux, install it yourself (for example `brew install vice` or `sudo apt install vice`)
 
-Then File > Open Project, pick `kickstudio.json` in one of the `examples` folders, and press F5.
+Then File > Open Project, pick `kickstudio.json` in one of the samples' folders, such as `examples/kick-assembler/sample-game`, and press F5.
 
 To build and run from source, you need the [.NET 10 SDK](https://dotnet.microsoft.com/download):
 

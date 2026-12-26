@@ -23,7 +23,7 @@ public sealed class ExampleProjectTests : IDisposable
     [InlineData("sprite-swarm", new[] { "swarm_show", "BALL_BALL_POINTER", "SUBTUNE_TITLE" })]
     public void ExampleExportsItsAssets(string name, string[] names)
     {
-        var source = Path.Combine(FindExamples(), name);
+        var source = FindExample(name);
         Copy(source, _dir);
         var project = KickProject.Load(_dir);
 
@@ -47,7 +47,7 @@ public sealed class ExampleProjectTests : IDisposable
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir != null; dir = dir.Parent)
         {
             var examples = Path.Combine(dir.FullName, "examples");
-            if (Directory.Exists(Path.Combine(examples, "sample-game")))
+            if (Directory.Exists(Path.Combine(examples, "kick-assembler")))
             {
                 return examples;
             }
@@ -55,6 +55,10 @@ public sealed class ExampleProjectTests : IDisposable
 
         throw new DirectoryNotFoundException("examples/ not found above " + AppContext.BaseDirectory);
     }
+
+    /// <summary>The folder of a sample project. The samples are in one folder for each language.</summary>
+    internal static string FindExample(string name) =>
+        Directory.GetDirectories(FindExamples()).Select(language => Path.Combine(language, name)).Single(Directory.Exists);
 
     internal static void Copy(string from, string to)
     {

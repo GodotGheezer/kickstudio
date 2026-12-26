@@ -36,7 +36,7 @@ CI runs `dotnet build -c Release` and `dotnet test -c Release` on Windows and Li
 - `src/KickStudio.App`: the Avalonia app: windows, editors and canvases.
 - `src/KickStudio.App/Help`: the user help, one Markdown page per feature. It's shown in the app with F1 and reads on GitHub too.
 - `docs/design.md`: the design and roadmap. `docs/formats.md`: the JSON file formats.
-- `examples`: the sample projects. The tests build them, so keep them working.
+- `examples`: the sample projects, in one folder for each language. The tests build them, so keep them working.
 
 ## Pull requests
 

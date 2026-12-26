@@ -1,0 +1,67 @@
+' The caves. Each is a map, and its tiles say where everything is, so a cave has no lines of its own in the program.
+CONST PAD = 1, DEPOT = 2, STAND = 3                             ' tile numbers
+CONST GATE_OFF = 4, GATE_SOON = 5, GATE_ON = 6
+CONST LEFT_EDGE = 24, TOP_EDGE = 58                             ' where a sprite covers the first pixel of the map
+CONST LAST_CRATE = 2, LAST_GATE = 15
+CONST WAITS = 0, HANGS = 1, HOME = 2                            ' what a crate does
+
+DIM CRATES AS BYTE, FOUND AS BYTE
+DIM STATE(LAST_CRATE) AS BYTE, CRATE_X(LAST_CRATE) AS WORD, CRATE_Y(LAST_CRATE) AS BYTE
+DIM GATES AS BYTE, G AS BYTE, PHASE AS BYTE, NEW_TILE AS BYTE
+DIM GATE_COLUMN(LAST_GATE) AS BYTE, GATE_ROW(LAST_GATE) AS BYTE
+DIM HOME_X AS WORD, HOME_Y AS BYTE, DEPOT_X AS WORD, DEPOT_Y AS BYTE
+
+' Draws a cave and looks through its tiles for the pads, the crates and the gates.
+open_cave:
+  SPRITE OFF
+  ON CAVE GOSUB draw_1, draw_2, draw_3, draw_4
+  FOUND = 0 : GATES = 0 : G = 0 : HOME_X = 0 : DEPOT_X = 0
+  FOR ROW = 1 TO 23 STEP 2
+    FOR COLUMN = 0 TO 38 STEP 2
+      F = TILE(COLUMN, ROW)
+      IF F >= PAD AND F <= GATE_ON THEN GOSUB note_tile
+    NEXT
+  NEXT
+  CRATES = FOUND
+  RETURN
+
+draw_1: DRAW CAVE1, 1 : RETURN
+draw_2: DRAW CAVE2, 1 : RETURN
+draw_3: DRAW CAVE3, 1 : RETURN
+draw_4: DRAW CAVE4, 1 : RETURN
+
+note_tile:
+  IF F = STAND THEN
+    IF FOUND > LAST_CRATE THEN RETURN
+    STATE(FOUND) = WAITS
+    CRATE_X(FOUND) = COLUMN * 8 - 4
+    CRATE_Y(FOUND) = (ROW - 1) * 8 - CRATE_HEIGHT
+    FOUND = FOUND + 1
+  ELSE IF F >= GATE_OFF THEN                               ' it stays as it was in the last game
+    IF GATES > LAST_GATE THEN RETURN
+    GATE_COLUMN(GATES) = COLUMN : GATE_ROW(GATES) = ROW
+    GATES = GATES + 1
+  ELSE IF F = PAD THEN
+    IF HOME_X = 0 THEN HOME_X = COLUMN * 8 + 4 : HOME_Y = (ROW - 1) * 8 - SHIP_HEIGHT
+  ELSE
+    IF DEPOT_X = 0 THEN DEPOT_X = COLUMN * 8 - 4 : DEPOT_Y = (ROW - 1) * 8 - CRATE_HEIGHT
+  END IF
+  RETURN
+
+' Gates go on and off in turns, those in odd columns of tiles half a round after the others. A gate that is about to go on
+' shows a dark beam first. Each frame takes care of one tile.
+run_gates:
+  IF GATES = 0 THEN RETURN
+  G = G + 1
+  IF G >= GATES THEN G = 0
+  PHASE = T
+  IF GATE_COLUMN(G) AND 2 THEN PHASE = T + 128
+  IF PHASE < 112 THEN
+    NEW_TILE = GATE_OFF
+  ELSE IF PHASE < 152 THEN
+    NEW_TILE = GATE_SOON
+  ELSE
+    NEW_TILE = GATE_ON
+  END IF
+  IF TILE(GATE_COLUMN(G), GATE_ROW(G)) <> NEW_TILE THEN TILE(GATE_COLUMN(G), GATE_ROW(G)) = NEW_TILE
+  RETURN

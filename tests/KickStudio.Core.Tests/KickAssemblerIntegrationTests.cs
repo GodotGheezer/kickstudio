@@ -47,11 +47,12 @@ public sealed class KickAssemblerIntegrationTests : IDisposable
     [InlineData("helix")]
     [InlineData("coin-hills")]
     [InlineData("lighthouse")]
+    [InlineData("moon-cargo")]
     public async Task ExampleProjectsBuild(string name)
     {
         Assert.SkipWhen(Jar is null || Java is null, "Set KICKASS_JAR (and have Java installed) to run Kick Assembler integration tests.");
         var dir = Path.Combine(_dir, name);
-        ExampleProjectTests.Copy(Path.Combine(ExampleProjectTests.FindExamples(), name), dir);
+        ExampleProjectTests.Copy(ExampleProjectTests.FindExample(name), dir);
         var project = KickProject.Load(dir);
 
         var result = await project.Language.CreateBuilder(new KickAssemblerRunner(Java!, Jar!)).BuildAsync(project, cancellationToken: TestContext.Current.CancellationToken);

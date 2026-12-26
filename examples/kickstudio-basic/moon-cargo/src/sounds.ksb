@@ -1,0 +1,17 @@
+' The sounds that last. The rest of the program only says what the ship does, and this file turns it into sound.
+' SOUND ... ON for a sound that is on already changes nothing, so this can run in every frame. The engine, the crane and
+' the alarm each have a voice. The pump shares the crane's, because the ship never does both at once.
+run_sounds:
+  IF BURNS_UP OR BURNS_LEFT OR BURNS_RIGHT THEN SOUND ENGINE ON ELSE SOUND ENGINE OFF
+  IF WINDS THEN SOUND WINCH ON ELSE SOUND WINCH OFF
+  IF FILLS THEN SOUND PUMP ON ELSE SOUND PUMP OFF
+  IF FUEL < LOW_FUEL AND LANDED = 0 THEN SOUND ALARM ON ELSE SOUND ALARM OFF
+  RETURN
+
+' Held sounds go on until the program lets go of them, so it does that at the end of each scene.
+quiet:
+  SOUND ENGINE OFF
+  SOUND WINCH OFF
+  SOUND PUMP OFF
+  SOUND ALARM OFF
+  RETURN

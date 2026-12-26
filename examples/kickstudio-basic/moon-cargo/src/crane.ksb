@@ -1,0 +1,91 @@
+' The crane under the ship, and the crates. The hook goes down while the button is held, and comes back up after that.
+CONST LONGEST = 34, SHORT = 2             ' how far the rope goes out, and how much of it a crate needs
+CONST HOOK_AT = 16                        ' the hook's place below the top of the ship
+CONST CRATE_HEIGHT = 12, LOAD_HEIGHT = 16 ' a crate alone, and with the hook above it
+CONST NOTHING = 255
+
+DIM ROPE AS BYTE, CARGO AS BYTE, WINDS AS BYTE, TIRED AS BYTE, SAFE AS BYTE, C AS BYTE
+
+new_crane:
+  ROPE = 0 : CARGO = NOTHING : WINDS = 0 : TIRED = 0
+  RETURN
+
+draw_crane:
+  IF CARGO <> NOTHING THEN
+    SPRITE 2, THINGS.LOADED, X + LEFT_EDGE, Y + TOP_EDGE + HOOK_AT + ROPE
+  ELSE IF ROPE > 0 THEN
+    SPRITE 2, THINGS.HOOK, X + LEFT_EDGE, Y + TOP_EDGE + HOOK_AT + ROPE
+  ELSE
+    SPRITE 2 OFF
+  END IF
+  ' Two pieces of rope hang behind the ship, one above the other. The second comes out when the first isn't enough.
+  IF ROPE > 2 THEN SPRITE 3, THINGS.ROPE, X + LEFT_EDGE, Y + TOP_EDGE + HOOK_AT + ROPE - 21 ELSE SPRITE 3 OFF
+  IF ROPE > 17 THEN SPRITE 4, THINGS.ROPE, X + LEFT_EDGE, Y + TOP_EDGE + HOOK_AT + ROPE - 37 ELSE SPRITE 4 OFF
+  FOR C = 0 TO LAST_CRATE
+    IF C >= FOUND OR STATE(C) = HANGS THEN
+      SPRITE C + 5 OFF
+    ELSE
+      SPRITE C + 5, THINGS.CRATE, CRATE_X(C) + LEFT_EDGE, CRATE_Y(C) + TOP_EDGE
+    END IF
+  NEXT
+  RETURN
+
+move_crane:
+  WINDS = 0
+  IF LANDED OR CRASHED THEN
+    IF CARGO = NOTHING THEN ROPE = 0
+    RETURN
+  END IF
+
+  ' After the crane has caught or lost a crate, it comes up until the button is pressed again.
+  IF NOT JOY(2, FIRE) THEN TIRED = 0
+  IF JOY(2, FIRE) AND TIRED = 0 AND FUEL > 0 THEN
+    IF ROPE < LONGEST THEN ROPE = ROPE + 1 : WINDS = 1
+  ELSE IF CARGO <> NOTHING THEN
+    IF ROPE > SHORT THEN ROPE = ROPE - 1 : WINDS = 1
+  ELSE IF ROPE > 0 THEN
+    ROPE = ROPE - 1 : WINDS = 1
+  END IF
+
+  IF CARGO <> NOTHING THEN GOTO watch_load
+  IF ROPE = 0 OR TIRED THEN RETURN
+  FOR C = 0 TO LAST_CRATE
+    IF C < FOUND THEN
+      IF STATE(C) = WAITS THEN
+        IF HIT(2, C + 5) THEN GOTO catch_crate
+      END IF
+    END IF
+  NEXT
+  RETURN
+
+catch_crate:
+  CARGO = C : STATE(C) = HANGS
+  ' Shorten the rope so that the crate still stands where it stood, and not in the rock.
+  IF CRATE_Y(C) > Y + HOOK_AT + SHORT + 5 THEN ROPE = CRATE_Y(C) - Y - HOOK_AT - 5 ELSE ROPE = SHORT
+  TIRED = 1 : SAFE = 3
+  SOUND GRAB
+  RETURN
+
+' The crate is home when it touches the depot. Any other touch knocks it off the hook, and it is back where it was.
+watch_load:
+  ROW = (Y + HOOK_AT + ROPE + LOAD_HEIGHT) / 8 + 1
+  IF TILE((X + 12) / 8, ROW) = DEPOT THEN GOTO deliver
+  IF SAFE > 0 THEN SAFE = SAFE - 1 : RETURN
+  IF HITBG(2) = 0 THEN RETURN
+  SOUND LOST
+
+lose_crate:
+  IF CARGO = NOTHING THEN RETURN
+  STATE(CARGO) = WAITS
+  CARGO = NOTHING : TIRED = 1
+  RETURN
+
+deliver:
+  STATE(CARGO) = HOME
+  CRATES = CRATES - 1
+  CRATE_X(CARGO) = DEPOT_X + CRATES * 16 : CRATE_Y(CARGO) = DEPOT_Y
+  CARGO = NOTHING : TIRED = 1
+  SCORE = SCORE + 100
+  NEWS = 1
+  SOUND DELIVER
+  RETURN

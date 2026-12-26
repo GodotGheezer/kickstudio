@@ -21,7 +21,7 @@ public sealed partial class KsbHelpTests : IDisposable
     public void ExamplesHaveNoMistakes(int number)
     {
         var project = KickProject.Create(_dir, "help", ProjectLanguage.KickStudioBasic);
-        ExampleProjectTests.Copy(Path.Combine(ExampleProjectTests.FindExamples(), "alien-dodge", "assets"), Path.Combine(_dir, "assets"));
+        ExampleProjectTests.Copy(Path.Combine(ExampleProjectTests.FindExample("alien-dodge"), "assets"), Path.Combine(_dir, "assets"));
         project.Manifest.Target.Format = OutputFormat.Crt;
         project.Manifest.Target.Cartridge = CartridgeType.EasyFlash;
 

@@ -15,4 +15,4 @@ The program is `src/main.ksb`. KickStudio turns it into machine code, so it runs
 | `assets/music.song.json` | Tracker | `MUSIC TITLE`, `MUSIC GAME`, `MUSIC GAMEOVER` |
 | `assets/effects.sound.json` | Sound effects | `SOUND LEVELUP`, `SOUND DEATH` |
 
-The assets come from Nebula Guard, the sample in `examples/sample-game`. Runs on PAL and NTSC.
+The assets come from Nebula Guard, the sample in `examples/kick-assembler/sample-game`. Runs on PAL and NTSC.

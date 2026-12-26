@@ -1,0 +1,30 @@
+' The row at the top. The fuel bar has 8 characters, and each of them can be filled in 8 steps.
+CONST BAR = 32                            ' the column where it begins
+CONST BAR_CHARACTER = 64                  ' the empty one in the charset. The 8 behind it have more and more fuel
+CONST WHITE = 1, RED = 2
+
+show_status:
+  PRINT AT 0, 0; "CAVE"; CAVE; " CRATES"; CRATES; "  SHIPS"; SHIPS; " ";
+  PRINT AT 27, 0; "FUEL ";
+  FOR I = 0 TO 7
+    GOSUB show_bar
+  NEXT
+  IF CRATES = 0 THEN PRINT AT 7, 0; "FLY HOME ";
+  RETURN
+
+' Printing takes a while, so this shows the number of crates only when it has changed, and one character of the bar per frame.
+show_news:
+  I = T AND 7
+  GOSUB show_bar
+  IF NEWS = 0 THEN RETURN
+  NEWS = 0
+  IF CRATES > 0 THEN PRINT AT 14, 0; CRATES; ELSE PRINT AT 7, 0; "FLY HOME ";
+  RETURN
+
+show_bar:
+  LEVEL = FUEL / 16
+  IF LEVEL > I * 8 THEN LEVEL = LEVEL - I * 8 ELSE LEVEL = 0
+  IF LEVEL > 8 THEN LEVEL = 8
+  POKE SCREEN + BAR + I, BAR_CHARACTER + LEVEL
+  IF FUEL < LOW_FUEL THEN POKE COLORS + BAR + I, RED ELSE POKE COLORS + BAR + I, WHITE
+  RETURN

@@ -17,8 +17,10 @@ What you need
   Tools > Settings. Java is included (the jre folder).
 - VICE: KickStudio finds an installed VICE, or downloads it from Tools > Settings.
 
-Start with the samples: File > Open Project, then pick kickstudio.json in examples\sample-game,
-examples\scroll-sample or examples\sprite-swarm, and press F5. Press F1 for help.
+Start with the samples: File > Open Project, pick kickstudio.json in one of the folders below, and
+press F5. Press F1 for help.
+- examples\kick-assembler: sample-game, scroll-sample, sprite-swarm
+- examples\kickstudio-basic: alien-dodge, coin-hills, helix, lighthouse, moon-cargo
 
 Reporting a problem: Help > About KickStudio > Copy Version, and include it with what you did,
 what you expected and what happened. If KickStudio crashed, attach crash.log from the folder

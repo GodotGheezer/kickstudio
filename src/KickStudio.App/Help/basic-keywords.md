@@ -494,6 +494,8 @@ IF FLAGS((X - 24) / 8, (Y - 50) / 8) AND WALL THEN BORDER 2
 
 A sprite's place counts from 24 and 50, so `X` and `Y` lose those first.
 
+On a map that doesn't scroll, `FLAGS` goes by the character at the place. Tiles that share a character, such as an empty one, then also share their flags. Give a tile with flags characters of its own, or ask for its number with `TILE`, which is always exact.
+
 ## Sprites
 
 ### SPRITE
@@ -625,6 +627,8 @@ move_player:
 - A file can include others. Each file is in the program once: another `INCLUDE` of the same file does nothing, so every file can include what it needs.
 - KickStudio looks in the folder of the file with the `INCLUDE`, then in the project folder and the library folders of **Build > Project Options**. A name can have a folder, such as `"lib/enemies.ksb"`.
 - For Kick Assembler source, use `#import "file.asm"` in an `ASM` block.
+
+`examples/kickstudio-basic/moon-cargo` is a game in six files.
 
 ## Notes in the program
 

@@ -21,7 +21,7 @@ public sealed class KsbScrollTests : IDisposable
         _project = KickProject.Create(_dir, "scroller", ProjectLanguage.KickStudioBasic);
         foreach (var file in new[] { "font.charset.json", "sprites.sprites.json", "playfield.map.json", "title.bitmap.json", "music.song.json" })
         {
-            File.Copy(Path.Combine(ExampleProjectTests.FindExamples(), "alien-dodge", "assets", file), Path.Combine(_dir, "assets", file));
+            File.Copy(Path.Combine(ExampleProjectTests.FindExample("alien-dodge"), "assets", file), Path.Combine(_dir, "assets", file));
         }
     }
 
