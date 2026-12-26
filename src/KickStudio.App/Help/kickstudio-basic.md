@@ -161,7 +161,7 @@ next_level:
 
 - The file is on the drive that the program came from, or on drive 8. It has the name of the program with `.SAV` behind it.
 - A save first goes to a file that ends in `.NEW`, and only takes the place of the one before when all of it is there. So nothing is lost when the disk is full or the C64 is switched off in between. The disk needs room for two saves.
-- With a 1541, saving takes about 5 seconds, or 15 for 4,000 bytes. Loading takes less than a second, or 9 for 4,000 bytes. The program waits meanwhile. The music goes on, but not evenly.
+- With a 1541, saving takes about 5 seconds, or 15 for 4,000 bytes. Loading takes less than a second, or 9 for 4,000 bytes. The program waits meanwhile, and the music goes on.
 - All sprites are hidden while the drive works, and come back after it.
 - `CLOSE` your own files on that drive first. Its command channel closes them all.
 - A full build makes a new D64, so saves from the game before are gone after it.
@@ -385,7 +385,7 @@ MUSIC WOLF_SONG.MAIN
 
 - Parts need an output type to load from: **D64**, or **CRT** with the type **Magic Desk** or **EasyFlash**. KickStudio puts the files there by itself. A cartridge loads a part in less than a second, and a real disk drive needs about 25 seconds for 10 KB.
 - What two parts need, such as the sprites of the hero, stays out of both and is then always in memory. A charset goes with the maps and screens that use it.
-- Loading a part hides all sprites, and stops the music if there are songs in parts. A map stops scrolling until the next `DRAW`. A picture or map from the part before breaks up on the screen, so `SHOW` something that is always in memory first.
+- Loading a part hides all sprites. The music goes on, unless there are songs in parts: then it stops. A map stops scrolling until the next `DRAW`. A picture or map from the part before breaks up on the screen, so `SHOW` something that is always in memory first.
 - Songs can be in parts when the project has at least two. A sprite sheet, map or song with an address of its own can't.
 - Bitmaps in different parts can have the same address, such as $e000. See [Memory](#memory).
 - Sound effects, `DATA` and functions made with `DEF FN` always stay in memory. So does your code, unless you put it in a part too.

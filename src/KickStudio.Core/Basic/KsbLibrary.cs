@@ -41,7 +41,7 @@ internal static class KsbLibrary
                 """));
         }
 
-        foreach (var part in new[] { Numbers, Texts, Keyboard, Files })
+        foreach (var part in new[] { Numbers, Texts, Keyboard, Files, KsbDrive.Routines })
         {
             foreach (var (name, needs, code) in part)
             {
@@ -1251,12 +1251,11 @@ internal static class KsbLibrary
                     jmp rt_file_error
             !:      rts
             """),
-        ("rt_load", ["rt_file_error", "rt_file_set"], """
+        ("rt_load", ["rt_file_error", "rt_file_set", KsbDrive.Load], """
             // Loads a file to the address it has inside.
             rt_load:
                     jsr rt_file_set
-                    lda #0
-                    jsr KERNAL_LOAD
+                    jsr rt_drive_load
                     bcc !+
                     jmp rt_file_error
             !:      jsr KERNAL_READST

@@ -242,8 +242,7 @@ internal sealed class KsbParts
                     ldx rt_part_drive
                     ldy #1
                     jsr KERNAL_SETLFS
-                    lda #0
-                    jsr KERNAL_LOAD
+                    jsr rt_drive_load
                     bcs !error+
                     jsr KERNAL_READST
                     and #$bf

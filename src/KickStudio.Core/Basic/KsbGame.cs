@@ -220,6 +220,31 @@ internal sealed class KsbGame
         return Clean(sb);
     }
 
+    // The disk drive can hold up an interrupt near the end of the picture for so long that the line of the next one, which begins
+    // a frame, is over too. Without the check, that one would only come a frame later, and the music would miss a beat.
+    private const string NextLine = """
+                lda rt_between
+                beq !frame+
+                lda VIC_CONTROL1
+                bmi !+
+                lda VIC_RASTER
+                cmp rt_line             // before the line that this was for: the next picture has begun
+                bcc !late+
+        !:      jsr rt_next_line
+                lda rt_between
+                bne !exit+
+                lda VIC_CONTROL1
+                bmi !late+
+                lda VIC_RASTER
+                cmp #$fd
+                bcs !late+
+                cmp #$08
+                bcc !late+
+        !exit:  jmp rt_interrupt_exit
+        !late:  asl VIC_IRQ_STATUS
+        !frame:
+        """;
+
     /// <summary>The interrupt and the routines of the game commands in use.</summary>
     public string Routines()
     {
@@ -231,7 +256,7 @@ internal sealed class KsbGame
                 // Runs once a frame, below the text.
                 rt_frame_interrupt:
                         asl VIC_IRQ_STATUS
-                {(HasLines ? "        lda rt_between\n        beq !+\n        jsr rt_next_line\n        jmp rt_interrupt_exit\n!:" : Scroll ? "        lda rt_split\n        beq !+\n        jmp rt_scroll_split\n!:" : "")}
+                {(HasLines ? NextLine : Scroll ? "        lda rt_split\n        beq !+\n        jmp rt_scroll_split\n!:" : "")}
                         inc rt_frame
                 {(Rasters.Any ? KsbRasters.NewFrame(Rasters.Count) : "")}
                 """);
