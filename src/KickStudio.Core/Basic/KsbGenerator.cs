@@ -4,7 +4,7 @@ using KickStudio.Core.Assets;
 namespace KickStudio.Core.Basic;
 
 /// <summary>Turns <see cref="KsbValue"/>s into 6502 code: a byte ends up in A, 16 bits in A (low) and X (high).</summary>
-internal sealed class KsbGenerator(KsbCode code, KsbRuntime runtime)
+internal sealed partial class KsbGenerator(KsbCode code, KsbRuntime runtime)
 {
     private static readonly Dictionary<int, string> HardwareNames = HardwareSource.All
         .Where(l => l.Address >= 0xd000)
@@ -34,7 +34,7 @@ internal sealed class KsbGenerator(KsbCode code, KsbRuntime runtime)
 
     // ----- Operands -----
 
-    private static bool IsSimple(KsbValue value) => value is KsbConstantValue or KsbVariableValue
+    private static bool IsSimple(KsbValue value) => value is KsbConstantValue or KsbVariableValue { Variable.IsWhole: true }
         || (value is KsbItemValue { Variable: { Count: <= 256 } v } item && (item.Index is KsbConstantValue || IsByteVariable(item.Index)) && (v.IsByte || v.IsSplit));
 
     private static bool IsByteVariable(KsbValue value) => value is KsbVariableValue { Variable.IsByte: true };
@@ -127,7 +127,7 @@ internal sealed class KsbGenerator(KsbCode code, KsbRuntime runtime)
             return;
         }
 
-        var mark = _temporaries;
+        var mark = (_temporaries, _numbers, _texts);
         switch (value)
         {
             case KsbPeekValue peek:
@@ -171,7 +171,7 @@ internal sealed class KsbGenerator(KsbCode code, KsbRuntime runtime)
                 break;
         }
 
-        _temporaries = mark;
+        (_temporaries, _numbers, _texts) = mark;
     }
 
     /// <summary>Puts a value in A (low) and X (high).</summary>
@@ -190,9 +190,9 @@ internal sealed class KsbGenerator(KsbCode code, KsbRuntime runtime)
         }
         else
         {
-            var mark = _temporaries;
+            var mark = (_temporaries, _numbers, _texts);
             WorkOutWord(value);
-            _temporaries = mark;
+            (_temporaries, _numbers, _texts) = mark;
         }
     }
 
@@ -209,7 +209,12 @@ internal sealed class KsbGenerator(KsbCode code, KsbRuntime runtime)
             case KsbFunctionValue f:
                 Function(f);
                 break;
+            case KsbToWhole whole:
+                Number(whole.Operand);
+                code.Add($"jsr {runtime.Use("rt_num_whole")}");
+                break;
             case KsbBitsValue:
+            case KsbTestValue:
             case KsbOperationValue { IsComparison: true }:
             case KsbOperationValue { IsTruth: true } o when !o.ReadsMemory:
                 var no = NewLabel("no");
@@ -523,7 +528,7 @@ internal sealed class KsbGenerator(KsbCode code, KsbRuntime runtime)
     /// <summary>Puts a byte in Y.</summary>
     private void Index(KsbValue index)
     {
-        if (index is KsbConstantValue or KsbVariableValue)
+        if (index is KsbConstantValue or KsbVariableValue { Variable.IsWhole: true })
         {
             code.Add($"ldy {Direct(index).Low}");
         }
@@ -536,7 +541,7 @@ internal sealed class KsbGenerator(KsbCode code, KsbRuntime runtime)
 
     public void Poke(KsbValue address, KsbValue value)
     {
-        var mark = _temporaries;
+        var mark = (_temporaries, _numbers, _texts);
         if (address is KsbConstantValue c)
         {
             Byte(value);
@@ -563,7 +568,7 @@ internal sealed class KsbGenerator(KsbCode code, KsbRuntime runtime)
             code.Add($"lda {operand.Low}", "ldy #0", "sta (rt_ptr), y");
         }
 
-        _temporaries = mark;
+        (_temporaries, _numbers, _texts) = mark;
     }
 
     /// <summary>Loads an array item whose index has to be worked out first. A WORD ends up in A and X.</summary>
@@ -594,31 +599,68 @@ internal sealed class KsbGenerator(KsbCode code, KsbRuntime runtime)
         code.Add("ldy #1", "lda (rt_ptr), y", "tax", "dey", "lda (rt_ptr), y");
     }
 
-    /// <summary>Puts the address of an item of a long array in rt_ptr.</summary>
-    private void ItemAddress(KsbItemValue item)
+    /// <summary>Puts the address of an array item in rt_ptr.</summary>
+    /// <param name="item">The item.</param>
+    /// <param name="index">Where its index is when that has been worked out already.</param>
+    private void ItemAddress(KsbItemValue item, Operand? index = null)
     {
         var label = item.Variable.Label;
-        Word(item.Index);
-        if (!item.Variable.IsByte)
+        if (index is { } known)
         {
-            code.Add("stx rt_t", "asl", "rol rt_t", "ldx rt_t");
+            Set(known);
+            code.Add($"lda {known.Low}", $"ldx {known.High}");
+        }
+        else
+        {
+            Word(item.Index);
+        }
+
+        switch (item.Variable.ItemSize)
+        {
+            case 2:
+                code.Add("stx rt_t", "asl", "rol rt_t", "ldx rt_t");
+                break;
+            case 3:
+                code.Add($"jsr {runtime.Use("rt_times_3")}");
+                break;
+            case 5:
+                code.Add($"jsr {runtime.Use("rt_times_5")}");
+                break;
         }
 
         code.Add("clc", $"adc #<{label}", "sta rt_ptr", "txa", $"adc #>{label}", "sta rt_ptr + 1");
     }
 
-    /// <summary>Stores a value in a variable or an array item. A value of null means what is in A and X.</summary>
-    public void Store(KsbValue target, KsbValue? value)
+    /// <summary>Stores a value in a variable or an array item of the same kind.</summary>
+    public void Store(KsbValue target, KsbValue value)
     {
-        var mark = _temporaries;
+        var mark = (_temporaries, _numbers, _texts);
         var v = target is KsbItemValue i ? i.Variable : ((KsbVariableValue)target).Variable;
-        if (value is not null && IsSimple(target) && StepByOne(target, v, value))
+        if (v.IsText)
         {
-            return;
+            StoreText(target, value);
+        }
+        else if (v.IsDecimal)
+        {
+            StoreNumber(target, value);
+        }
+        else
+        {
+            StoreWhole(target, v, value);
         }
 
+        (_temporaries, _numbers, _texts) = mark;
+    }
+
+    private void StoreWhole(KsbValue target, KsbVariable v, KsbValue value)
+    {
         if (IsSimple(target))
         {
+            if (StepByOne(target, v, value))
+            {
+                return;
+            }
+
             var place = Direct(target);
             if (value is KsbConstantValue c && !v.IsByte && (c.Value & 0xff) == (c.Value >> 8 & 0xff))
             {
@@ -643,64 +685,36 @@ internal sealed class KsbGenerator(KsbCode code, KsbRuntime runtime)
         if (v.Count <= 256)
         {
             var index = Reserve();
-            if (value is null)
-            {
-                var kept = Reserve();
-                code.Add($"sta {kept}", $"stx {kept} + 1");
-                Byte(item.Index);
-                code.Add("tay", $"lda {kept}", $"ldx {kept} + 1");
-            }
-            else
-            {
-                Byte(item.Index);
-                code.Add($"sta {index}");
-                Load(value, v);
-                code.Add($"ldy {index}");
-            }
-
+            Byte(item.Index);
+            code.Add($"sta {index}");
+            Load(value, v);
+            code.Add($"ldy {index}");
             var (low, high) = ItemLabels(v);
             code.Add($"sta {low}, y");
             if (high is not null)
             {
                 code.Add("txa", $"sta {high}, y");
             }
-        }
-        else
-        {
-            Operand operand;
-            if (value is null)
-            {
-                var kept = Reserve();
-                code.Add($"sta {kept}", $"stx {kept} + 1");
-                operand = new Operand(kept, kept + " + 1");
-            }
-            else
-            {
-                operand = v.IsByte ? PrepareByte(value) : Prepare(value);
-            }
 
-            ItemAddress(item);
-            Set(operand);
-            if (v.IsByte)
-            {
-                code.Add($"lda {operand.Low}", "ldy #0", "sta (rt_ptr), y");
-            }
-            else
-            {
-                code.Add($"ldx {operand.High}", $"lda {operand.Low}", "ldy #0", "sta (rt_ptr), y", "iny", "txa", "sta (rt_ptr), y");
-            }
-        }
-
-        _temporaries = mark;
-    }
-
-    private void Load(KsbValue? value, KsbVariable v)
-    {
-        if (value is null)
-        {
             return;
         }
 
+        var operand = v.IsByte ? PrepareByte(value) : Prepare(value);
+        ItemAddress(item);
+        Set(operand);
+        if (v.IsByte)
+        {
+            code.Add($"lda {operand.Low}", "ldy #0", "sta (rt_ptr), y");
+        }
+        else
+        {
+            // LDX has a form with Y as the index, and so has LDA.
+            code.Add($"ldx {operand.High}", $"lda {operand.Low}", "ldy #0", "sta (rt_ptr), y", "iny", "txa", "sta (rt_ptr), y");
+        }
+    }
+
+    private void Load(KsbValue value, KsbVariable v)
+    {
         if (v.IsByte)
         {
             Byte(value);
@@ -748,7 +762,7 @@ internal sealed class KsbGenerator(KsbCode code, KsbRuntime runtime)
     /// <summary>Goes to a label when a condition is true, or when it is false.</summary>
     public void Branch(KsbValue condition, bool when, string label)
     {
-        var mark = _temporaries;
+        var mark = (_temporaries, _numbers, _texts);
         switch (condition)
         {
             case KsbConstantValue c:
@@ -784,6 +798,30 @@ internal sealed class KsbGenerator(KsbCode code, KsbRuntime runtime)
                 bits.Load(this);
                 code.Branch(bits.TrueWhenZero == when ? "beq" : "bne", label);
                 break;
+            case KsbTestValue test:
+                test.Load(this);
+                code.Branch((test.Operator, when) switch
+                {
+                    (KsbOperator.Equal, true) or (KsbOperator.NotEqual, false) => "beq",
+                    (KsbOperator.Equal, false) or (KsbOperator.NotEqual, true) => "bne",
+                    (KsbOperator.Less, true) or (KsbOperator.GreaterOrEqual, false) => "bmi",
+                    _ => "bpl",
+                }, label);
+                break;
+            case { Kind: KsbKind.Decimal }:
+                // The first byte of a decimal number is only zero for zero.
+                if (NumberPlace(condition) is { } place)
+                {
+                    code.Add($"lda {place}");
+                }
+                else
+                {
+                    Number(condition);
+                    code.Add("lda FAC_EXPONENT");
+                }
+
+                code.Branch(when ? "bne" : "beq", label);
+                break;
             default:
                 if (condition.FitsByte)
                 {
@@ -803,7 +841,7 @@ internal sealed class KsbGenerator(KsbCode code, KsbRuntime runtime)
                 break;
         }
 
-        _temporaries = mark;
+        (_temporaries, _numbers, _texts) = mark;
     }
 
     /// <summary>Whether loading the value ends with an instruction that sets the zero flag from A.</summary>
@@ -911,7 +949,7 @@ internal sealed class KsbGenerator(KsbCode code, KsbRuntime runtime)
     /// <param name="values">The numbers, with where the low byte goes, and the high byte if it counts.</param>
     public void Pass(params IReadOnlyList<(KsbValue Value, string Low, string? High)> values)
     {
-        var mark = _temporaries;
+        var mark = (_temporaries, _numbers, _texts);
         var operands = values.Select(v => v.High is null ? PrepareByte(v.Value) : Prepare(v.Value)).ToList();
         for (var i = 0; i < operands.Count; i++)
         {
@@ -923,7 +961,7 @@ internal sealed class KsbGenerator(KsbCode code, KsbRuntime runtime)
             }
         }
 
-        _temporaries = mark;
+        (_temporaries, _numbers, _texts) = mark;
     }
 
     public void Add(params ReadOnlySpan<string> instructions) => code.Add(instructions);

@@ -41,8 +41,8 @@ public static class KsbGrammar
                 Match("storage.type.ksb", Words(KsbParser.TypeWords)),
                 Match("keyword.operator.word.ksb", Words(KsbParser.OperatorWords)),
                 Match("support.function.ksb", Words(functions)),
-                Match("constant.numeric.ksb", @"\$[0-9A-Fa-f]+\b|(?<![\w])%[01]+\b|\b\d+\b"),
-                Match("keyword.operator.ksb", @"[-+*/^<>=↑?]"),
+                Match("constant.numeric.ksb", @"\$[0-9A-Fa-f]+\b|(?<![\w])%[01]+\b|(?<!\w)(?:\d+\.?\d*|\.\d+)(?:[Ee][+-]?\d+)?(?!\w)|π"),
+                Match("keyword.operator.ksb", @"[-+*/^<>=↑?#]"),
                 Match("variable.other.ksb", @"\b[A-Za-z_]\w*[%$]?"),
             },
         }.ToJsonString();

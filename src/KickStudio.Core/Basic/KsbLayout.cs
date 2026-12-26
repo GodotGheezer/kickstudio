@@ -13,10 +13,11 @@ namespace KickStudio.Core.Basic;
 /// <param name="program">The program, and about how big it is.</param>
 /// <param name="routines">Its routines, texts and tables, and about how big they are.</param>
 /// <param name="variables">The variables.</param>
-internal sealed class KsbLayout(IReadOnlyList<KsbInclude> includes, KsbCode start, (KsbCode Code, int Size) program, (KsbCode Code, int Size) routines, KsbCode variables)
+/// <param name="hasText">True when texts go behind the variables, which then get as much memory as there is.</param>
+internal sealed class KsbLayout(IReadOnlyList<KsbInclude> includes, KsbCode start, (KsbCode Code, int Size) program, (KsbCode Code, int Size) routines, KsbCode variables, bool hasText)
 {
     /// <summary>Where the code starts: behind the BASIC line that runs it.</summary>
-    private const int CodeStart = 0x0810;
+    public const int CodeStart = 0x0810;
 
     private const int VideoStart = 0x2000;
 
@@ -84,7 +85,7 @@ internal sealed class KsbLayout(IReadOnlyList<KsbInclude> includes, KsbCode star
             output.Source($"* = max(max(*, end_before_bitmaps), {KsbGenerator.Hex(reserved.Max(r => r.End) + 1)}) \"After the assets\"");
         }
 
-        if (includes.Count > 0 && variables.EstimatedSize <= HighMemorySize)
+        if (includes.Count > 0 && !hasText && variables.EstimatedSize <= HighMemorySize)
         {
             output.Source(string.Create(CultureInfo.InvariantCulture, $$"""
                 .if (* < {{KsbGenerator.Hex(HighMemory)}}) {

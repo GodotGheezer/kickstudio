@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 
 namespace KickStudio.Core.Basic;
 
@@ -12,13 +13,13 @@ internal enum KsbTokenKind
 }
 
 /// <summary>One token of a KickStudio BASIC line. Words and symbols are in upper case; columns are 1-based.</summary>
-internal readonly record struct KsbToken(KsbTokenKind Kind, string Text, int Column, int EndColumn, long Value = 0, byte[]? Bytes = null)
+internal readonly record struct KsbToken(KsbTokenKind Kind, string Text, int Column, int EndColumn, double Value = 0, byte[]? Bytes = null, bool IsDecimal = false)
 {
     public bool Is(string text) => Kind is KsbTokenKind.Word or KsbTokenKind.Symbol && Text == text;
 }
 
 /// <summary>Splits a KickStudio BASIC line into tokens. Comments are left out.</summary>
-internal static class KsbLexer
+internal static partial class KsbLexer
 {
     private static readonly string[] TwoCharacterSymbols = ["<=", ">=", "<>", "=<", "=>", "><"];
 
@@ -66,22 +67,29 @@ internal static class KsbLexer
                     break;
                 }
 
+                var begins = tokens.Count == 0 || tokens[^1].Is(":") || tokens[^1].Is("THEN") || tokens[^1].Is("ELSE") || (tokens.Count == 1 && tokens[0].Kind == KsbTokenKind.Number);
                 tokens.Add(new KsbToken(KsbTokenKind.Word, word, start + 1, i + 1));
+                if (word == "DATA" && begins)
+                {
+                    ReadData(line, ref i, tokens, error);
+                }
             }
             else if (char.IsAsciiDigit(c) || (c == '.' && i + 1 < line.Length && char.IsAsciiDigit(line[i + 1])))
             {
-                while (i < line.Length && (char.IsAsciiDigit(line[i]) || line[i] == '.'))
-                {
-                    i++;
-                }
-
+                i += DecimalNumber().Match(line, i).Length;
                 var text = line[start..i];
-                if (text.Contains('.', StringComparison.Ordinal))
+                if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var number) || number > KsbDecimal.Largest)
                 {
-                    error("Decimal numbers don't work in .ksb files yet.", start + 1, i + 1);
+                    error($"{text} is too big. Numbers go up to 1.70141183E+38.", start + 1, i + 1);
+                    number = 0;
                 }
 
-                tokens.Add(Number(text, NumberStyles.None, start, i, error));
+                tokens.Add(new KsbToken(KsbTokenKind.Number, text, start + 1, i + 1, number, IsDecimal: number > 65535 || !text.All(char.IsAsciiDigit)));
+            }
+            else if (c == 'π')
+            {
+                i++;
+                tokens.Add(new KsbToken(KsbTokenKind.Number, "π", start + 1, i + 1, Math.PI, IsDecimal: true));
             }
             else if (c == '$' && i + 1 < line.Length && char.IsAsciiHexDigit(line[i + 1]))
             {
@@ -108,7 +116,7 @@ internal static class KsbLexer
                 var two = i + 1 < line.Length ? line.Substring(i, 2) : string.Empty;
                 var symbol = TwoCharacterSymbols.Contains(two) ? two : c.ToString();
                 i += symbol.Length;
-                if (!"+-*/^=<>(),;:?↑".Contains(symbol[0], StringComparison.Ordinal))
+                if (!"+-*/^=<>(),;:?↑#".Contains(symbol[0], StringComparison.Ordinal))
                 {
                     error($"'{symbol}' has no meaning here.", start + 1, i + 1);
                     continue;
@@ -131,15 +139,80 @@ internal static class KsbLexer
         return tokens;
     }
 
+    [GeneratedRegex(@"\G(\d+\.?\d*|\.\d+)(E[+-]?\d+)?", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex DecimalNumber();
+
+    [GeneratedRegex(@"^([-+(\d.$%π]|[A-Z_]\w*\s*$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex ExpressionItem();
+
+    /// <summary>
+    /// Splits what follows DATA. As in V2, text needs no quotes unless it has a comma or colon in it, or spaces at its ends.
+    /// </summary>
+    private static void ReadData(string line, ref int i, List<KsbToken> tokens, Action<string, int, int> error)
+    {
+        while (true)
+        {
+            while (i < line.Length && char.IsWhiteSpace(line[i]))
+            {
+                i++;
+            }
+
+            var start = i;
+            if (i < line.Length && line[i] == '"')
+            {
+                i++;
+                var bytes = ReadText(line, ref i, error);
+                tokens.Add(new KsbToken(KsbTokenKind.Text, line[start..i], start + 1, i + 1, Bytes: bytes));
+                while (i < line.Length && char.IsWhiteSpace(line[i]))
+                {
+                    i++;
+                }
+            }
+            else
+            {
+                while (i < line.Length && line[i] is not (',' or ':' or '\''))
+                {
+                    i++;
+                }
+
+                var item = line[start..i].TrimEnd();
+                var parts = item.Length > 0 && ExpressionItem().IsMatch(item) ? Read(item, (_, _, _) => { }) : [];
+                if (parts.Count > 1 && !parts.Zip(parts.Skip(1)).Any(p => p.First.Kind != KsbTokenKind.Symbol && p.Second.Kind is KsbTokenKind.Number or KsbTokenKind.Word))
+                {
+                    // A number, a sum or a name. The name can still turn out to be text.
+                    Read(item, (message, from, to) => error(message, from + start, to + start));
+                    tokens.AddRange(parts.SkipLast(1).Select(t => t with { Column = t.Column + start, EndColumn = t.EndColumn + start }));
+                }
+                else
+                {
+                    var at = 0;
+                    var bytes = ReadText(item + "\"", ref at, (message, from, to) => error(message, from + start, to + start));
+                    tokens.Add(new KsbToken(KsbTokenKind.Text, item, start + 1, start + Math.Max(item.Length, 1) + 1, Bytes: bytes));
+                }
+            }
+
+            if (i >= line.Length || line[i] != ',')
+            {
+                return;
+            }
+
+            tokens.Add(new KsbToken(KsbTokenKind.Symbol, ",", i + 1, i + 2));
+            i++;
+        }
+    }
+
+    /// <summary>The C64's codes for a word that stands for itself.</summary>
+    public static byte[] TextOf(string word)
+    {
+        var at = 0;
+        return ReadText(word + "\"", ref at, (_, _, _) => { });
+    }
+
     private static KsbToken Number(string digits, NumberStyles style, int start, int end, Action<string, int, int> error)
     {
         if (!long.TryParse(digits, style, CultureInfo.InvariantCulture, out var value) || value is < 0 or > 65535)
         {
-            if (!digits.Contains('.', StringComparison.Ordinal))
-            {
-                error($"{digits} is too big. Whole numbers go up to 65535.", start + 1, end + 1);
-            }
-
+            error($"{digits} is too big. The largest is {(style == NumberStyles.AllowHexSpecifier ? "$FFFF" : "%1111111111111111")}.", start + 1, end + 1);
             value = 0;
         }
 

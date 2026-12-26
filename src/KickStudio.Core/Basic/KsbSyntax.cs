@@ -5,7 +5,7 @@ internal readonly record struct KsbSpan(int Line, int Column, int EndColumn);
 
 internal abstract record KsbExpression(KsbSpan Span);
 
-internal sealed record KsbNumber(KsbSpan Span, long Value) : KsbExpression(Span);
+internal sealed record KsbNumber(KsbSpan Span, double Value, bool IsDecimal = false) : KsbExpression(Span);
 
 internal sealed record KsbText(KsbSpan Span, byte[] Bytes) : KsbExpression(Span);
 
@@ -56,7 +56,34 @@ internal sealed record KsbEnd(KsbSpan Span) : KsbStatement(Span);
 
 /// <param name="Items">Expressions, with null for a comma that moves to the next column. Semicolons leave no trace.</param>
 /// <param name="At">The column and row to begin at, or null for where the cursor is.</param>
-internal sealed record KsbPrint(KsbSpan Span, IReadOnlyList<KsbExpression?> Items, bool NewLine, (KsbExpression Column, KsbExpression Row)? At = null) : KsbStatement(Span);
+internal sealed record KsbPrint(KsbSpan Span, IReadOnlyList<KsbExpression?> Items, bool NewLine, (KsbExpression Column, KsbExpression Row)? At = null) : KsbStatement(Span)
+{
+    /// <summary>The number of the file for PRINT# and CMD, or null for the screen.</summary>
+    public KsbExpression? File { get; init; }
+
+    /// <summary>True for CMD, which leaves the output going to the file.</summary>
+    public bool StaysOpen { get; init; }
+}
+
+/// <param name="File">The number of the file for INPUT#, or null for the keyboard.</param>
+internal sealed record KsbInput(KsbSpan Span, KsbExpression? File, KsbText? Prompt, IReadOnlyList<KsbExpression> Targets) : KsbStatement(Span);
+
+/// <param name="File">The number of the file for GET#, or null for the keyboard.</param>
+internal sealed record KsbGet(KsbSpan Span, KsbExpression? File, IReadOnlyList<KsbExpression> Targets) : KsbStatement(Span);
+
+internal sealed record KsbOpen(KsbSpan Span, KsbExpression File, KsbExpression? Device, KsbExpression? Channel, KsbExpression? Name) : KsbStatement(Span);
+
+internal sealed record KsbClose(KsbSpan Span, KsbExpression File) : KsbStatement(Span);
+
+internal sealed record KsbLoad(KsbSpan Span, KsbExpression Name, KsbExpression? Device, KsbExpression? Channel) : KsbStatement(Span);
+
+internal sealed record KsbSave(KsbSpan Span, KsbExpression Name, KsbExpression Device, KsbExpression First, KsbExpression Last) : KsbStatement(Span);
+
+/// <summary>CLR, or RUN when <paramref name="Restart"/> is true.</summary>
+internal sealed record KsbClear(KsbSpan Span, bool Restart) : KsbStatement(Span);
+
+/// <summary>DEF FN. It gives its function a meaning wherever it stands, so nothing happens when the program gets to it.</summary>
+internal sealed record KsbDefine(KsbSpan Span, KsbTarget Name, KsbTarget Parameter, KsbExpression Body) : KsbStatement(Span);
 
 internal sealed record KsbData(KsbSpan Span, IReadOnlyList<KsbExpression> Items) : KsbStatement(Span);
 
@@ -97,6 +124,8 @@ internal enum KsbType
     Byte,
     Word,
     Integer,
+    Decimal,
+    Text,
 }
 
 /// <param name="Sizes">The highest index of each dimension, or null for a plain variable.</param>
@@ -113,4 +142,9 @@ internal sealed class KsbSource
     public List<KsbDeclaration> Declarations { get; } = [];
 
     public List<KsbConstant> Constants { get; } = [];
+
+    public List<KsbDefine> Functions { get; } = [];
+
+    /// <summary>True when CMD can send what PRINT writes to a file.</summary>
+    public bool HasCmd { get; set; }
 }

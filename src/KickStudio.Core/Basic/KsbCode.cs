@@ -68,6 +68,7 @@ internal sealed class KsbCode
     private static readonly HashSet<string> ZeroPageNames = new(StringComparer.Ordinal)
     {
         "tmp0", "tmp1", "tmp2", "tmp3", "tmp4", "tmp5", "rt_a", "rt_b", "rt_r", "rt_ptr", "rt_t", "rt_sign", "rt_data", "rt_stack", "CPU_PORT",
+        "rt_heap", "rt_from", "FAC_EXPONENT", "FAC_DIGITS", "FAC_SIGN", "FAC_ROUNDING", "ARG_EXPONENT", "ARG_DIGITS", "ARG_SIGN", "SIGNS",
     };
 
     /// <summary>The size of some lines of assembly source, never too low for the kind of lines the converter and the asset exports make.</summary>

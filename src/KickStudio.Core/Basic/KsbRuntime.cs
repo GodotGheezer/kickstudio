@@ -2,8 +2,8 @@ namespace KickStudio.Core.Basic;
 
 /// <summary>The machine code routines that converted programs call. Only those a program needs go into it.</summary>
 /// <remarks>
-/// They and the generated code use zero page $57-$6f, which BASIC only needs for decimal maths, so a program can end and go
-/// back to READY. The sound player's $fb and $fc stay free.
+/// They and the generated code use zero page $02-$21. BASIC has things of its own there, so a program puts them back when it
+/// ends. The sound player's $fb and $fc stay free.
 /// </remarks>
 internal sealed class KsbRuntime
 {
@@ -11,21 +11,33 @@ internal sealed class KsbRuntime
     public const int FastTemporaries = 6;
 
     public const string ZeroPage = """
-        // Zero page. BASIC only uses these bytes for decimal maths.
-        .label tmp0 = $57
-        .label tmp1 = $59
-        .label tmp2 = $5b
-        .label tmp3 = $5d
-        .label tmp4 = $5f
-        .label tmp5 = $61
-        .label rt_a = $63       // the first number of a calculation, and the result of a division
-        .label rt_b = $65       // the second number
-        .label rt_r = $67       // working space
-        .label rt_ptr = $69
-        .label rt_t = $6b
-        .label rt_sign = $6c
-        .label rt_data = $6d    // the next DATA item
-        .label rt_stack = $6f   // the stack pointer to end the program with
+        // Zero page. BASIC gets these bytes back at the end.
+        .label rt_a = $02           // the first number of a calculation, and the result of a division
+        .label rt_b = $04           // the second number
+        .label rt_t = $06           // working space
+        .label rt_r = $08
+        .label rt_ptr = $0a
+        .label rt_data = $0c        // the next DATA item
+        .label rt_heap = $0e        // the end of the texts in memory
+        .label rt_from = $10
+        .label tmp0 = $14
+        .label tmp1 = $16
+        .label tmp2 = $18
+        .label tmp3 = $1a
+        .label tmp4 = $1c
+        .label tmp5 = $1e
+        .label rt_stack = $20       // the stack pointer to end the program with
+        .label rt_sign = $21
+
+        // The ROM's decimal maths: the current number, and the first one of a calculation.
+        .label FAC_EXPONENT = $61
+        .label FAC_DIGITS = $62
+        .label FAC_SIGN = $66
+        .label ARG_EXPONENT = $69
+        .label ARG_DIGITS = $6a
+        .label ARG_SIGN = $6e
+        .label SIGNS = $6f
+        .label FAC_ROUNDING = $70
         """;
 
     private static readonly Dictionary<string, (string[] Needs, string Code)> Routines = new(StringComparer.Ordinal)
@@ -174,7 +186,7 @@ internal sealed class KsbRuntime
                     bne !loop-
             !done:  rts
             """),
-        ["rt_print_integer"] = (["rt_print_word", "rt_negate"], """
+        ["rt_print_integer"] = (["rt_print_word", "rt_negate", "rt_skip"], """
             // Prints the number in A and X, which can be below zero, the way BASIC does.
             rt_print_integer:
                     ldy #' '
@@ -215,20 +227,18 @@ internal sealed class KsbRuntime
                     ldx #$80
             !next:  dey
                     bpl !digit-
-                    lda #29             // cursor right
-                    jmp KERNAL_CHROUT
+                    jmp rt_skip
             rt_tens_low:
                     .byte <1, <10, <100, <1000, <10000
             rt_tens_high:
                     .byte >1, >10, >100, >1000, >10000
             """),
-        ["rt_right"] = ([], """
+        ["rt_right"] = (["rt_skip"], """
             // Moves the cursor to the right, as often as A says.
             rt_right:
                     tay
                     beq !done+
-                    lda #29
-            !loop:  jsr KERNAL_CHROUT
+            !loop:  jsr rt_skip
                     dey
                     bne !loop-
             !done:  rts
@@ -262,12 +272,10 @@ internal sealed class KsbRuntime
             rt_sys: jmp (rt_ptr)
             """),
         ["rt_clear"] = ([], """
-            // Sets all variables to zero, as RUN does.
+            // Sets the variables from A and Y on to zero, as RUN and CLR do.
             rt_clear:
-                    lda #<vars_start
                     sta rt_ptr
-                    lda #>vars_start
-                    sta rt_ptr + 1
+                    sty rt_ptr + 1
                     ldy #0
             !loop:  lda rt_ptr
                     cmp #<vars_end
@@ -282,7 +290,7 @@ internal sealed class KsbRuntime
                     bne !loop-
             !done:  rts
             """),
-        ["rt_read"] = (["rt_print"], """
+        ["rt_read"] = ([], """
             // The next DATA item, in A and X.
             rt_read:
                     lda rt_data
@@ -309,24 +317,30 @@ internal sealed class KsbRuntime
                     inc rt_data + 1
             !:      tya
                     rts
-            !empty: lda #<rt_out_of_data
-                    ldy #>rt_out_of_data
-                    jsr rt_print
-                    jmp rt_end
-            rt_out_of_data:             // ?OUT OF DATA ERROR
-                    .byte 13, $3f, $4f, $55, $54, $20, $4f, $46, $20, $44, $41, $54, $41, $20, $45, $52, $52, $4f, $52, 0
+            !empty: ldx #13             // ?OUT OF DATA ERROR
+                    jmp rt_error
             """),
     };
 
     private readonly HashSet<string> _used = new(StringComparer.Ordinal);
 
+    /// <summary>True when the program has text that changes, which gets all the memory behind the variables.</summary>
+    public bool HasText => _used.Contains("rt_text_new");
+
+    public bool HasFiles => _used.Contains("rt_file_error");
+
+    /// <summary>True when the program prints to files.</summary>
+    public bool HasOutput => _used.Contains("rt_channel_out");
+
+    public bool HasInput => _used.Contains("rt_input_line") || _used.Contains("rt_channel_in");
+
     /// <summary>Notes that the program needs a routine, and gives its name back.</summary>
     public string Use(string routine)
     {
         // Printing a number is one routine with two ways in.
-        if (_used.Add(routine) && routine != "rt_print_word")
+        if (_used.Add(routine) && routine is not ("rt_print_word" or "rt_skip"))
         {
-            foreach (var need in Routines[routine].Needs)
+            foreach (var need in Find(routine).Needs)
             {
                 Use(need);
             }
@@ -335,7 +349,9 @@ internal sealed class KsbRuntime
         return routine;
     }
 
-    /// <summary>The source of the routines in use.</summary>
+    private static (string[] Needs, string Code) Find(string routine) => Routines.TryGetValue(routine, out var own) ? own : KsbLibrary.Routines[routine];
+
+    /// <summary>The source of the routines in use that can be anywhere in memory.</summary>
     public IEnumerable<string> Source()
     {
         if (_used.Contains("rt_print_word"))
@@ -343,6 +359,18 @@ internal sealed class KsbRuntime
             Use("rt_print_integer");
         }
 
-        return Routines.Where(r => _used.Contains(r.Key)).Select(r => r.Value.Code);
+        if (_used.Contains("rt_skip"))
+        {
+            yield return "// Behind a number comes a step to the right" + (HasOutput ? ", or a space in a file.\nrt_skip:\n        lda rt_channel\n        beq !+\n        lda #' '\n        jmp KERNAL_CHROUT\n!:      lda #29\n        jmp KERNAL_CHROUT"
+                : ".\nrt_skip:\n        lda #29\n        jmp KERNAL_CHROUT");
+        }
+
+        foreach (var (_, (_, code)) in Routines.Concat(KsbLibrary.Routines).Where(r => _used.Contains(r.Key) && !KsbLibrary.Low.Contains(r.Key)))
+        {
+            yield return code;
+        }
     }
+
+    /// <summary>The source of those that have to stay below BASIC's ROM.</summary>
+    public IEnumerable<string> LowSource() => KsbLibrary.Low.Where(_used.Contains).Select(r => KsbLibrary.Routines[r].Code);
 }
