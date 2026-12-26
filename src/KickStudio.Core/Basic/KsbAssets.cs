@@ -137,6 +137,7 @@ public sealed class KsbAssets
             {
                 OutputFormat.D64 => KsbPartStorage.Disk,
                 OutputFormat.Crt when project.Manifest.GetCartridgeType() == CartridgeType.MagicDesk => KsbPartStorage.MagicDesk,
+                OutputFormat.Crt when project.Manifest.GetCartridgeType() == CartridgeType.EasyFlash => KsbPartStorage.EasyFlash,
                 _ => KsbPartStorage.None,
             },
             ProgramName = project.Manifest.OutputName.ToUpperInvariant(),

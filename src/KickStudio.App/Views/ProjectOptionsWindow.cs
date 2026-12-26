@@ -360,8 +360,9 @@ public sealed class ProjectOptionsWindow : Window
             return cart switch
             {
                 CartridgeType.Normal8K => "For a KickStudio BASIC program of up to 8,046 bytes. The cartridge copies it to memory and starts it.",
-                CartridgeType.MagicDesk => "For a KickStudio BASIC program of any size. The cartridge copies it to memory and starts it.",
-                _ => "KickStudio BASIC programs can't use this type. Choose normal 8K or Magic Desk.",
+                CartridgeType.MagicDesk => "For a KickStudio BASIC program of any size, with parts. The cartridge copies it to memory and starts it.",
+                CartridgeType.EasyFlash => "For a KickStudio BASIC program of any size, with parts. Write the .crt to a real EasyFlash with EasyProg. The cartridge copies the program to memory and starts it.",
+                _ => "KickStudio BASIC programs can't use this type. Choose normal 8K, Magic Desk or EasyFlash.",
             };
         }
 

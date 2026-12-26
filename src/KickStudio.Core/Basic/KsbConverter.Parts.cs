@@ -22,7 +22,7 @@ public sealed partial class KsbConverter
         _game.Parts = true;
         if (_assets.PartStorage == KsbPartStorage.None && !_forExport)
         {
-            _names.Error("Parts need somewhere to load from. In Build > Project Options, choose D64, or CRT with the type Magic Desk.", parts[0].Name.Span);
+            _names.Error("Parts need somewhere to load from. In Build > Project Options, choose D64, or CRT with the type Magic Desk or EasyFlash.", parts[0].Name.Span);
         }
 
         foreach (var (name, assets) in parts)
@@ -151,7 +151,7 @@ public sealed partial class KsbConverter
     }
 
     /// <summary>An exported program is no longer packed by KickStudio's rules for BASIC, so it always loads from disk.</summary>
-    private KsbPartStorage Storage => _assets.PartStorage == KsbPartStorage.MagicDesk && !_forExport ? KsbPartStorage.MagicDesk : KsbPartStorage.Disk;
+    private KsbPartStorage Storage => _forExport || _assets.PartStorage == KsbPartStorage.None ? KsbPartStorage.Disk : _assets.PartStorage;
 
     // ----- Code in parts -----
 
@@ -298,6 +298,7 @@ public sealed partial class KsbConverter
         }
 
         _partFiles = new KsbParts(_parts.Select((p, i) => (p.Name.Name, (IReadOnlyList<KsbInclude>)p.Includes, _partCode.GetValueOrDefault(i))), Storage);
+        _game.InterruptsCartridge = _partFiles.CanInterruptCartridge;
         if (_partFiles.Files.Count > MostPartFiles)
         {
             _names.Error($"The parts are {_partFiles.Files.Count} files, and there can be {MostPartFiles}.", _parts[0].Name.Span);

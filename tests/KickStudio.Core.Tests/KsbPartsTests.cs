@@ -110,6 +110,7 @@ public sealed class KsbPartsTests : IDisposable
     [InlineData(OutputFormat.Prg, CartridgeType.Normal8K, false)]
     [InlineData(OutputFormat.Crt, CartridgeType.Normal8K, false)]
     [InlineData(OutputFormat.Crt, CartridgeType.MagicDesk, true)]
+    [InlineData(OutputFormat.Crt, CartridgeType.EasyFlash, true)]
     public void PartsNeedSomewhereToLoadFrom(OutputFormat format, CartridgeType cartridge, bool works)
     {
         _project.Manifest.Target.Format = format;
@@ -121,7 +122,7 @@ public sealed class KsbPartsTests : IDisposable
         }
         else
         {
-            Assert.Equal("Parts need somewhere to load from. In Build > Project Options, choose D64, or CRT with the type Magic Desk.", Error(Program));
+            Assert.Equal("Parts need somewhere to load from. In Build > Project Options, choose D64, or CRT with the type Magic Desk or EasyFlash.", Error(Program));
         }
     }
 
@@ -138,7 +139,7 @@ public sealed class KsbPartsTests : IDisposable
     public void ACartridgeHasAListOfTheFiles()
     {
         var rom = KsbCartridge.ToRom(CartridgeType.MagicDesk, [1, 8, .. new byte[0x3000]], [[0x00, 0x20, 1, 2, 3], [0x34, 0x60, .. Enumerable.Repeat((byte)7, 0x1234)]]);
-        var list = rom.AsSpan(KsbCartridge.DirectoryOffset);
+        var list = rom.AsSpan(KsbCartridge.DirectoryOffset(CartridgeType.MagicDesk));
         Assert.Equal([0x00, 0x20, 3, 0], list[2..6].ToArray());
         Assert.Equal([0x34, 0x60, 0x34, 0x12], list[8..12].ToArray());
         var first = (list[0] * 0x2000) + ((list[1] - 0x80) * 0x100);
@@ -148,10 +149,28 @@ public sealed class KsbPartsTests : IDisposable
         Assert.Equal(second + 0x1234, rom.Length);
     }
 
+    [Fact]
+    public void AnEasyFlashStartsInItsFirstBank()
+    {
+        var rom = KsbCartridge.ToRom(CartridgeType.EasyFlash, [1, 8, .. Enumerable.Repeat((byte)9, 0x5000)], [[0x00, 0x20, 1, 2, 3], [0x34, 0x60, .. Enumerable.Repeat((byte)7, 0x4234)]]);
+
+        // The start and the end of the program, which the loader compares with.
+        Assert.Equal([0x1e, 0xff, 0x00, 0xff, 0x1e, 0xff], rom[0x3ffa..0x4000]);
+        Assert.Equal((0x01, 0x58), (rom[0x3fa3], rom[0x3fa9]));
+        Assert.All(rom[0x4000..0x9000], b => Assert.Equal(9, b));
+
+        // Bank, page, address and length of each part's file.
+        Assert.Equal([2, 0x90, 0x00, 0x20, 3, 0, 2, 0x91, 0x34, 0x60, 0x34, 0x42], rom[..12]);
+        Assert.Equal([1, 2, 3, 0], rom[0x9000..0x9004]);
+        Assert.Equal(7, rom[0x9100]);
+        Assert.Equal(0x9100 + 0x4234, rom.Length);
+    }
+
     [Theory]
-    [InlineData(OutputFormat.D64)]
-    [InlineData(OutputFormat.Crt)]
-    public async Task PartsTakeTurnsInMemory(OutputFormat format)
+    [InlineData(OutputFormat.D64, CartridgeType.MagicDesk)]
+    [InlineData(OutputFormat.Crt, CartridgeType.MagicDesk)]
+    [InlineData(OutputFormat.Crt, CartridgeType.EasyFlash)]
+    public async Task PartsTakeTurnsInMemory(OutputFormat format, CartridgeType cartridge)
     {
         var jar = Environment.GetEnvironmentVariable("KICKASS_JAR");
         var vice = Environment.GetEnvironmentVariable("VICE_PATH");
@@ -159,7 +178,7 @@ public sealed class KsbPartsTests : IDisposable
         Assert.SkipWhen(string.IsNullOrEmpty(jar) || java is null || string.IsNullOrEmpty(vice), "Set KICKASS_JAR and VICE_PATH to run this test.");
         var ct = TestContext.Current.CancellationToken;
         _project.Manifest.Target.Format = format;
-        _project.Manifest.Target.Cartridge = CartridgeType.MagicDesk;
+        _project.Manifest.Target.Cartridge = cartridge;
         _project.Save();
         File.WriteAllText(_project.EntryPath, TwoParts + """
             DIM N AS BYTE
@@ -473,7 +492,44 @@ public sealed class KsbPartsTests : IDisposable
         });
     }
 
-    private async Task Debug(string program, OutputFormat format, IEnumerable<int> breakpoints, Func<DebugSession, Func<Task<PauseInfo>>, CancellationToken, Task> check)
+    /// <summary>While a part loads, the cartridge covers memory that interrupts use.</summary>
+    [Theory]
+    [InlineData(CartridgeType.MagicDesk)]
+    [InlineData(CartridgeType.EasyFlash)]
+    public async Task InterruptsRunWhileAPartLoads(CartridgeType cartridge) => await Debug("""
+        PART WOLF = WOLF_ROOM : PART PIGS = PIGS_ROOM
+        DIM Z(35000) AS BYTE, N AS WORD, I AS WORD, BAD AS BYTE, SEEN AS BYTE, LOADS AS BYTE
+        FOR I = 34000 TO 34255 : Z(I) = 85 : NEXT
+        ON RASTER 60 GOSUB look
+        ON RASTER 140 GOSUB look
+        ON RASTER 220 GOSUB look
+        FOR I = 1 TO 300
+          LOAD PART WOLF
+          LOAD PART PIGS
+        NEXT
+        BORDER 0 : IF N = 1 THEN DRAW WOLF_ROOM : DRAW PIGS_ROOM
+        END
+        look:
+          N = N + 1
+          IF Z(34000 + (N AND 255)) <> 85 THEN BAD = BAD + 1
+          IF PEEK(1) <> 54 THEN SEEN = 1
+          RETURN
+        """, OutputFormat.Crt, [11], async (session, next, ct) =>
+    {
+        await next();
+        var labels = _project.Language.LoadDebugInfo(_project).Labels;
+        async Task<int> Byte(string name)
+        {
+            var address = labels.First(l => l.Name == name).Address;
+            return (await session.ReadMemoryAsync(address, address, ct))[0];
+        }
+
+        Assert.InRange(labels.First(l => l.Name == "var_z").Address + 34000, 0xa000, 0xbf00);
+        Assert.Equal((0, 0), (await Byte("var_bad"), await Byte("var_seen")));
+        Assert.True(await Byte("var_n") + (await Byte("var_n") << 8) > 0);
+    }, cartridge);
+
+    private async Task Debug(string program, OutputFormat format, IEnumerable<int> breakpoints, Func<DebugSession, Func<Task<PauseInfo>>, CancellationToken, Task> check, CartridgeType cartridge = CartridgeType.MagicDesk)
     {
         var jar = Environment.GetEnvironmentVariable("KICKASS_JAR");
         var vice = Environment.GetEnvironmentVariable("VICE_PATH");
@@ -481,7 +537,7 @@ public sealed class KsbPartsTests : IDisposable
         Assert.SkipWhen(string.IsNullOrEmpty(jar) || java is null || string.IsNullOrEmpty(vice), "Set KICKASS_JAR and VICE_PATH to run this test.");
         var ct = TestContext.Current.CancellationToken;
         _project.Manifest.Target.Format = format;
-        _project.Manifest.Target.Cartridge = CartridgeType.MagicDesk;
+        _project.Manifest.Target.Cartridge = cartridge;
         _project.Save();
         File.WriteAllText(_project.EntryPath, program);
         var build = await new KsbBuilder(new KickAssemblerRunner(java!, jar!)).BuildAsync(_project, cancellationToken: ct);

@@ -66,6 +66,9 @@ internal sealed class KsbGame
     /// <summary>True when the program has parts.</summary>
     public bool Parts { get; set; }
 
+    /// <summary>True when an interrupt can come while an EasyFlash is in the way of the program's memory.</summary>
+    public bool InterruptsCartridge { get; set; }
+
     /// <summary>Whether the program needs the frame interrupt.</summary>
     public bool HasInterrupt => Sprites || Hits || Vsync || Sound || Scroll || Rasters.Any;
 
@@ -122,25 +125,59 @@ internal sealed class KsbGame
     }
 
     /// <summary>The way into the interrupt, which has to stay below BASIC's ROM: that can be there when it comes.</summary>
-    public string Interrupt() => (HasInterrupt ? """
-        rt_interrupt:
-                lda CPU_PORT
-                pha
-                lda #$36
-                sta CPU_PORT
-                jsr rt_frame_interrupt
-                pla
-                sta CPU_PORT
-                jmp KERNAL_IRQ
-        """ : string.Empty) + (Scroll || HasLines ? """
+    public string Interrupt()
+    {
+        var sb = new StringBuilder();
+        if (HasInterrupt)
+        {
+            sb.AppendLine($"""
+                rt_interrupt:
+                {(InterruptsCartridge ? CartridgeOff : "")}
+                        lda CPU_PORT
+                        pha
+                        lda #$36
+                        sta CPU_PORT
+                        jsr rt_frame_interrupt
+                        pla
+                        sta CPU_PORT
+                {(InterruptsCartridge ? CartridgeBack : "")}
+                        jmp KERNAL_IRQ
+                """);
+        }
 
-        rt_interrupt_exit:              // the way out for the ones between the rows
+        if (Scroll || HasLines)
+        {
+            sb.AppendLine($"""
+                rt_interrupt_exit:              // the way out for the ones between the rows
+                        pla
+                        pla
+                        pla
+                        sta CPU_PORT
+                {(InterruptsCartridge ? CartridgeBack : "")}
+                        jmp KERNAL_IRQ_EXIT
+                """);
+        }
+
+        return Clean(sb);
+    }
+
+    // An interrupt can come while a part loads from an EasyFlash, and another one while that runs. Each puts back what it found.
+    private const string CartridgeOff = """
+                lda rt_cartridge
+                pha
+                lda #0
+                sta rt_cartridge
+                lda #$04
+                sta $de02
+        """;
+
+    private const string CartridgeBack = """
                 pla
-                pla
-                pla
-                sta CPU_PORT
-                jmp KERNAL_IRQ_EXIT
-        """ : string.Empty);
+                sta rt_cartridge
+                beq !+
+                sta $de02
+        !:
+        """;
 
     /// <summary>What has to be turned off before the program goes back to READY.</summary>
     public string End()
@@ -506,6 +543,7 @@ internal sealed class KsbGame
         }
 
         Add(HasInterrupt, "rt_frame", 1);
+        Add(HasInterrupt && InterruptsCartridge, "rt_cartridge", 1);
         Add(Parts, "rt_part", 1);
         Add(Parts, "rt_part_file", 1);
         Add(Parts, "rt_part_last", 1);
