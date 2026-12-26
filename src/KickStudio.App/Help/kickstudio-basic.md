@@ -81,6 +81,8 @@ WEND
 
 ## Commands
 
+This is an overview. [KickStudio BASIC keywords](basic-keywords.md) explains each of them in detail, with examples.
+
 | Command | What it does |
 | --- | --- |
 | `PRINT`, `?` | Prints text and numbers, `TAB(n)` and `SPC(n)`, with `;` and `,` as in BASIC V2. Colour and cursor keys go in braces, as on the [BASIC V2](basic-v2.md) page |
@@ -122,6 +124,7 @@ CLOSE 1
 | `LOAD name, 8, 1` | Loads data to the address it was saved from |
 | `LOAD name, 8` | Loads another program in place of this one and runs it |
 | `SAVE name, 8, first, last` | Saves the memory from one address to another |
+| `SAVE GAME ...`, `LOAD GAME ...` | Keep variables in an EasyFlash cartridge. See [Saving on an EasyFlash](#saving-on-an-easyflash) |
 
 To have a disk to write to, choose **D64** in **Build > Project Options**. A full build makes a new disk image, so files that the program wrote are gone after it.
 
@@ -133,6 +136,34 @@ Choose **CRT** in **Build > Project Options** and one of these types. The cartri
 | --- | --- |
 | Normal 8K | 8,046 bytes for the program with its assets |
 | Magic Desk | A program of any size |
+| EasyFlash | A program of any size, and [saved games](#saving-on-an-easyflash) |
+
+Real EasyFlash cartridges are written with EasyProg on the C64. Hold RUN/STOP or the Commodore key while the C64 starts to skip the cartridge and get to `READY`.
+
+### Saving on an EasyFlash
+
+An EasyFlash can keep high scores and saved games in the cartridge itself, without a disk:
+
+```
+DIM LEVEL AS BYTE, LIVES AS BYTE, SCORES(9) AS WORD
+LEVEL = 1 : LIVES = 3
+LOAD GAME LEVEL, LIVES, SCORES()
+
+next_level:
+  LEVEL = LEVEL + 1
+  SAVE GAME LEVEL, LIVES, SCORES()
+  IF ST <> 0 THEN PRINT "NOT SAVED"
+```
+
+`LOAD GAME` changes nothing when there is no saved game, so put in what a new game begins with first. The rules for both commands are under [SAVE GAME and LOAD GAME](basic-keywords.md#save-game-and-load-game).
+
+- **Save when something is worth saving**, such as at the end of a level or when the player asks for it, and never in every frame. Flash memory wears out: each of its 64 KB blocks can be erased at least 100,000 times.
+- KickStudio makes that last. A save goes behind the one before, in turns in two blocks, and a block is only erased when it is full. With up to 58 bytes that is after 1,024 saves, and with 4,000 bytes after 16. Even with 4,000 bytes and a save every minute, it takes years of play without a break.
+- A save takes a moment, and longer with more bytes. When a block is erased, everything stands still for about a second, also music and sprites. Save while nothing moves.
+- The save before stays until the new one is complete, so nothing is lost when the C64 is switched off in between.
+- The program and its parts have 896 KB of the cartridge's 1 MB. The rest is for the saves.
+- `SAVE GAME` takes almost 2 KB of memory for its code.
+- In VICE, saves stay in the cartridge file when you close VICE, and survive a reset. The next build makes a new file without them.
 
 ## Games
 
@@ -337,7 +368,7 @@ MUSIC WOLF_SONG.MAIN
 
 `LOAD PART` loads a part in place of the one before it. When a command uses something from a part that isn't in memory, the program loads that part first, so `LOAD PART` only decides when the wait comes.
 
-- Parts need an output type to load from: **D64**, or **CRT** with the type **Magic Desk**. KickStudio puts the files there by itself. A cartridge loads a part in less than a second, and a real disk drive needs about 25 seconds for 10 KB.
+- Parts need an output type to load from: **D64**, or **CRT** with the type **Magic Desk** or **EasyFlash**. KickStudio puts the files there by itself. A cartridge loads a part in less than a second, and a real disk drive needs about 25 seconds for 10 KB.
 - What two parts need, such as the sprites of the hero, stays out of both and is then always in memory. A charset goes with the maps and screens that use it.
 - Loading a part hides all sprites, and stops the music if there are songs in parts. A map stops scrolling until the next `DRAW`. A picture or map from the part before breaks up on the screen, so `SHOW` something that is always in memory first.
 - Songs can be in parts when the project has at least two. A sprite sheet, map or song with an address of its own can't.

@@ -27,6 +27,7 @@ Press **F1** anywhere to open this help. In an editor, F1 opens the page for tha
 - [Code editor](code-editor.md): highlighting, completion, live error checking
 - [BASIC V2](basic-v2.md): `.bas` programs that run in the C64's own BASIC
 - [KickStudio BASIC](kickstudio-basic.md): `.ksb` programs that become machine code
+- [KickStudio BASIC keywords](basic-keywords.md): every word of it in detail
 - [Debugging](debugging.md): breakpoints, stepping, registers, memory viewer, memory map
 - [How assets become code](assets.md): `assets.asm`, generated files, naming and placement
 - [Sprite editor](sprites.md)

@@ -89,6 +89,7 @@ Add, remove and edit profiles on the **Profiles** page of Project Options. The p
   - **Normal 8K** ($8000) and **Normal 16K** ($8000-$bfff): start your code with `* = $8000` and the CBM80 header
   - **Ultimax** ($e000)
   - **Ocean** (8K banks, up to 512K), **Magic Desk** (8K banks, up to 1M) and **EasyFlash** (16K banks, up to 1M): big banked cartridges come from a raw binary. Write it from your program with `.file [name="...", type="bin", segments="..."]` into `build/`, as the page explains
+  - A KickStudio BASIC program can be a Normal 8K, Magic Desk or EasyFlash cartridge, and KickStudio does the rest. See [Cartridges](kickstudio-basic.md#cartridges)
 
 Run and Debug start the image (PRG, D64 or CRT) in VICE.
 
