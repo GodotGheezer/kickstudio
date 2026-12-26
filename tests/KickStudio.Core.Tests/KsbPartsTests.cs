@@ -337,6 +337,87 @@ public sealed class KsbPartsTests : IDisposable
         });
     }
 
+    private void MoveBook(string story, string address)
+    {
+        var path = Path.Combine(_dir, "assets", $"{story}_book.bitmap.json");
+        var bitmap = Assets.C64Bitmap.Load(path);
+        bitmap.Address = address;
+        bitmap.Save(path);
+    }
+
+    [Fact]
+    public void TwoBitmapsBelowTheKernalNeedParts()
+    {
+        MoveBook("wolf", "$e000");
+        MoveBook("pigs", "$e000");
+        Assert.Equal("WOLF_BOOK and PIGS_BOOK are both at $e000. Give one of them another address, or put them in different parts.", Error("SHOW WOLF_BOOK\nSHOW PIGS_BOOK").Replace("PIGS_BOOK and WOLF_BOOK", "WOLF_BOOK and PIGS_BOOK", StringComparison.Ordinal));
+        Assert.Empty(Convert("PART WOLF = WOLF_BOOK\nPART PIGS = PIGS_BOOK\nSHOW WOLF_BOOK\nSHOW PIGS_BOOK").Diagnostics);
+    }
+
+    [Theory]
+    [InlineData(OutputFormat.Prg, "")]
+    [InlineData(OutputFormat.D64, "PART PIGS = PIGS_ROOM : PART WOLF = WOLF_BOOK")]
+    [InlineData(OutputFormat.Crt, "PART PIGS = PIGS_ROOM : PART WOLF = WOLF_BOOK")]
+    public async Task ABitmapCanBeBelowTheKernal(OutputFormat format, string parts)
+    {
+        MoveBook("wolf", "$e000");
+        var bitmap = Assets.C64Bitmap.Load(Path.Combine(_dir, "assets", "wolf_book.bitmap.json"));
+        var pixels = bitmap.Bitmap.Sum(b => b);
+        var screen = bitmap.Screen.Sum(b => b);
+        Assert.NotEqual(0, pixels * screen);
+        await Debug($$"""
+            {{parts}}
+            DIM P AS WORD, S AS WORD, BIG(4000) AS BYTE
+            DRAW PIGS_ROOM : SHOW WOLF_BOOK
+            ASM
+                sei
+                lda #$34
+                sta $01
+                .for (var page = 0; page < 32; page++) {
+                    ldx #0
+                !:  lda $e000 + page * $100, x
+                    clc
+                    adc var_p
+                    sta var_p
+                    bcc !+
+                    inc var_p + 1
+                !:  inx
+                    .if (page == 31) { cpx #$40 }
+                    bne !--
+                }
+                .for (var page = 0; page < 4; page++) {
+                    ldx #0
+                !:  lda $d000 + page * $100, x
+                    clc
+                    adc var_s
+                    sta var_s
+                    bcc !+
+                    inc var_s + 1
+                !:  inx
+                    .if (page == 3) { cpx #$e8 }
+                    bne !--
+                }
+                lda #$36
+                sta $01
+                cli
+            END ASM
+            P = P + 0
+            """, format, [36], async (session, next, ct) =>
+        {
+            await next();
+            async Task<int> Word(string name)
+            {
+                var at = session.DebugInfo.Labels.Single(l => l.Name == name).Address;
+                var bytes = await session.ReadMemoryAsync(at, (ushort)(at + 1), ct);
+                return bytes[0] | (bytes[1] << 8);
+            }
+
+            Assert.Equal((pixels & 0xffff, screen & 0xffff), (await Word("var_p"), await Word("var_s")));
+            Assert.Equal(bitmap.ColorRam.Select(c => c & 15), (await session.ReadMemoryAsync(0xd800, 0xdbe7, ct)).Select(c => c & 15));
+            Assert.Equal(0, (await session.ReadMemoryAsync(0xdd00, 0xdd00, ct))[0] & 3);
+        });
+    }
+
     private async Task Debug(string program, OutputFormat format, IEnumerable<int> breakpoints, Func<DebugSession, Func<Task<PauseInfo>>, CancellationToken, Task> check)
     {
         var jar = Environment.GetEnvironmentVariable("KICKASS_JAR");

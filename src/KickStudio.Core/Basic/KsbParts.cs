@@ -339,7 +339,7 @@ internal sealed class KsbParts
                 output.Text($"* = {section.Place} \"{BlockName(name)}\"");
                 foreach (var include in section.Includes)
                 {
-                    output.Text($"#import \"{include.File}\"");
+                    output.Source(include.Import);
                 }
 
                 if (section.Code is { } code)

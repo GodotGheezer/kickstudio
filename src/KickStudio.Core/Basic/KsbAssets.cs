@@ -18,6 +18,15 @@ public sealed record KsbInclude(string Label, string File, int VideoSize, IReadO
 
     public bool IsSong { get; init; }
 
+    /// <summary>Its source, for one that isn't written as the include in build/gen is.</summary>
+    public string? Source { get; init; }
+
+    /// <summary>True for a bitmap below the KERNAL's ROM.</summary>
+    public bool IsHigh => Reserved is [{ Start: >= KsbConverter.EndOfMemory }, ..];
+
+    /// <summary>The lines that put it into memory.</summary>
+    public string Import => Source ?? $"#import \"{File}\"";
+
     /// <summary>True for one with an address of its own that isn't a bitmap.</summary>
     public bool IsFixed { get; init; }
 }
@@ -36,7 +45,15 @@ public sealed record KsbSpriteSheet(KsbInclude Include, IReadOnlyList<KsbSpriteI
 /// <param name="Charset">The include of the charset a screen uses, if any.</param>
 /// <param name="CodeSize">The size of its show macro.</param>
 /// <param name="Problem">Why SHOW can't show it, or null.</param>
-public sealed record KsbPicture(KsbInclude Include, bool IsBitmap, KsbInclude? Charset, int CodeSize, string? Problem);
+public sealed record KsbPicture(KsbInclude Include, bool IsBitmap, KsbInclude? Charset, int CodeSize, string? Problem)
+{
+    /// <summary>For a bitmap below the KERNAL's ROM: where its colours are, which don't fit there.</summary>
+    public KsbInclude? Colors { get; init; }
+
+    public C64Bitmap? Bitmap { get; init; }
+
+    public IEnumerable<KsbInclude> Includes => Colors is null ? [Include] : [Include, Colors];
+}
 
 /// <param name="Include">Its include.</param>
 /// <param name="Charset">The include of the map's charset, or null for the C64's own.</param>
@@ -205,13 +222,37 @@ public sealed class KsbAssets
         Each(project, C64Bitmap.Extension, path =>
         {
             var bitmap = C64Bitmap.Load(path);
+            if (!bitmap.IsFli && C64Bitmap.TryParseBitmapAddress(bitmap.Address, out var place) && place >= KsbConverter.EndOfMemory)
+            {
+                ReadHighBitmap(path, bitmap, place);
+                return;
+            }
+
             var reserved = BitmapExporter.ReservedRanges(bitmap).ToList();
             var include = Include(path, C64Bitmap.Extension, bitmap.Bitmap.Length + bitmap.Screen.Length + bitmap.ColorRam.Length, reserved: reserved);
             _pictures[Name(include)] = new KsbPicture(include, true, null, bitmap.IsFli ? 0 : KsbCode.SizeOf(BitmapExporter.ToAssembly(bitmap, "x", new BitmapExporter.Files("x", "x", "x"), "x", "x")),
                 bitmap.IsFli ? "is an FLI or AFLI picture, which SHOW can't show yet"
-                    : reserved.Any(r => r.End >= KsbConverter.EndOfMemory) ? "is above $cfff, where a BASIC program can't read its colours. Give it the address $6000"
                     : null);
         });
+
+        void ReadHighBitmap(string path, C64Bitmap bitmap, int address)
+        {
+            var file = AssetPipeline.IncludeName(project, path, C64Bitmap.Extension);
+            var stem = file[..^".asm".Length];
+            var label = labels.For(path)!;
+            var pixels = new KsbInclude(label, file, 0, [(address, address + C64Bitmap.BitmapSize - 1)])
+            {
+                Size = C64Bitmap.BitmapSize,
+                Source = $"{label}_bitmap: .import binary \"{stem}.bin\"",
+            };
+            var colors = new KsbInclude(label, file + " colors", 0, [])
+            {
+                Size = 2 * C64Bitmap.Cells,
+                Source = $"{label}_screen: .import binary \"{stem}.screen.bin\"\n{label}_colors: .import binary \"{stem}.colors.bin\"",
+            };
+            _includes.AddRange([colors, pixels]);
+            _pictures[Name(pixels)] = new KsbPicture(pixels, true, null, 0, null) { Colors = colors, Bitmap = bitmap };
+        }
     }
 
     /// <summary>The box around the pixels of a sprite. One without any has a box of no size, which nothing touches.</summary>
@@ -335,7 +376,7 @@ public sealed class KsbAssets
         .. _sheets.Select(s => (s.Key, s.Value.Include)),
         .. _charsets.Select(c => (c.Key, c.Value)),
         .. _maps.Select(m => (m.Key, m.Value.Include)),
-        .. _pictures.Select(p => (p.Key, p.Value.Include)),
+        .. _pictures.SelectMany(p => p.Value.Includes.Select(i => (p.Key, i))),
         .. _songs.Select(s => (s.Key, s.Value)),
     ];
 

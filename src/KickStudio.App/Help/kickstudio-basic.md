@@ -262,7 +262,7 @@ MUSIC WOLF_SONG.MAIN
 - What two parts need, such as the sprites of the hero, stays out of both and is then always in memory. A charset goes with the maps and screens that use it.
 - Loading a part hides all sprites, and stops the music if there are songs in parts. A map stops scrolling until the next `DRAW`. A picture or map from the part before breaks up on the screen, so `SHOW` something that is always in memory first.
 - Songs can be in parts when the project has at least two. A sprite sheet, map or song with an address of its own can't.
-- Bitmaps in different parts can have the same address.
+- Bitmaps in different parts can have the same address, such as $e000. See [Memory](#memory).
 - Sound effects, `DATA` and functions made with `DEF FN` always stay in memory. So does your code, unless you put it in a part too.
 
 ### Code in parts
@@ -345,4 +345,10 @@ The build writes the converted program to `build/basic`, with each BASIC line as
 
 To go on in assembly, choose **Build > Export as Kick Assembler** and save a copy. Changes to the copy don't go back into the BASIC program.
 
-The program, its assets, variables and arrays have to end below $d000. Text gets what is left up to there. BASIC's ROM is switched off while the program runs, so code in an `ASM` block can't call it without switching it on. You get an error when something doesn't fit.
+### Memory
+
+The program, its assets, variables and arrays have to end below $d000. Text gets what is left up to there. A bitmap is the exception: set **Bitmap at** to $e000 in its editor, and 8,000 bytes of it go to memory that nothing else can use. Only its colours, 2,000 bytes, stay below $d000.
+
+One such bitmap can always be in memory. It loads behind the program and then moves, so while the program loads there has to be room for all of it below $d000. Each part can have one too, and that goes straight to $e000.
+
+BASIC's ROM is switched off while the program runs, so code in an `ASM` block can't call it without switching it on. You get an error when something doesn't fit.
