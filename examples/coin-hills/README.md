@@ -22,4 +22,4 @@ It runs at the full frame rate on PAL and NTSC. Now and then it misses a single 
 | `assets/music.song.json` | Tracker | `MUSIC HILLS` |
 | `assets/effects.sound.json` | Sound effects | `SOUND COIN`, `JUMP`, `STOMP`, `OUCH` and `WIN` |
 
-The sounds come from **Generate** in the sound effects editor. So do the bass and the drums of the tune, in the tracker. Its melody was written by hand.
+The sounds come from **Generate** in the sound effects editor. The tune comes from the tracker's own generator.
