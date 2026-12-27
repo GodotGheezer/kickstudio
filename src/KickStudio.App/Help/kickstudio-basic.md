@@ -440,6 +440,23 @@ wait_for_fire:
 
 Choose **File > New File** to make one. The project still has one entry file, which includes the others. Mistakes show in the file they are in, breakpoints work in all of them, and renaming a file in KickStudio changes the `INCLUDE` lines too. See [INCLUDE](basic-keywords.md#include) for where to put the line.
 
+## Names for the C64's hardware
+
+The VIC-II, SID, CIA and Kernal addresses have names, so you don't have to remember the numbers. They work wherever a number does, in every .ksb file, without a `CONST` or an import:
+
+```
+POKE VIC_BORDER_COLOR, 0
+POKE VIC_SPRITE0_X + 2 * N, 100
+IF PEEK(VIC_SPRITE_COLLISION) AND 1 THEN PRINT "HIT"
+SYS KERNAL_CINT
+```
+
+- A name stands for the address, not for what is stored there. Read a register with `PEEK(VIC_RASTER)` and change it with `POKE`. `VIC_BORDER_COLOR = 0` is a mistake, and KickStudio says so.
+- They are fixed numbers, as fast as `$D020`, and a `CONST` can use them: `CONST VOICE2 = SID_V2_FREQ_LO`.
+- All of them begin with `VIC_`, `SID_`, `CIA1_`, `CIA2_`, `CPU_` or `KERNAL_`. Type the beginning and completion lists the rest, with their addresses. The [generated labels](labels.md#c64-hardware-hardwareasm) page has them all.
+- If your program has a `CONST` or `DIM` with the same name, yours counts in BASIC lines.
+- The sprite commands, `SCROLL`, `MUSIC` and `SOUND` write to the same registers. When a program uses them, they can overwrite what you `POKE` there.
+
 ## Assembly code
 
 Everything between `ASM` and `END ASM`, each on a line of its own, goes to Kick Assembler as it is:
@@ -464,7 +481,7 @@ PRINT X
 | `CONST SPEED` | `const_speed` |
 | `play:` | `lbl_play` |
 
-The names of the hardware registers are there too, as on the [generated labels](labels.md) page. The program uses zero page $02 to $21, and BASIC's math and text use $22 to $2a and $57 to $72. An interrupt routine of your own has to be below $8000 and set the processor port ($01) to $36 while it runs, because decimal math turns BASIC's ROM on for moments.
+The [names of the C64's hardware](#names-for-the-c64s-hardware) work there too. The program uses zero page $02 to $21, and BASIC's math and text use $22 to $2a and $57 to $72. An interrupt routine of your own has to be below $8000 and set the processor port ($01) to $36 while it runs, because decimal math turns BASIC's ROM on for moments.
 
 ## Finding mistakes
 

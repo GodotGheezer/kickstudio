@@ -6,7 +6,7 @@ All of them use `.label`, so code can use them before `#import "assets.asm"`. Fi
 
 ## C64 hardware (`hardware.asm`)
 
-Every build also writes `hardware.asm` with names for the C64's addresses. It is not part of `assets.asm`: import it at the top of your program, before the code that uses the names, so zero-page names get zero-page addressing. New projects already do.
+Every build also writes `hardware.asm` with names for the C64's addresses. It is not part of `assets.asm`: import it at the top of your program, before the code that uses the names, so zero-page names get zero-page addressing. New projects already do. In [KickStudio BASIC](kickstudio-basic.md#names-for-the-c64s-hardware) the names work without an import, such as `POKE VIC_BORDER_COLOR, 0`.
 
 ```
 #import "hardware.asm"

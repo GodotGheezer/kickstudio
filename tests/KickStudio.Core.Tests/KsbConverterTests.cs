@@ -30,9 +30,27 @@ public sealed class KsbConverterTests
     [InlineData("W(X) = S", "lda var_s|ldx var_s + 1|ldy var_x|sta var_w_lo, y|txa|sta var_w_hi, y")]
     [InlineData("POKE $D020, X", "lda var_x|sta VIC_BORDER_COLOR")]
     [InlineData("POKE 1024 + X, 1", "lda #1|ldy var_x|sta $0400, y")]
+    [InlineData("POKE vic_border_color, PEEK(VIC_RASTER)", "lda VIC_RASTER|sta VIC_BORDER_COLOR")]
+    [InlineData("POKE SID_V1_FREQ_LO + 7, 1", "lda #1|sta SID_V2_FREQ_LO")]
+    [InlineData("SYS KERNAL_CHROUT", "jsr $ffd2")]
+    [InlineData("S = VIC_COLOR_RAM", "lda #0|ldx #216|sta var_s|stx var_s + 1")]
     [InlineData("poke 53280, peek(2) and 15", "lda $0002|and #15|sta VIC_BORDER_COLOR")]
     public void ShortStatementsBecomeShortCode(string statement, string code) =>
         Assert.Equal(code, string.Join('|', Code($"DIM X, Y AS BYTE, S AS WORD, D AS INTEGER, A(9) AS BYTE, W(9) AS WORD\n{statement}", 2)));
+
+    [Fact]
+    public void HardwareNamesAreFixedNumbers()
+    {
+        Assert.Equal(["lda #0", "sta SID_V2_FREQ_LO"], Code("CONST VOICE = SID_V1_FREQ_LO + 7\nPOKE VOICE, 0", 2));
+        Assert.Contains(".word 53280", Convert("DIM W AS WORD\nREAD W\nDATA VIC_BORDER_COLOR").Output!.Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheProgramsOwnNamesWinFromTheHardware()
+    {
+        Assert.Equal(["inc var_vic_raster"], Code("DIM VIC_RASTER AS BYTE\nVIC_RASTER = VIC_RASTER + 1", 2));
+        Assert.Equal(["lda #1", "sta VIC_BG_COLOR0"], Code("CONST VIC_BORDER_COLOR = $D021\nPOKE VIC_BORDER_COLOR, 1", 2));
+    }
 
     [Fact]
     public void ConditionsBranchDirectly()
@@ -107,6 +125,8 @@ public sealed class KsbConverterTests
     [InlineData("DIM A(3) AS BYTE\nA = 1", "2:1", "needs an index")]
     [InlineData("X(11) = 1", "1:3", "goes from 0 to 10")]
     [InlineData("CONST N = 1\nN = 2", "2:1", "is a constant")]
+    [InlineData("VIC_BORDER_COLOR = 2", "1:1", "write POKE VIC_BORDER_COLOR, value")]
+    [InlineData("SAVE GAME VIC_RASTER", "1:11", "nothing to save")]
     [InlineData("CONST N = D%", "1:11", "needs a fixed value")]
     [InlineData("DIM A(D%) AS BYTE", "1:7", "fixed number")]
     [InlineData("D% = D% / 0", "1:6", "divides by zero")]

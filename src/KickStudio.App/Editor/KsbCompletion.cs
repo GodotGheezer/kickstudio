@@ -1,11 +1,12 @@
 using System.Text.RegularExpressions;
 using AvaloniaEdit.Document;
+using KickStudio.Core.Assets;
 using KickStudio.Core.Basic;
 using KickStudio.Core.Projects;
 
 namespace KickStudio.App.Editor;
 
-/// <summary>Completion for KickStudio BASIC: its words, and the names of the project's assets.</summary>
+/// <summary>Completion for KickStudio BASIC: its words, the names of the project's assets, and those of the C64's hardware.</summary>
 public static partial class KsbCompletion
 {
     private static readonly IReadOnlyList<(string Word, string Description)> Words =
@@ -63,6 +64,7 @@ public static partial class KsbCompletion
             .Concat(assets.Where(a => KickAssCompletionData.Matches(a.Name, prefix) || a.Name.Contains("." + prefix, StringComparison.OrdinalIgnoreCase)))
             .OrderBy(w => w.Item1.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) ? 0 : 1)
             .ThenBy(w => w.Item1, StringComparer.Ordinal)
+            .Concat(HardwareSource.All.Where(l => l.Name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)).Select(l => (l.Name, $"${l.Address:x4}  {l.Description}")))
             .Select(w => new KickAssCompletionData(small ? w.Item1.ToLowerInvariant() : w.Item1, w.Item2));
     }
 
