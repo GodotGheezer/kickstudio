@@ -47,6 +47,12 @@ public sealed class KsbGameTests
     [InlineData("IF HIT(3) THEN END", "lda rt_hit|and #8|beq line_2_else1|jmp rt_end|line_2_else1:")]
     [InlineData("BORDER S", "lda var_s|sta VIC_BORDER_COLOR")]
     [InlineData("BACKGROUND 6", "lda #6|sta VIC_BG_COLOR0")]
+    [InlineData("BACKGROUND 11, S, 15, 2", "lda #11|sta VIC_BG_COLOR0|lda var_s|sta VIC_BG_COLOR1|lda #15|sta VIC_BG_COLOR2|lda #2|sta VIC_BG_COLOR3")]
+    [InlineData("SPRITE COLORS 2, S", "lda #2|sta VIC_SPRITE_MC1|lda var_s|sta VIC_SPRITE_MC2|lda #1|sta rt_sprite_shared     // SPRITE leaves them alone now")]
+    [InlineData("SPRITE 1 COLOR S", "lda var_s|sta rt_a|ldx #1|lda rt_a|and #15|ora #$80|jsr rt_sprite_own_color")]
+    [InlineData("SPRITE 1 COLOR OFF", "ldx #1|lda #0                  // the color from the sheet|jsr rt_sprite_own_color")]
+    [InlineData("SPRITE S SIZE 2, 1", "lda #2|sta rt_a|lda #1|sta rt_b|lda var_s|sta rt_t|lda rt_t|and #7|tax|jsr rt_sprite_size")]
+    [InlineData("SPRITE 3 BEHIND ON", "ldx #3|lda #4|jsr rt_sprite_behind")]
     [InlineData("VSYNC", "jsr rt_vsync")]
     [InlineData("W = RANDOM(300)", "lda #44|ldx #1|jsr rt_random|sta var_w|stx var_w + 1")]
     [InlineData("SPRITE 2 OFF", "lda rt_sprite_on|and #251|sta rt_sprite_on")]
@@ -81,6 +87,12 @@ public sealed class KsbGameTests
     [InlineData("SPRITE 0, NOBODY.SHIP, 1, 2", "2:11", "There is no sprite NOBODY.SHIP. The project has SPRITES.")]
     [InlineData("SPRITE 0, SPRITES.ALIEN_FLY, 1, 2", "2:11", "needs a frame: SPRITES.ALIEN_FLY(0)")]
     [InlineData("SPRITE 0, SPRITES.SHIP_BODY(1), 1, 2", "2:11", "takes no frame")]
+    [InlineData("SPRITE 0 SIZE 3, 1", "2:15", "1 for normal or 2 for double")]
+    [InlineData("SPRITE 0 SIZE 2", "2:16", "SPRITE 0 SIZE 2, 1")]
+    [InlineData("SPRITE 0 BEHIND", "2:16", "ON or OFF")]
+    [InlineData("SPRITE COLORS 5", "2:16", "SPRITE COLORS 2, 7")]
+    [InlineData("SPRITE 8 COLOR 1", "2:8", "sprites 0 to 7")]
+    [InlineData("BACKGROUND 1, 2, 3, 4, 5", "2:1", "up to 4 colors, not 5")]
     [InlineData("SHOW NOTHING", "2:6", "There is no screen or bitmap NOTHING. The project has GAMEOVER, TITLE.")]
     [InlineData("DRAW PLAYFIELD, 2", "2:17", "rows 0 to 1")]
     [InlineData("DRAW PLAYFIELD, S", "2:17", "fixed number")]
@@ -98,6 +110,14 @@ public sealed class KsbGameTests
         var error = Assert.Single(result.Diagnostics, d => d.Severity == DiagnosticSeverity.Error);
         Assert.Equal(place, $"{error.Line}:{error.Column}");
         Assert.Contains(message, error.Message);
+    }
+
+    [Fact]
+    public void TheWordsBehindSpriteCanStillBeVariables()
+    {
+        var result = Convert("DIM COLORS, COLOR, SIZE, BEHIND AS BYTE\nCOLORS = 1 : COLOR = 2 : SIZE = 3 : BEHIND = 4\nSPRITE COLORS, SPRITES.SHIP_BODY, SIZE, BEHIND\nSPRITE COLORS COLOR COLOR : SPRITE COLOR OFF : SPRITE COLORS OFF : SPRITE SIZE SIZE 1, 2\nSPRITE COLORS COLOR, SIZE");
+        Assert.Empty(result.Diagnostics);
+        Assert.Contains("sta VIC_SPRITE_MC1", result.Output!.Text);
     }
 
     [Fact]

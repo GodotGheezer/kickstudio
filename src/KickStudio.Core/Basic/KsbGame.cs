@@ -23,6 +23,36 @@ internal sealed class KsbGame
     /// <summary>Whether HIT works with boxes, which every sprite then has.</summary>
     public bool Boxes { get; set; }
 
+    /// <summary>True when the program uses SPRITE COLORS, so SPRITE has to look if it may set them.</summary>
+    public bool SharedColors { get; set; }
+
+    /// <summary>True when the program gives sprites colors of their own.</summary>
+    public bool OwnColors { get; set; }
+
+    /// <summary>True when the program changes the size of sprites.</summary>
+    public bool Sizes { get; set; }
+
+    /// <summary>True when sprites can be behind the picture.</summary>
+    public bool Behind { get; set; }
+
+    /// <summary>True when rt_sprite_look is in use: bit 0 for double width, bit 1 for double height, bit 2 for behind the picture.</summary>
+    public bool Looks => Sizes || Behind;
+
+    /// <summary>The registers for the bits of rt_sprite_look that are in use, with the variable that has the bits of all sprites.</summary>
+    public IEnumerable<(string Name, string Register, int Bit)> LookRegisters()
+    {
+        if (Sizes)
+        {
+            yield return ("wide", "VIC_SPRITE_EXPAND_X", 1);
+            yield return ("tall", "VIC_SPRITE_EXPAND_Y", 2);
+        }
+
+        if (Behind)
+        {
+            yield return ("behind", "VIC_SPRITE_PRIORITY", 4);
+        }
+    }
+
     /// <summary>The boxes of the pictures: left, top, width and height. The first stands for no box.</summary>
     public List<(int Left, int Top, int Width, int Height)> BoxList { get; } = [(0, 0, 0, 0)];
 
@@ -199,6 +229,7 @@ internal sealed class KsbGame
                         lda #0
                         sta VIC_IRQ_ENABLE
                 {(Sprites ? "        sta VIC_SPRITE_ENABLE" : "")}
+                {string.Concat(LookRegisters().Select(l => $"        sta {l.Register}\n"))}
                 {(Sound ? "        sta SID_VOLUME" : "")}
                         lda #<KERNAL_IRQ
                         sta KERNAL_IRQ_VECTOR
@@ -301,6 +332,7 @@ internal sealed class KsbGame
                             sta VIC_SPRITES_X_MSB
                             lda rt_sprite_multicolor
                             sta VIC_SPRITE_MULTICOLOR
+                    {string.Concat(LookRegisters().Select(l => $"        lda rt_sprites_{l.Name}\n        sta {l.Register}\n"))}
                             lda rt_sprite_on
                     {(Bitmaps ? "        ldx rt_bitmap           // no sprites over a bitmap\n        beq !+\n        lda #0\n!:" : "")}
                     {(HidesSprites ? "        ldx rt_sprites_hidden\n        beq !+\n        lda #0\n!:" : "")}
@@ -364,6 +396,8 @@ internal sealed class KsbGame
             sb.AppendLine(sprites.Set());
         }
 
+        sb.AppendLine(sprites.Looks());
+
         if (IsShared)
         {
             sb.AppendLine(sprites.Share());
@@ -418,7 +452,7 @@ internal sealed class KsbGame
                         lda rt_b + 1
                         sta rt_sprite_pointer, x
                         lda rt_r
-                        sta rt_sprite_color, x
+                {KsbSprites.StoreColor(this)}
                         cli
                         rts
                 """);

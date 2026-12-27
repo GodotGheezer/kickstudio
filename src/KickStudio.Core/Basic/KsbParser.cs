@@ -327,8 +327,12 @@ internal sealed partial class KsbParser
                 Add(new KsbVsync(span));
                 break;
             case "BORDER":
+                Add(new KsbColor(span, true, [ReadExpression()]));
+                break;
             case "BACKGROUND":
-                Add(new KsbColor(span, token.Text == "BORDER", ReadExpression()));
+                var colors = ReadList(ReadExpression);
+                Add(colors.Count <= 4 ? new KsbColor(span, false, colors)
+                    : throw new KsbSyntaxException($"BACKGROUND takes up to 4 colors, not {colors.Count}.", span));
                 break;
             case "PRINT":
                 ReadPrint(span);
@@ -611,10 +615,53 @@ internal sealed partial class KsbParser
             return;
         }
 
+        if (IsSpriteColors())
+        {
+            _next++;
+            var first = ReadExpression();
+            if (!Accept(","))
+            {
+                throw new KsbSyntaxException("SPRITE COLORS takes the two colors that multicolor sprites share, such as SPRITE COLORS 2, 7.", SpanOf(Current));
+            }
+
+            Add(new KsbSpriteColors(span, first, ReadExpression()));
+            return;
+        }
+
         var number = ReadExpression();
         if (Accept("OFF"))
         {
             Add(new KsbSpriteOff(span, number));
+            return;
+        }
+
+        if (Accept("COLOR"))
+        {
+            Add(new KsbSpriteColor(span, number, Accept("OFF") ? null : ReadExpression()));
+            return;
+        }
+
+        if (Accept("SIZE"))
+        {
+            var width = ReadExpression();
+            if (!Accept(","))
+            {
+                throw new KsbSyntaxException("SIZE takes a width and a height, each 1 or 2, such as SPRITE 0 SIZE 2, 1.", SpanOf(Current));
+            }
+
+            Add(new KsbSpriteSize(span, number, width, ReadExpression()));
+            return;
+        }
+
+        if (Accept("BEHIND"))
+        {
+            var on = Accept("ON");
+            if (!on && !Accept("OFF"))
+            {
+                throw new KsbSyntaxException("After BEHIND comes ON or OFF, such as SPRITE 0 BEHIND ON.", SpanOf(Current));
+            }
+
+            Add(new KsbSpriteBehind(span, number, on));
             return;
         }
 
@@ -631,6 +678,33 @@ internal sealed partial class KsbParser
         var x = ReadExpression();
         Expect(",");
         Add(new KsbSprite(span, number, picture, frame, x, ReadExpression()));
+    }
+
+    /// <summary>
+    /// Whether SPRITE COLORS sets colors. The word isn't reserved, so it can also be a variable with the number of a sprite:
+    /// SPRITE COLORS, SHEET.SHIP, X, Y or SPRITE COLORS OFF.
+    /// </summary>
+    private bool IsSpriteColors()
+    {
+        if (!Current.Is("COLORS") || _tokens[_next + 1] is { Kind: KsbTokenKind.Symbol, Text: not ("(" or "-") })
+        {
+            return false;
+        }
+
+        var after = _tokens[_next + 1];
+        if (after.Kind == KsbTokenKind.Number)
+        {
+            return true;
+        }
+
+        var (depth, commas) = (0, 0);
+        foreach (var token in _tokens.Skip(_next + 1).TakeWhile(t => t.Kind != KsbTokenKind.End && !t.Is(":") && !t.Is("ELSE")))
+        {
+            depth += token.Is("(") ? 1 : token.Is(")") ? -1 : 0;
+            commas += depth == 0 && token.Is(",") ? 1 : 0;
+        }
+
+        return commas == 1;
     }
 
     /// <summary>An asset's name. It can be a word that means something else elsewhere.</summary>

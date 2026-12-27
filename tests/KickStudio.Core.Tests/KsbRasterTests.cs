@@ -117,6 +117,7 @@ public sealed class KsbRasterTests : IDisposable
     [InlineData("MUSIC GAME", "FOR I = 0 TO 23 : SPRITE I, SPRITES.ALIEN_FLY(0), 30 + I * 12, 40 + I * 8 : NEXT")]
     [InlineData("DRAW LEVEL, 2 : MUSIC GAME : SPRITE 0, SPRITES.SHIP_BODY, 100, 100", "S = (S + 1) AND 127 : SCROLL S")]
     [InlineData("DRAW LEVEL, 2 : MUSIC GAME", "S = (S + 1) AND 127 : SCROLL S : FOR I = 0 TO 11 : SPRITE I, SPRITES.ALIEN_FLY(0), 30 + I * 12, 40 + I * 16 : NEXT")]
+    [InlineData("SPRITE COLORS 2, 7 : FOR I = 0 TO 5 : SPRITE I * 2 SIZE 2, 2 : SPRITE I COLOR I : SPRITE I * 3 BEHIND ON : NEXT : DRAW LEVEL, 2 : MUSIC GAME", "S = (S + 1) AND 127 : SCROLL S : FOR I = 0 TO 11 : SPRITE I, SPRITES.ALIEN_FLY(0), 30 + I * 12, 40 + I * 16 : NEXT")]
     public async Task EachRunsOnceAFrameAtItsLine(string first, string each)
     {
         var jar = Environment.GetEnvironmentVariable("KICKASS_JAR");

@@ -765,6 +765,26 @@ public sealed partial class KsbConverter
             case KsbSpriteOff off:
                 WriteSpriteOff(off);
                 break;
+            case KsbSpriteColors shared:
+                _generator.Byte(BindColor(shared.First));
+                _code.Add("sta VIC_SPRITE_MC1");
+                _generator.Byte(BindColor(shared.Second));
+                _code.Add("sta VIC_SPRITE_MC2", "lda #1", "sta rt_sprite_shared     // SPRITE leaves them alone now");
+                break;
+            case KsbSpriteColor own:
+                WriteSpriteColor(own);
+                break;
+            case KsbSpriteSize size:
+                WriteSpriteSize(size);
+                break;
+            case KsbSpriteBehind behind:
+                if (_names.BindSprite(behind.Number) is { } hidden)
+                {
+                    PassWithSprite(hidden);
+                    _code.Add($"lda #{(behind.On ? 4 : 0)}", "jsr rt_sprite_behind");
+                }
+
+                break;
             case KsbSprite sprite:
                 WriteSprite(sprite);
                 break;
@@ -803,14 +823,12 @@ public sealed partial class KsbConverter
                 _code.Add("jsr rt_vsync");
                 break;
             case KsbColor color:
-                var chosen = _names.BindWhole(color.Color);
-                if (chosen is KsbConstantValue { Value: < 0 or > 15 })
+                for (var n = 0; n < color.Colors.Count; n++)
                 {
-                    _names.Warning("The colors are 0 to 15.", color.Color.Span);
+                    _generator.Byte(BindColor(color.Colors[n]));
+                    _code.Add(color.Border ? "sta VIC_BORDER_COLOR" : $"sta VIC_BG_COLOR{n}");
                 }
 
-                _generator.Byte(chosen);
-                _code.Add(color.Border ? "sta VIC_BORDER_COLOR" : "sta VIC_BG_COLOR0");
                 break;
             case KsbAsm asm:
                 for (var n = 0; n < asm.Lines.Count; n++)
@@ -1140,6 +1158,15 @@ public sealed partial class KsbConverter
             }
         }
 
+        foreach (var statement in All(source.Statements))
+        {
+            _game.SharedColors |= statement is KsbSpriteColors;
+            _game.OwnColors |= statement is KsbSpriteColor;
+            _game.Sizes |= statement is KsbSpriteSize;
+            _game.Behind |= statement is KsbSpriteBehind;
+        }
+
+        _game.Sprites |= _game.SharedColors || _game.OwnColors || _game.Looks;
         _game.Boxes = source.Hits.Two || (source.Hits.One && _game.IsShared);
     }
 
@@ -1194,6 +1221,76 @@ public sealed partial class KsbConverter
         {
             _generator.Byte(number);
             _code.Add("and #7", "tax", "lda rt_bits, x", "eor #$ff", "and rt_sprite_on", "sta rt_sprite_on");
+        }
+    }
+
+    private KsbValue BindColor(KsbExpression color)
+    {
+        var value = _names.BindWhole(color);
+        if (value is KsbConstantValue { Value: < 0 or > 15 })
+        {
+            _names.Warning("The colors are 0 to 15.", color.Span);
+        }
+
+        return value;
+    }
+
+    private void WriteSpriteColor(KsbSpriteColor own)
+    {
+        var number = _names.BindSprite(own.Number);
+        var color = own.Color is null ? new KsbConstantValue(0) : BindColor(own.Color);
+        if (number is null)
+        {
+            return;
+        }
+
+        PassWithSprite(number, own.Color is null ? [] : [(color, "rt_a", null)]);
+        _code.Add(own.Color is null ? ["lda #0                  // the color from the sheet"] : ["lda rt_a", "and #15", "ora #$80"]);
+        _code.Add("jsr rt_sprite_own_color");
+    }
+
+    private void WriteSpriteSize(KsbSpriteSize size)
+    {
+        var number = _names.BindSprite(size.Number);
+        var width = Times(size.Width);
+        var height = Times(size.Height);
+        if (number is null)
+        {
+            return;
+        }
+
+        PassWithSprite(number, (width, "rt_a", null), (height, "rt_b", null));
+        _code.Add("jsr rt_sprite_size");
+
+        KsbValue Times(KsbExpression expression)
+        {
+            var value = _names.BindWhole(expression);
+            if (value is KsbConstantValue { Value: not (1 or 2) })
+            {
+                _names.Error("A sprite's width and height are 1 for normal or 2 for double.", expression.Span);
+            }
+
+            return value;
+        }
+    }
+
+    /// <summary>Loads numbers into zero page, and the number of a sprite into X.</summary>
+    private void PassWithSprite(KsbValue number, params IReadOnlyList<(KsbValue Value, string Low, string? High)> values)
+    {
+        _generator.Pass(number is KsbConstantValue ? values : [.. values, (number, "rt_t", null)]);
+        LoadSpriteNumber(number);
+    }
+
+    /// <summary>Puts the number of a sprite in X. One that isn't fixed is in rt_t.</summary>
+    private void LoadSpriteNumber(KsbValue number)
+    {
+        if (number is KsbConstantValue { Value: var n })
+        {
+            _code.Add($"ldx #{n}");
+        }
+        else
+        {
+            _code.Add(_game.IsShared ? ["ldx rt_t"] : ["lda rt_t", "and #7", "tax"]);
         }
     }
 
@@ -1288,18 +1385,20 @@ public sealed partial class KsbConverter
 
         if (sheet.Sprites.Any(s => s.Multicolor))
         {
+            var keep = _generator.NewLabel("colors");
+            if (_game.SharedColors)
+            {
+                _code.Add("lda rt_sprite_shared", $"bne {keep}");
+            }
+
             _code.Add($"lda #{upper}_MC1", "sta VIC_SPRITE_MC1", $"lda #{upper}_MC2", "sta VIC_SPRITE_MC2");
+            if (_game.SharedColors)
+            {
+                _code.Label(keep);
+            }
         }
 
-        if (number is KsbConstantValue { Value: var n })
-        {
-            _code.Add($"ldx #{n}");
-        }
-        else
-        {
-            _code.Add(_game.IsShared ? ["ldx rt_t"] : ["lda rt_t", "and #7", "tax"]);
-        }
-
+        LoadSpriteNumber(number);
         _code.Add("jsr rt_sprite");
 
         static int Attribute(KsbSpriteImage image) => image.Color | (image.Multicolor ? 0x80 : 0);

@@ -107,6 +107,19 @@ internal sealed record KsbWait(KsbSpan Span, KsbExpression Address, KsbExpressio
 /// <param name="Number">The hardware sprite, or null for all of them.</param>
 internal sealed record KsbSpriteOff(KsbSpan Span, KsbExpression? Number) : KsbStatement(Span);
 
+/// <summary>SPRITE COLORS: the two colors that all multicolor sprites share.</summary>
+internal sealed record KsbSpriteColors(KsbSpan Span, KsbExpression First, KsbExpression Second) : KsbStatement(Span);
+
+/// <summary>SPRITE n COLOR.</summary>
+/// <param name="Color">The sprite's own color, or null for the one from the sheet.</param>
+internal sealed record KsbSpriteColor(KsbSpan Span, KsbExpression Number, KsbExpression? Color) : KsbStatement(Span);
+
+/// <summary>SPRITE n SIZE. Each of the two is 1, or 2 for double.</summary>
+internal sealed record KsbSpriteSize(KsbSpan Span, KsbExpression Number, KsbExpression Width, KsbExpression Height) : KsbStatement(Span);
+
+/// <summary>SPRITE n BEHIND.</summary>
+internal sealed record KsbSpriteBehind(KsbSpan Span, KsbExpression Number, bool On) : KsbStatement(Span);
+
 /// <param name="Frame">The picture of an animation, for a <paramref name="Picture"/> that is one.</param>
 internal sealed record KsbSprite(KsbSpan Span, KsbExpression Number, KsbTarget Picture, KsbExpression? Frame, KsbExpression X, KsbExpression Y) : KsbStatement(Span);
 
@@ -135,7 +148,8 @@ internal sealed record KsbSound(KsbSpan Span, KsbTarget Effect, bool? On) : KsbS
 internal sealed record KsbVsync(KsbSpan Span) : KsbStatement(Span);
 
 /// <param name="Border">True for BORDER, false for BACKGROUND.</param>
-internal sealed record KsbColor(KsbSpan Span, bool Border, KsbExpression Color) : KsbStatement(Span);
+/// <param name="Colors">One color. BACKGROUND can have up to three more, which characters share.</param>
+internal sealed record KsbColor(KsbSpan Span, bool Border, IReadOnlyList<KsbExpression> Colors) : KsbStatement(Span);
 
 /// <summary>An ASM block. The lines are passed to Kick Assembler as they are.</summary>
 /// <param name="FirstLine">The line in the .ksb file of the first of <paramref name="Lines"/>.</param>
