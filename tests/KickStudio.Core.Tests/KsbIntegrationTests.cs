@@ -131,6 +131,12 @@ public sealed class KsbIntegrationTests : IDisposable
             FOR I = 1 TO 20 : H = H + 60 : V = V - 60 : GOSUB move : NEXT : IF MOUSEX = 511 AND MOUSEY = 255 THEN OK = OK + 1
             H = 100 : MOUSE LIMIT H, H + 1, H * 3, H + 20 : IF MOUSEX = 300 AND MOUSEY = 120 THEN OK = OK + 1
             MOUSE LIMIT 310, 130, 320, 140 : IF MOUSEX = 310 AND MOUSEY = 130 THEN OK = OK + 1
+            MOUSE AT 315, 135 : IF MOUSEX = 315 AND MOUSEY = 135 THEN OK = OK + 1
+            MOUSE AT MOUSEX - 2, MOUSEY + 2 : IF MOUSEX = 313 AND MOUSEY = 137 THEN OK = OK + 1
+            MOUSE AT 0, 255 : IF MOUSEX = 310 AND MOUSEY = 140 THEN OK = OK + 1
+            MOUSE LIMIT 0, 0, 511, 255 : MOUSE AT 1, 1 : MOUSE AT MOUSEX - 2, MOUSEY - 2 : IF MOUSEX = 0 AND MOUSEY = 0 THEN OK = OK + 1
+            MOUSE AT 510, 254 : MOUSE AT MOUSEX + 2, MOUSEY + 2 : IF MOUSEX = 511 AND MOUSEY = 255 THEN OK = OK + 1
+            H = 100 : V = 100 : GOSUB move : MOUSE AT 172, 120 : H = 110 : V = 110 : GOSUB move : IF MOUSEX = 177 AND MOUSEY = 115 THEN OK = OK + 1
             done: GOTO done
             start:
             ASM
@@ -150,7 +156,7 @@ public sealed class KsbIntegrationTests : IDisposable
             END ASM
             RETURN
             """;
-        Assert.Equal(13, await CountInVice(Program, vice!, ct));
+        Assert.Equal(19, await CountInVice(Program, vice!, ct));
     }
 
     [Theory]

@@ -788,6 +788,11 @@ public sealed partial class KsbConverter
             case KsbMouse mouse:
                 WriteMouse(mouse);
                 break;
+            case KsbMouseAt at:
+                var (pointerX, pointerY) = (BindMousePlace(at.X, "x"), BindMousePlace(at.Y, "y"));
+                _generator.Pass((pointerX, "rt_a", "rt_a + 1"), (pointerY, "rt_b", "rt_b + 1"));
+                _code.Add("jsr rt_mouse_move");
+                break;
             case KsbMouseLimit limit:
                 WriteMouseLimit(limit);
                 break;
@@ -1170,7 +1175,7 @@ public sealed partial class KsbConverter
             _game.OwnColors |= statement is KsbSpriteColor;
             _game.Sizes |= statement is KsbSpriteSize;
             _game.Behind |= statement is KsbSpriteBehind;
-            _game.Mouse |= statement is KsbMouse or KsbMouseLimit;
+            _game.Mouse |= statement is KsbMouse or KsbMouseAt or KsbMouseLimit;
         }
 
         _game.Sprites |= _game.SharedColors || _game.OwnColors || _game.Looks;
@@ -1324,17 +1329,24 @@ public sealed partial class KsbConverter
         _code.Add($"lda #{port}", "jsr rt_mouse_on");
     }
 
+    private KsbValue BindMousePlace(KsbExpression expression, string name)
+    {
+        var last = name == "x" ? KsbMouseCode.LastX : KsbMouseCode.LastY;
+        var value = _names.BindWhole(expression);
+        if (value is KsbConstantValue { Value: var place } && (place < 0 || place > last))
+        {
+            _names.Error($"The {name} of the pointer goes from 0 to {last}.", expression.Span);
+        }
+
+        return value;
+    }
+
     private void WriteMouseLimit(KsbMouseLimit limit)
     {
-        var places = limit.Places.Select(_names.BindWhole).ToList();
-        for (var i = 0; i < places.Count; i++)
+        var places = limit.Places.Select((p, i) => BindMousePlace(p, i % 2 == 0 ? "x" : "y")).ToList();
+        for (var i = 2; i < places.Count; i++)
         {
-            var (name, last) = i % 2 == 0 ? ("x", KsbMouseCode.LastX) : ("y", KsbMouseCode.LastY);
-            if (places[i] is KsbConstantValue { Value: var place } && (place < 0 || place > last))
-            {
-                _names.Error($"The {name} of the pointer goes from 0 to {last}.", limit.Places[i].Span);
-            }
-            else if (i >= 2 && places[i - 2] is KsbConstantValue first && places[i] is KsbConstantValue second && second.Value < first.Value)
+            if (places[i - 2] is KsbConstantValue first && places[i] is KsbConstantValue second && second.Value < first.Value)
             {
                 _names.Error("MOUSE LIMIT takes the left and top first, and then the right and bottom.", limit.Places[i].Span);
             }

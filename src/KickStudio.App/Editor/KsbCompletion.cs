@@ -38,7 +38,7 @@ public static partial class KsbCompletion
         ("LOAD", "LOAD name, 8, 1\nLoads data to the address it was saved from. Without the 1, it loads another program and runs it\nLOAD PART name loads a part made with PART\nLOAD GAME variable, array() gets a saved game back from the disk or an EasyFlash. ST is 0 when there was one"),
         ("LIMIT", "MOUSE LIMIT left, top, right, bottom\nKeeps the pointer of the mouse inside an area"),
         ("MID$", "MID$(text, first, count)\nCharacters from the middle of a text. The first character is number 1"),
-        ("MOUSE", "MOUSE ON port\nFollows a 1351 mouse in port 1 or 2. MOUSE OFF stops that\nMOUSE LIMIT left, top, right, bottom keeps the pointer inside an area"),
+        ("MOUSE", "MOUSE ON port\nFollows a 1351 mouse in port 1 or 2. MOUSE OFF stops that\nMOUSE AT x, y puts the pointer somewhere\nMOUSE LIMIT left, top, right, bottom keeps the pointer inside an area"),
         ("MOUSEX", "MOUSEX\nThe x of the mouse pointer, as for SPRITE: 24 to 343 is on the screen"),
         ("MOUSEY", "MOUSEY\nThe y of the mouse pointer, as for SPRITE: 50 to 249 is on the screen"),
         ("MUSIC", "MUSIC tune, or MUSIC OFF\nStarts a tune, or stops the music"),

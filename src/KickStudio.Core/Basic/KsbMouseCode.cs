@@ -101,6 +101,20 @@ internal static class KsbMouseCode
                 cli
                 rts
 
+        // Puts the pointer at x rt_a and y rt_b, or as near as the limits allow.
+        rt_mouse_move:
+                sei
+                ldx #0
+                lda rt_a
+                ldy rt_a + 1
+                jsr rt_mouse_place
+                ldx #2
+                lda rt_b
+                ldy rt_b + 1
+                jsr rt_mouse_place
+                cli
+                rts
+
         // Moves the pointer once a frame.
         rt_mouse_follow:
                 lda rt_mouse_port

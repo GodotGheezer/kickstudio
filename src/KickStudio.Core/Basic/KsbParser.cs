@@ -683,7 +683,7 @@ internal sealed partial class KsbParser
         Add(new KsbSprite(span, number, picture, frame, x, ReadExpression()));
     }
 
-    /// <summary>MOUSE ON, OFF or LIMIT. MOUSE and LIMIT aren't reserved, so they can also be variables.</summary>
+    /// <summary>MOUSE ON, OFF, AT or LIMIT. MOUSE and LIMIT aren't reserved, so they can also be variables.</summary>
     private void ReadMouse(KsbSpan span)
     {
         if (Accept("ON"))
@@ -695,6 +695,12 @@ internal sealed partial class KsbParser
         {
             Add(new KsbMouse(span, null));
         }
+        else if (Accept("AT"))
+        {
+            var place = ReadList(ReadExpression);
+            Add(place.Count == 2 ? new KsbMouseAt(span, place[0], place[1])
+                : throw new KsbSyntaxException($"MOUSE AT takes two values, x and y, not {place.Count}.", span));
+        }
         else if (Accept("LIMIT"))
         {
             var places = ReadList(ReadExpression);
@@ -703,7 +709,7 @@ internal sealed partial class KsbParser
         }
         else
         {
-            throw new KsbSyntaxException("After MOUSE comes ON, OFF or LIMIT, such as MOUSE ON 1.", SpanOf(Current));
+            throw new KsbSyntaxException("After MOUSE comes ON, OFF, AT or LIMIT, such as MOUSE ON 1.", SpanOf(Current));
         }
     }
 

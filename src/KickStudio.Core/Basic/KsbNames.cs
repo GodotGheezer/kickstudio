@@ -188,7 +188,7 @@ internal sealed partial class KsbNames
 
         if (target is KsbName pointer && IsMouse(pointer.Name))
         {
-            Error($"{pointer.Name} is where the mouse is, so it can't change here. MOUSE LIMIT keeps the pointer inside an area.", pointer.Span);
+            Error($"{pointer.Name} is where the mouse is, so it can't change here. MOUSE AT puts the pointer somewhere.", pointer.Span);
             return null;
         }
 

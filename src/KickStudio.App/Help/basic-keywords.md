@@ -670,7 +670,7 @@ Port 1 shares its wires with the keyboard, so there a button can also look like 
 
 Where the pointer is, in the same numbers that `SPRITE` takes: `MOUSEX` is 24 at the left edge of the screen and 343 at the right, and `MOUSEY` is 50 at the top and 249 at the bottom. A sprite there has its top left corner at the pointer, so draw an arrow with its tip in that corner. The character below the pointer is at column `(MOUSEX - 24) / 8` and row `(MOUSEY - 50) / 8`.
 
-They only change with the mouse. Both belong to the mouse in programs that use `MOUSE`, unless the program has a `DIM` or `CONST` of the same name. In other programs they are normal variables.
+They only change with the mouse and with `MOUSE AT`. Both belong to the mouse in programs that use `MOUSE`, unless the program has a `DIM` or `CONST` of the same name. In other programs they are normal variables.
 
 ```
 DIM C AS BYTE, R AS BYTE
@@ -681,6 +681,25 @@ paint:
   C = (MOUSEX - 24) / 8 : R = (MOUSEY - 50) / 8
   IF JOY(1, FIRE) THEN PRINT AT C, R; "*";
   GOTO paint
+```
+
+### MOUSE AT
+
+`MOUSE AT x, y`
+
+Puts the pointer somewhere, in the same numbers that `MOUSEX` and `MOUSEY` give. A mouse goes on from there. A place outside the limits becomes the nearest one inside them, so the pointer can't get lost. It also works without `MOUSE ON`, so a joystick can move the same pointer, and the rest of the program doesn't have to know which of them did:
+
+```
+MOUSE ON 1
+MOUSE AT 172, 120
+pointer:
+  VSYNC
+  IF JOY(2, LEFT) THEN MOUSE AT MOUSEX - 2, MOUSEY
+  IF JOY(2, RIGHT) THEN MOUSE AT MOUSEX + 2, MOUSEY
+  IF JOY(2, UP) THEN MOUSE AT MOUSEX, MOUSEY - 2
+  IF JOY(2, DOWN) THEN MOUSE AT MOUSEX, MOUSEY + 2
+  SPRITE 0, SPRITES.SHIP_BODY, MOUSEX, MOUSEY
+  GOTO pointer
 ```
 
 ### MOUSE LIMIT

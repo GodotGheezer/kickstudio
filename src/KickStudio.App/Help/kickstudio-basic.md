@@ -223,6 +223,7 @@ play:
 | `JOY(port, direction)` | True while the joystick is held. The direction is `UP`, `DOWN`, `LEFT`, `RIGHT` or `FIRE` |
 | `MOUSE ON port`, `MOUSE OFF` | Follows a 1351 mouse in port 1 or 2, or stops that |
 | `MOUSEX`, `MOUSEY` | Where the mouse pointer is, as `SPRITE` counts |
+| `MOUSE AT x, y` | Puts the pointer somewhere |
 | `MOUSE LIMIT left, top, right, bottom` | Keeps the pointer inside an area. See [MOUSE](basic-keywords.md#mouse) |
 | `VSYNC` | Waits for the next frame, 50 a second on PAL and 60 on NTSC. A game loop with it runs at a steady speed |
 | `ON RASTER line GOSUB label` | Runs a subroutine whenever the picture gets to a line. See [Raster lines](#raster-lines) |
