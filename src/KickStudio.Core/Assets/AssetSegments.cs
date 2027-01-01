@@ -65,6 +65,9 @@ internal sealed partial class AssetSegments
         return a.Overlaps(b) || ShareOutput(a, b);
     }
 
+    /// <summary>Whether the source imports a generated include anywhere, also where that depends on a condition.</summary>
+    public bool Imports(string include) => _segments.ContainsKey(include);
+
     /// <summary>Whether one output puts the contents of two segments together.</summary>
     public bool ShareOutput(string segment, string other) => ShareOutput([segment], [other]);
 
