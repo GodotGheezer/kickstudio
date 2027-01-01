@@ -305,7 +305,7 @@ PRINT WRAP 0, 12, 40, CENTER; "{yellow}YOU HAVE"; 12; "COINS"
 - Colors and `{rvs on}` in braces work. Cursor keys don't belong here, and neither do `TAB`, `SPC` and commas between the items.
 - Afterwards the cursor is at the left edge of the box, in the row below the text. With a semicolon at the end, it is right behind the text.
 
-It writes to the normal screen at $0400. While `SHOW` has a bitmap on the screen, the text doesn't show.
+It writes to the normal screen at $0400. While `SHOW` has a bitmap on all of the screen, the text doesn't show. Below a picture from `SHOW bitmap, rows` it does, so give the box a row of the text there: after `SHOW TITLE, 17`, 17 or more.
 
 ### CHARSET
 
@@ -321,7 +321,8 @@ PRINT "{clr}IN OUR OWN LETTERS"
 The letters have to be at their usual places in the charset: A is character 1, and a space is 32. In the charset editor, **ROM font (upper)** puts the C64's characters there, so you can draw over those.
 
 - In a multicolor charset, `PRINT` in the first eight colors shows normal letters, and in the other eight multicolor ones. `CHARSET` sets the colors that the characters of a multicolor or ECM charset share, and leaves the background as it is.
-- It ends a bitmap from `SHOW` and stops a map that scrolls. What the screen then shows is what was in its memory, so begin with a `{clr}`.
+- It ends a bitmap that `SHOW` has on all of the screen, and stops a map that scrolls. What the screen then shows is what was in its memory, so begin with a `{clr}`.
+- With `SHOW bitmap, rows`, the picture stays, and only the text below it gets the new font.
 - `DRAW`, and `SHOW` with a PETSCII screen, set the charset of the map or screen, so use `CHARSET` after them.
 - A charset in a part loads by itself.
 
@@ -412,7 +413,7 @@ DRAW PLAYFIELD
 BACKGROUND 0, 11, 12
 ```
 
-On a screen with neither multicolor nor ECM characters, only the first color shows.
+On a screen with neither multicolor nor ECM characters, only the first color shows. Below a picture from `SHOW` with rows, `BACKGROUND` sets the color behind the text.
 
 ## Fixed data
 
@@ -618,9 +619,52 @@ See [Saved games](kickstudio-basic.md#saved-games) for when to save, on a [disk]
 
 ### SHOW
 
-`SHOW name`
+`SHOW name`, `SHOW bitmap, rows`
 
-Shows a PETSCII screen or a bitmap from the project, with its colors. The screen is dark for a moment until the picture is complete. After a PETSCII screen, `PRINT` can write on it. Sprites are hidden while a bitmap shows.
+Shows a PETSCII screen or a bitmap from the project, with its colors. The screen is dark for a moment until the picture is complete. After a PETSCII screen, `PRINT` can write on it.
+
+Sprites stay where they are, in front of the new picture. Use `SPRITE OFF` first if they don't belong to it.
+
+With a number of rows, 1 to 24, only the top of the bitmap shows, and the rest of the screen is for text. An adventure game with a picture above and its story below begins like this:
+
+```
+SHOW TITLE, 17
+BACKGROUND 6
+PRINT AT 1, 19; "LOOK AT";
+PRINT AT 1, 21; "You are in a dark hall.";
+```
+
+- The rows count from the top, and each is 8 lines high. After `SHOW TITLE, 17`, the picture has rows 0 to 16, and the text has rows 17 to 24. The cursor goes to the first row of text.
+- `PRINT`, `PRINT AT` and `INPUT` work in the rows of text. When they are full, only the text moves up. `CHR$(147)` empties only the text, and `CHR$(19)` goes to its first row. The last row is not a good place for `INPUT`, because a long answer would move the picture's colors. Don't `PRINT AT` a row of the picture: the characters don't show there, and their colors spoil the picture.
+- The text has the font that `PRINT` had before the picture, also one from `CHARSET`. `CHARSET` can change it while the picture is there, too. The text has the background color of the picture until `BACKGROUND` changes it.
+- Another `SHOW` with the same number of rows changes only the picture, and the text stays. With a different number, or after anything else was on the screen, the rows of text begin empty.
+- The last line of the picture is black. The C64 needs that time to go from the picture to the text.
+- The number of rows is fixed, so it can be a number or a `CONST`, but not a variable.
+- While a picture has text below it, timer B of CIA 2 counts the time that a line takes. Don't use this timer in an `ASM` block then.
+
+`SHOW name` without rows, or `DRAW`, uses all of the screen again.
+
+### PATCH
+
+`PATCH bitmap, column, row, width, height`
+
+Copies a part of another bitmap to the same place of the picture on the screen. This is how a door opens, a lamp goes on or a face talks, without a whole new picture in memory:
+
+```
+SHOW TITLE
+GET A$ : IF A$ <> "" THEN PATCH TITLE, 30, 9, 3, 2
+```
+
+Draw a second version of the picture, such as `mill_talk.bitmap.json` for `mill.bitmap.json`. `PATCH MILL_TALK, 30, 9, 3, 2` then takes the cells from there: 3 cells wide and 2 high, with the corner at column 30 and row 9. A cell is 8 by 8 pixels, and the columns are 0 to 39 and the rows 0 to 24, as for `PRINT AT`. The **bitmap editor** shows the cell below the pointer.
+
+- Only these cells go into the program, 10 bytes for each. The rest of the second picture takes no memory, so you can have many patches. Because of that, the four numbers have to be fixed.
+- A patch in the code of a `PART` loads with that part.
+- To go back, patch the same cells from the first picture: `PATCH MILL, 30, 9, 3, 2`.
+- The patch stays when the same picture is shown again. When its part loads again, the picture is as you drew it.
+- Both pictures need the same mode, multicolor or hires, and the same background color, because a patch doesn't change those.
+- `PATCH` does nothing while no bitmap shows.
+
+`PATCH` is not a reserved word, so you can still have a variable with that name.
 
 ### DRAW
 
@@ -658,7 +702,7 @@ On a map that doesn't scroll, `FLAGS` goes by the character at the place. Tiles 
 
 ### SPRITE
 
-`SPRITE number, picture, x, y`, `SPRITE number, animation(frame), x, y`, `SPRITE number OFF`, `SPRITE OFF`
+`SPRITE number, picture, x, y`, `SPRITE number, animation(frame), x, y`, `SPRITE number, object, x, y`, `SPRITE number OFF`, `SPRITE OFF`
 
 Shows a sprite from a sprite sheet, or moves it there. The number is 0 to 7, and where two overlap, the one with the lower number is in front. With `DIM SPRITE(23)` it goes up to 23, as [More than 8 sprites](kickstudio-basic.md#more-than-8-sprites) explains. The color and multicolor come from the sheet.
 
@@ -676,6 +720,19 @@ walk:
 ```
 
 `OFF` hides one sprite, or all without a number. The next `SPRITE` shows it again.
+
+**Objects.** A figure that is bigger than one sprite is an [object](sprites.md#objects-big-and-layered-sprites) in the sprite editor. `SPRITE 1, DARWYN.STAND, X, Y` shows all of it with its top left corner at `X` and `Y`. It takes as many numbers as the object has sprites: with 7 sprites, `SPRITE 1` uses the numbers 1 to 7. They all move in the same frame, so the figure never comes apart.
+
+For an animation of objects, turn on **Frames are objects** in the sprite editor. `SPRITE 1, DARWYN.WALK(T / 6), X, Y` then works like an animation of single sprites. When one frame has fewer sprites than another, the numbers it doesn't need are hidden. To hide an object, hide each of its numbers:
+
+```
+DIM I AS BYTE
+FOR I = 1 TO 7 : SPRITE I OFF : NEXT
+```
+
+`COLOR`, `SIZE` and `BEHIND` work on single numbers too. A bigger `SIZE` doesn't move the parts of an object away from each other.
+
+**Over a bitmap.** Sprites show over every picture from `SHOW`. The C64 only sees 16 KB of memory at a time, and the sprite sheets are usually in other 16 KB than the bitmap. `SPRITE` then copies a picture to where the C64 sees it, the first time it needs it, which takes about a tenth of a frame for each sprite. You don't have to do anything for it. See [Memory](kickstudio-basic.md#memory).
 
 The commands below change how sprites look. They work before and after a sprite is shown, and what they set stays until you change it, also when the sprite gets another picture or is hidden for a while. It belongs to the number, so when a number goes from a boss to a small enemy, set its size back. With more than 8 sprites, the changes show at the next `VSYNC`.
 
@@ -735,6 +792,32 @@ SPRITE 0 SIZE 2, 1
 SPRITE 0, SPRITES.SHIP_BODY, 100, 100
 SPRITE 0 BEHIND ON
 ```
+
+### STREAM
+
+`STREAM sheet, ...`
+
+Leaves a sprite sheet in the cartridge instead of memory. `SPRITE` then copies a picture to memory whenever a sprite gets a new one, so a figure can have hundreds of pictures. Write it on a line of its own, usually at the top of the program:
+
+```
+STREAM SPRITES
+DIM T AS WORD
+walk:
+  VSYNC
+  T = T + 1
+  SPRITE 1, SPRITES.ALIEN_FLY(T / 6), 100, 150
+  GOTO walk
+```
+
+All of `SPRITE` works as before, with single sprites, animations and objects.
+
+- It needs the output type **CRT** with the type **Magic Desk** or **EasyFlash**. Both have room for thousands of sprites.
+- The sheet takes none of the 8 KB for sprites and charsets, except for two pictures for each sprite number that shows it. With numbers 1 to 7, that is 1 KB.
+- Copying a picture takes about a tenth of a frame, and nothing is copied while a sprite only moves. A figure of 7 sprites needs about three quarters of a frame for a new picture. Change it every few frames, and leave the other big work of your game to the frames between.
+- Over a bitmap with text below it, sprites from the cartridge only show in front of the picture. The part that is in front of the text is cut off.
+- A sheet can't be in a `STREAM` and in a `PART`.
+
+`STREAM` is not a reserved word, so you can still have a variable with that name.
 
 ### HIT
 

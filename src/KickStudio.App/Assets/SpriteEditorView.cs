@@ -33,6 +33,9 @@ public sealed class SpriteEditorView : UserControl, IAssetEditor
     private readonly ListBox _animList = new() { Height = 90 };
     private readonly TextBox _animName = new() { PlaceholderText = "Animation name" };
     private readonly TextBox _animFrames = new() { PlaceholderText = "Frames, e.g. 0 1 2 1" };
+    private readonly CheckBox _animObjects = new() { Content = "Frames are objects" };
+    private readonly ObjectCanvas _animObjectPreview = new() { Interactive = false, ShowGrid = false, Width = 192, Height = 168 };
+    private readonly ContentControl _animPreviewHost = new();
     private readonly NumericUpDown _animFps = new() { Minimum = 1, Maximum = 50, Value = 8, Increment = 1, FormatString = "0" };
     private readonly ToggleButton _play = new() { Content = "Play" };
     private readonly DispatcherTimer _animTimer = new();
@@ -204,10 +207,13 @@ public sealed class SpriteEditorView : UserControl, IAssetEditor
         right.Children.Add(new TextBlock { Text = "Animations", FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 8, 0, 0) });
         right.Children.Add(_animList);
         right.Children.Add(_animName);
+        ToolTip.SetTip(_animFrames, "The numbers of the frames in the order they play. They are the numbers in the list of sprites, or of objects.");
         right.Children.Add(_animFrames);
+        ToolTip.SetTip(_animObjects, "Each frame is an object with all its sprites, for a figure that is bigger than one sprite");
+        right.Children.Add(_animObjects);
         right.Children.Add(Labeled("Frames per second", _animFps));
         right.Children.Add(animButtons);
-        right.Children.Add(new Border { Child = _animPreview, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 4) });
+        right.Children.Add(new Border { Child = _animPreviewHost, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 4) });
 
         var root = new DockPanel();
         DockPanel.SetDock(tools, Dock.Top);
@@ -309,13 +315,14 @@ public sealed class SpriteEditorView : UserControl, IAssetEditor
     {
         _canvas.Sheet = _sheet;
         _preview.Sheet = _sheet;
-        _animPreview.Sheet = _sheet;
+        _animPreview.Sheet = _animObjectPreview.Sheet = _sheet;
         _canvas.StrokeStarting += PushUndo;
         _canvas.PixelsChanged += () =>
         {
             SetDirty(true);
             _preview.InvalidateVisual();
             _animPreview.InvalidateVisual();
+            _animObjectPreview.InvalidateVisual();
         };
         _canvas.Hover += p => UpdateInfo(p);
         _objectCanvas.Sheet = _sheet;
@@ -327,6 +334,7 @@ public sealed class SpriteEditorView : UserControl, IAssetEditor
             _objectPreview.InvalidateVisual();
             _preview.InvalidateVisual();
             _animPreview.InvalidateVisual();
+            _animObjectPreview.InvalidateVisual();
         };
         _objectCanvas.Hover += hit => UpdateInfo(hit is { } h ? (h.X, h.Y) : null, hit?.Sprite);
         _objectList.SelectionChanged += (_, _) =>
@@ -406,6 +414,7 @@ public sealed class SpriteEditorView : UserControl, IAssetEditor
         };
         _animName.LostFocus += (_, _) => ApplyAnimation();
         _animFrames.LostFocus += (_, _) => ApplyAnimation();
+        _animObjects.IsCheckedChanged += (_, _) => ApplyAnimation();
         _animFps.ValueChanged += (_, _) => ApplyAnimation();
         _play.IsCheckedChanged += (_, _) =>
         {
@@ -512,6 +521,7 @@ public sealed class SpriteEditorView : UserControl, IAssetEditor
         _canvas.InvalidateVisual();
         _preview.InvalidateVisual();
         _animPreview.InvalidateVisual();
+        _animObjectPreview.InvalidateVisual();
         _objectCanvas.InvalidateVisual();
         _objectPreview.InvalidateVisual();
         UpdateInfo(null);
@@ -709,7 +719,7 @@ public sealed class SpriteEditorView : UserControl, IAssetEditor
     private void RefreshAnimations(int select)
     {
         _updating = true;
-        _animList.ItemsSource = _sheet.Animations.Select(a => $"{a.Name} ({a.Frames.Count} frames)").ToList();
+        _animList.ItemsSource = _sheet.Animations.Select(a => $"{a.Name} ({a.Frames.Count} {(a.OfObjects ? "objects" : "frames")})").ToList();
         _animList.SelectedIndex = _sheet.Animations.Count == 0 ? -1 : Math.Clamp(select, 0, _sheet.Animations.Count - 1);
         _updating = false;
         ShowAnimation();
@@ -724,9 +734,11 @@ public sealed class SpriteEditorView : UserControl, IAssetEditor
         _updating = true;
         _animName.Text = anim?.Name ?? string.Empty;
         _animFrames.Text = anim is null ? string.Empty : string.Join(' ', anim.Frames);
+        _animObjects.IsChecked = anim?.OfObjects == true;
         _animFps.Value = anim?.Fps ?? 8;
         _updating = false;
         _animName.IsEnabled = _animFrames.IsEnabled = _animFps.IsEnabled = _play.IsEnabled = anim is not null;
+        _animObjects.IsEnabled = anim is not null && (anim.OfObjects || _sheet.Objects.Count > 0);
         if (anim is null)
         {
             _play.IsChecked = false;
@@ -744,14 +756,16 @@ public sealed class SpriteEditorView : UserControl, IAssetEditor
             return;
         }
 
-        var frames = (_animFrames.Text ?? string.Empty)
+        var ofObjects = _animObjects.IsChecked == true;
+        var count = ofObjects ? _sheet.Objects.Count : _sheet.Sprites.Count;
+        var frames = ofObjects != anim.OfObjects ? Enumerable.Range(0, count).ToList() : (_animFrames.Text ?? string.Empty)
             .Split([' ', ',', ';'], StringSplitOptions.RemoveEmptyEntries)
             .Select(t => int.TryParse(t, NumberStyles.Integer, CultureInfo.InvariantCulture, out var f) ? f : -1)
-            .Where(f => f >= 0 && f < _sheet.Sprites.Count)
+            .Where(f => f >= 0 && f < count)
             .ToList();
         var name = string.IsNullOrWhiteSpace(_animName.Text) ? anim.Name : _animName.Text.Trim();
         var fps = (int)(_animFps.Value ?? 8);
-        if (frames.SequenceEqual(anim.Frames) && name == anim.Name && fps == anim.Fps)
+        if (frames.SequenceEqual(anim.Frames) && name == anim.Name && fps == anim.Fps && ofObjects == anim.OfObjects)
         {
             return;
         }
@@ -760,11 +774,12 @@ public sealed class SpriteEditorView : UserControl, IAssetEditor
         anim.Frames = frames;
         anim.Name = name;
         anim.Fps = fps;
+        anim.OfObjects = ofObjects;
         SetDirty(true);
         RefreshAnimations(_animList.SelectedIndex);
     }
 
-    private void AddAnimation()
+    internal void AddAnimation()
     {
         PushUndo();
         _sheet.Animations.Add(new SpriteAnimation
@@ -802,9 +817,18 @@ public sealed class SpriteEditorView : UserControl, IAssetEditor
 
     private void ShowAnimationFrame()
     {
-        _animPreview.Sprite = CurrentAnimation is { Frames.Count: > 0 } anim
-            ? _sheet.Sprites[Math.Clamp(anim.Frames[_animFrame % anim.Frames.Count], 0, _sheet.Sprites.Count - 1)]
-            : null;
+        var anim = CurrentAnimation;
+        int? frame = anim is { Frames.Count: > 0 } ? anim.Frames[_animFrame % anim.Frames.Count] : null;
+        if (anim?.OfObjects == true)
+        {
+            _animPreviewHost.Content = _animObjectPreview;
+            _animObjectPreview.Object = frame is { } o ? _sheet.Objects.ElementAtOrDefault(o) : null;
+            _animObjectPreview.InvalidateVisual();
+            return;
+        }
+
+        _animPreviewHost.Content = _animPreview;
+        _animPreview.Sprite = frame is { } f ? _sheet.Sprites[Math.Clamp(f, 0, _sheet.Sprites.Count - 1)] : null;
         _animPreview.InvalidateVisual();
     }
 
@@ -840,7 +864,7 @@ public sealed class SpriteEditorView : UserControl, IAssetEditor
         var objectIndex = _objectList.SelectedIndex;
         var layer = ActiveLayer;
         _sheet = SpriteSheet.FromJson(json);
-        _canvas.Sheet = _preview.Sheet = _animPreview.Sheet = _sheet;
+        _canvas.Sheet = _preview.Sheet = _animPreview.Sheet = _animObjectPreview.Sheet = _sheet;
         _objectCanvas.Sheet = _objectPreview.Sheet = _sheet;
         SetDirty(true);
         var inObject = CurrentObjectIndexValid(objectIndex) && _canvasHost.Content == _objectCanvas;
@@ -877,7 +901,7 @@ public sealed class SpriteEditorView : UserControl, IAssetEditor
     private void RefreshObjects(int select, int layer = 0)
     {
         _updating = true;
-        _objectList.ItemsSource = _sheet.Objects.Select(o => $"{o.Name} ({o.Columns}x{o.Rows}{(o.Layers.Count > 1 ? $", {o.Layers.Count} layers" : "")})").ToList();
+        _objectList.ItemsSource = _sheet.Objects.Select((o, i) => $"{i}  {o.Name} ({o.Columns}x{o.Rows}{(o.Layers.Count > 1 ? $", {o.Layers.Count} layers" : "")})").ToList();
         _objectList.SelectedIndex = CurrentObjectIndexValid(select) ? select : -1;
         _updating = false;
         if (_objectList.SelectedIndex >= 0)
@@ -1030,21 +1054,13 @@ public sealed class SpriteEditorView : UserControl, IAssetEditor
 
     private void DeleteObject()
     {
-        if (CurrentObject is not { } obj)
+        if (CurrentObject is null)
         {
             return;
         }
 
-        var sprites = obj.Layers.SelectMany(l => l.Sprites).Where(i => i >= 0).ToHashSet();
-        if (sprites.Count >= _sheet.Sprites.Count)
-        {
-            sprites.Remove(sprites.Min());
-        }
-
         PushUndo();
-        var index = _objectList.SelectedIndex;
-        _sheet.Objects.RemoveAt(index);
-        _sheet.RemoveSprites(sprites);
+        _sheet.RemoveObject(_objectList.SelectedIndex);
         SetDirty(true);
         LeaveObject();
         RefreshSpriteList(0);
@@ -1196,6 +1212,12 @@ public sealed class SpriteEditorView : UserControl, IAssetEditor
 
     /// <summary>For tests: the object canvas.</summary>
     internal ObjectCanvas ObjectCanvasForTest => _objectCanvas;
+
+    internal SpriteObject? AnimatedObjectForTest => _animPreviewHost.Content == _animObjectPreview ? _animObjectPreview.Object : null;
+
+    internal void SetAnimationOfObjects(bool objects) => _animObjects.IsChecked = objects;
+
+    internal void DeleteObjectForTest() => DeleteObject();
 
     internal SpriteObject? CurrentObjectForTest => CurrentObject;
 

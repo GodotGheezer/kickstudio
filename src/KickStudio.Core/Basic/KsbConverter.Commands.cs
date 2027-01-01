@@ -244,16 +244,31 @@ public sealed partial class KsbConverter
             var lines = new List<string> { $"{label}:" };
             if (charset is not null)
             {
-                lines.AddRange(LoadPartOf(charset).Select(l => "        " + l));
+                // A picture with text below stays, like the sprites do when a part with a sheet loads.
+                lines.AddRange(_game.TextBelow ? LoadPartOf(charset).Select(l => "        " + l) : Load(charset, 25));
             }
 
             void Set(string value, string register) => lines.AddRange([$"        lda #{value}", $"        sta {register}"]);
             lines.AddRange(StopScrolling());
-            lines.AddRange(SetBitmap(false));
+            if (_game.TextBelow)
+            {
+                // Below a picture, only the text changes. SHOW with rows also goes by these when the picture comes later.
+                Set(upper is null ? "$15" : $"$11 | {upper}_D018", "rt_text_memory");
+                Set(upper is null ? "$08" : $"$08 | ({upper}_MULTICOLOR << 4)", "rt_text_control2");
+                Set(upper is null ? "$1b" : $"$1b | ({upper}_ECM << 6)", "rt_text_control1");
+                lines.AddRange(["        lda rt_text_row", "        bne !colors+"]);
+            }
+
+            lines.AddRange(NoBitmap());
             lines.AddRange(["        lda CIA2_PORT_A", "        ora #%00000011          // VIC bank 0", "        sta CIA2_PORT_A"]);
             Set(upper is null ? "$15" : $"$10 | {upper}_D018", "VIC_MEMORY");
             Set(upper is null ? "$08" : $"$08 | ({upper}_MULTICOLOR << 4)", "VIC_CONTROL2");
             Set(upper is null ? "$1b" : $"$1b | ({upper}_ECM << 6)", "VIC_CONTROL1");
+            if (_game.TextBelow)
+            {
+                lines.Add("!colors:");
+            }
+
             if (charset is { HasSharedColors: true })
             {
                 Set($"{upper}_MC1", "VIC_BG_COLOR1");

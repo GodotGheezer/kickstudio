@@ -108,12 +108,16 @@ public sealed class Sprite
     }
 }
 
-/// <summary>A named animation: a list of sprite indexes and a speed.</summary>
+/// <summary>A named animation: a list of sprite or object indexes and a speed.</summary>
 public sealed class SpriteAnimation
 {
     public string Name { get; set; } = "anim";
 
     public List<int> Frames { get; set; } = [];
+
+    /// <summary>True when the frames are objects of the sheet instead of single sprites.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool OfObjects { get; set; }
 
     /// <summary>Frames shown per second in the preview (the game decides its own speed).</summary>
     public int Fps { get; set; } = 8;
@@ -370,6 +374,24 @@ public sealed class SpriteSheet
         return copy;
     }
 
+    /// <summary>Removes an object with its sprites, except the last sprite of the sheet, and takes it out of animations.</summary>
+    public void RemoveObject(int index)
+    {
+        var sprites = Objects[index].Layers.SelectMany(l => l.Sprites).Where(i => i >= 0).ToHashSet();
+        if (sprites.Count >= Sprites.Count)
+        {
+            sprites.Remove(sprites.Min());
+        }
+
+        Objects.RemoveAt(index);
+        foreach (var anim in Animations.Where(a => a.OfObjects))
+        {
+            anim.Frames = anim.Frames.Where(f => f != index).Select(f => f > index ? f - 1 : f).ToList();
+        }
+
+        RemoveSprites(sprites);
+    }
+
     /// <summary>Removes sprites, fixing animations and objects that point at later sprites.</summary>
     public void RemoveSprites(IEnumerable<int> indexes)
     {
@@ -383,7 +405,7 @@ public sealed class SpriteSheet
 
         Sprites = Sprites.Where((_, i) => !remove.Contains(i)).ToList();
         int Map(int i) => i >= 0 && i < map.Length ? map[i] : -1;
-        foreach (var anim in Animations)
+        foreach (var anim in Animations.Where(a => !a.OfObjects))
         {
             anim.Frames = anim.Frames.Select(Map).Where(f => f >= 0).ToList();
         }
@@ -399,7 +421,7 @@ public sealed class SpriteSheet
     {
         (Sprites[a], Sprites[b]) = (Sprites[b], Sprites[a]);
         int Map(int f) => f == a ? b : f == b ? a : f;
-        foreach (var anim in Animations)
+        foreach (var anim in Animations.Where(a => !a.OfObjects))
         {
             anim.Frames = anim.Frames.Select(Map).ToList();
         }

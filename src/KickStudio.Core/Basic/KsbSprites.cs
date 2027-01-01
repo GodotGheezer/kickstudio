@@ -18,7 +18,7 @@ internal sealed class KsbSprites(KsbGame game)
     public const int Hardware = 8;
 
     /// <summary>Two sorted lists take turns: the interrupts show one while VSYNC writes the other.</summary>
-    private const int SecondList = 32;
+    public const int SecondList = 32;
 
     /// <summary>The first raster line where a sprite can't be seen any more, and where interrupts between sprites end.</summary>
     public const int Bottom = 250;
@@ -48,6 +48,8 @@ internal sealed class KsbSprites(KsbGame game)
                 rt_sprite:
                         cpx #{_count}
                         bcs !+
+                {(game.Images ? "        jsr rt_image_find" : "")}
+                rt_sprite_set:
                         lda rt_a
                         sta rt_sprite_x, x
                         lda rt_a + 1
@@ -55,8 +57,7 @@ internal sealed class KsbSprites(KsbGame game)
                         sta rt_sprite_x_high, x
                         lda rt_b
                         sta rt_sprite_y, x
-                        lda rt_b + 1
-                        sta rt_sprite_pointer, x
+                {(game.Images ? game.Slots.Store() : "        lda rt_b + 1\n        sta rt_sprite_pointer, x")}
                         lda rt_r
                 {StoreColor(game)}
                 {(game.Boxes ? "        lda rt_box\n        sta rt_sprite_box, x" : "")}
@@ -239,6 +240,14 @@ internal sealed class KsbSprites(KsbGame game)
         return sb.ToString();
     }
 
+    /// <summary>Code that sets the pointer of a hardware sprite for the bitmaps, when they aren't where the text screen is.</summary>
+    private string ViewPointer(string place)
+    {
+        var low = game.Slots.LowPointers.Select(p => $"        sta {KsbGenerator.Hex(p)}{place}");
+        var high = game.Slots.HasHigh ? [$"        lda #$34                // only memory, because this pointer is below the VIC-II", "        sta CPU_PORT", "        lda rt_list_view, x", $"        sta {KsbGenerator.Hex(KsbImages.HighPointers)}{place}", "        lda #$36", "        sta CPU_PORT"] : Array.Empty<string>();
+        return !game.Views ? string.Empty : string.Join('\n', (low.Any() ? low.Prepend("        lda rt_list_view, x") : []).Concat(high));
+    }
+
     private string ShowLooks(bool tall) => string.Concat(game.LookRegisters().Where(l => l.Name == "tall" == tall)
         .Select(l => $"        lda rt_list_{l.Name}, x\n        sta {l.Register}\n"));
 
@@ -294,6 +303,7 @@ internal sealed class KsbSprites(KsbGame game)
                     sta rt_list_x, x
                     lda rt_sprite_pointer, y
                     sta rt_list_pointer, x
+            {(game.Views ? "        lda rt_sprite_view, y\n        sta rt_list_view, x" : "")}
                     lda rt_sprite_x_high, y
                     sta rt_t + 1
             {(game.Looks ? "        lda rt_sprite_look, y\n        sta rt_sprites_look" : "")}
@@ -339,7 +349,6 @@ internal sealed class KsbSprites(KsbGame game)
                     lda #0
                     sta rt_sprites_ready
             !:
-            {(game.Bitmaps ? "        lda rt_bitmap           // no sprites over a bitmap\n        beq !+\n        lda rt_sprites_end\n        sta rt_sprites_next\n        lda #0\n        sta VIC_SPRITE_ENABLE\n        jmp rt_next_line\n!:" : "")}
             {(game.HidesSprites ? "        lda rt_sprites_hidden   // none while the disk drive works\n        beq !+\n        lda rt_sprites_end\n        sta rt_sprites_next\n        lda #0\n        sta VIC_SPRITE_ENABLE\n        jmp rt_next_line\n!:" : "")}
                     ldx rt_sprites_shown
                     ldy #0
@@ -350,6 +359,7 @@ internal sealed class KsbSprites(KsbGame game)
                     lda rt_list_pointer, x
                     sta {KsbGenerator.Hex(KsbGame.Screen + 0x3f8)}, y
             {(game.Scroll ? $"        sta {KsbGenerator.Hex(KsbScroll.SecondScreen + 0x3f8)}, y" : "")}
+            {ViewPointer(", y")}
                     lda rt_list_color, x
                     sta VIC_SPRITE0_COLOR, y
                     lda rt_list_x_high, x
@@ -392,6 +402,7 @@ internal sealed class KsbSprites(KsbGame game)
                         lda rt_list_pointer, x
                         sta {KsbGenerator.Hex(KsbGame.Screen + 0x3f8 + n)}
                 {(game.Scroll ? $"        sta {KsbGenerator.Hex(KsbScroll.SecondScreen + 0x3f8 + n)}" : "")}
+                {ViewPointer(string.Create(CultureInfo.InvariantCulture, $" + {n}"))}
                         lda rt_list_color, x
                         sta VIC_SPRITE0_COLOR + {n}
                         lda rt_list_multicolor, x

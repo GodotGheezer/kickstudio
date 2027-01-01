@@ -38,6 +38,7 @@ public static class KsbGrammar
                 Match("constant.numeric.line-number.ksb", @"^\s*\d+"),
                 Match("entity.name.label.ksb", @"^\s*[A-Za-z_]\w*(?=:)"),
                 Match("keyword.control.ksb", @"(?i)(?<![\w])(?:LOAD|SAVE)\s+GAME(?![\w%$])"),
+                Match("keyword.control.ksb", @"(?i)(?<![\w])(?:PATCH|STREAM)(?=\s+[A-Z_])"),
                 Match("keyword.control.ksb", @"(?i)(?<![\w])MOUSE\s+(?:ON|OFF|AT|LIMIT)(?![\w%$])"),
 
                 // These can be names of variables too, so they only count where a command or function is.

@@ -93,6 +93,35 @@ internal sealed class KsbGame
 
     public bool Bitmaps { get; set; }
 
+    /// <summary>Where the 16 KB that the VIC-II sees begin, for each bitmap the program shows.</summary>
+    public HashSet<int> Banks { get; } = [];
+
+    /// <summary>True when SHOW has a number of rows, with text below the picture.</summary>
+    public bool TextBelow { get; set; }
+
+    /// <summary>True when the program uses PATCH.</summary>
+    public bool Patches { get; set; }
+
+    /// <summary>True when a bitmap with sprites isn't in the same 16 KB as the sprite sheets.</summary>
+    public bool Views => ShowsSprites && Banks.Any(b => b != 0);
+
+    /// <summary>True when the program has a SPRITE that shows a picture, which has to be known before the code is made.</summary>
+    public bool ShowsSprites { get; set; }
+
+    /// <summary>True when sprites come from the cartridge while the program runs.</summary>
+    public bool Streams { get; set; }
+
+    /// <summary>True when the pictures of sprites are copied to where the VIC-II sees them.</summary>
+    public bool Images => Views || Streams;
+
+    /// <summary>True when SPRITE shows objects of several sprites.</summary>
+    public bool Objects { get; set; }
+
+    /// <summary>The slots that the pictures go to.</summary>
+    public KsbImages Slots => field ??= new KsbImages(this);
+
+    private KsbPictures Pictures => field ??= new KsbPictures(this);
+
     public bool Flags { get; set; }
 
     /// <summary>True when a sound effect is held with SOUND ... ON.</summary>
@@ -162,6 +191,16 @@ internal sealed class KsbGame
             sb.AppendLine(KsbMouseCode.Start);
         }
 
+        if (Bitmaps)
+        {
+            sb.AppendLine(Pictures.Start());
+        }
+
+        if (Images)
+        {
+            sb.AppendLine(Slots.Start());
+        }
+
         if (HasInterrupt)
         {
             sb.AppendLine($"""
@@ -196,15 +235,14 @@ internal sealed class KsbGame
         {
             sb.AppendLine($"""
                 rt_interrupt:
-                {(InterruptsCartridge ? CartridgeOff : "")}
+                {(InterruptsCartridge ? "        lda rt_cartridge\n        pha" : "")}
                         lda CPU_PORT
                         pha
                         lda #$36
                         sta CPU_PORT
+                {(InterruptsCartridge ? CartridgeOff : "")}
                         jsr rt_frame_interrupt
-                        pla
-                        sta CPU_PORT
-                {(InterruptsCartridge ? CartridgeBack : "")}
+                {(InterruptsCartridge ? CartridgeBack : "        pla\n        sta CPU_PORT")}
                 {(MouseInPort2 ? KsbMouseCode.SelectPort2 : "")}
                         jmp KERNAL_IRQ
                 """);
@@ -216,9 +254,7 @@ internal sealed class KsbGame
                 rt_interrupt_exit:              // the way out for the ones between the rows
                         pla
                         pla
-                        pla
-                        sta CPU_PORT
-                {(InterruptsCartridge ? CartridgeBack : "")}
+                {(InterruptsCartridge ? CartridgeBack : "        pla\n        sta CPU_PORT")}
                         jmp KERNAL_IRQ_EXIT
                 """);
         }
@@ -227,9 +263,8 @@ internal sealed class KsbGame
     }
 
     // An interrupt can come while a part loads from an EasyFlash, and another one while that runs. Each puts back what it found.
+    // While it changes the cartridge, its registers have to be there, which isn't so for all that CPU_PORT can be.
     private const string CartridgeOff = """
-                lda rt_cartridge
-                pha
                 lda #0
                 sta rt_cartridge
                 lda #$04
@@ -238,10 +273,12 @@ internal sealed class KsbGame
 
     private const string CartridgeBack = """
                 pla
+                tax
+                pla
                 sta rt_cartridge
                 beq !+
                 sta $de02
-        !:
+        !:      stx CPU_PORT
         """;
 
     /// <summary>What has to be turned off before the program goes back to READY.</summary>
@@ -316,6 +353,7 @@ internal sealed class KsbGame
                 {(HasLines ? NextLine : Scroll ? "        lda rt_split\n        beq !+\n        jmp rt_scroll_split\n!:" : "")}
                         inc rt_frame
                 {(Rasters.Any ? KsbRasters.NewFrame(Rasters.Count) : "")}
+                {(TextBelow ? KsbPictures.NewFrame : "")}
                 """);
             if (Hits)
             {
@@ -339,6 +377,7 @@ internal sealed class KsbGame
             if (Sprites && !IsShared)
             {
                 sb.AppendLine($"""
+                    {(Objects ? "        lda rt_sprites_hold     // not while an object moves\n        beq !+\n        jmp !held+\n!:" : "")}
                             ldx #7
                             ldy #14
                     !:      lda rt_sprite_x, x
@@ -348,6 +387,8 @@ internal sealed class KsbGame
                             lda rt_sprite_pointer, x
                             sta {KsbGenerator.Hex(Screen + 0x3f8)}, x
                     {(Scroll ? $"        sta {KsbGenerator.Hex(KsbScroll.SecondScreen + 0x3f8)}, x" : "")}
+                    {(Views ? string.Join('\n', Slots.LowPointers.Select(p => $"        sta {KsbGenerator.Hex(p)}, x").Prepend("        lda rt_sprite_view, x")) : "")}
+                    {(Images ? "        lda rt_sprite_slot, x\n        sta rt_slot_shown, x" : "")}
                             lda rt_sprite_color, x
                             sta VIC_SPRITE0_COLOR, x
                             dey
@@ -359,10 +400,25 @@ internal sealed class KsbGame
                             lda rt_sprite_multicolor
                             sta VIC_SPRITE_MULTICOLOR
                     {string.Concat(LookRegisters().Select(l => $"        lda rt_sprites_{l.Name}\n        sta {l.Register}\n"))}
+                    {(!Slots.HasHigh ? "" : $"""
+                                lda rt_view
+                                cmp #$c0
+                                bne !+
+                                lda #$32                // writes go below the VIC-II, where these pointers are
+                                sta CPU_PORT
+                                ldx #7
+                        !loop:  lda rt_sprite_view, x
+                                sta {KsbGenerator.Hex(KsbImages.HighPointers)}, x
+                                dex
+                                bpl !loop-
+                                lda #$36
+                                sta CPU_PORT
+                        !:
+                        """)}
                             lda rt_sprite_on
-                    {(Bitmaps ? "        ldx rt_bitmap           // no sprites over a bitmap\n        beq !+\n        lda #0\n!:" : "")}
                     {(HidesSprites ? "        ldx rt_sprites_hidden\n        beq !+\n        lda #0\n!:" : "")}
                             sta VIC_SPRITE_ENABLE
+                    !held:
                     """);
             }
 
@@ -451,6 +507,21 @@ internal sealed class KsbGame
             sb.AppendLine(KsbMouseCode.Routines);
         }
 
+        if (Bitmaps)
+        {
+            sb.AppendLine(Pictures.Routines());
+        }
+
+        if (Images)
+        {
+            sb.AppendLine(Slots.Routines());
+        }
+
+        if (Objects)
+        {
+            sb.AppendLine(KsbObjects.Routines(this));
+        }
+
         var sprites = new KsbSprites(this);
         if (IsShared || Boxes)
         {
@@ -485,6 +556,8 @@ internal sealed class KsbGame
 
                 // Sets sprite X: x in rt_a, y and pointer in rt_b, color in rt_r with bit 7 for multicolor. The interrupt shows it.
                 rt_sprite:
+                {(Images ? "        jsr rt_image_find" : "")}
+                rt_sprite_set:
                 {(Boxes ? "        lda rt_box\n        sta rt_sprite_box, x\n        lda rt_a + 1\n        and #1\n        sta rt_sprite_x_high, x" : "")}
                         lsr rt_a + 1
                         lda rt_sprite_high
@@ -510,8 +583,7 @@ internal sealed class KsbGame
                         sta rt_sprite_x, x
                         lda rt_b
                         sta rt_sprite_y, x
-                        lda rt_b + 1
-                        sta rt_sprite_pointer, x
+                {(Images ? Slots.Store() : "        lda rt_b + 1\n        sta rt_sprite_pointer, x")}
                         lda rt_r
                 {KsbSprites.StoreColor(this)}
                         cli
@@ -706,7 +778,16 @@ internal sealed class KsbGame
         }
 
         Add(Flags, "rt_flag_table", 2);
-        Add(Bitmaps, "rt_bitmap", 1);
+        foreach (var (name, size) in Bitmaps ? Pictures.Variables() : [])
+        {
+            Add(true, name, size);
+        }
+
+        foreach (var (name, size) in Slots.Variables())
+        {
+            Add(true, name, size);
+        }
+
         foreach (var (name, size) in KsbScroll.Variables)
         {
             Add(Scroll, name, size);

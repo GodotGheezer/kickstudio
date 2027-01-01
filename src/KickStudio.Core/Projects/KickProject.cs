@@ -69,7 +69,7 @@ public sealed class KickProject
         var manifest = ProjectManifest.FromJson(Manifest.ToJson());
         manifest.Entry = path;
         manifest.LibraryDirectories.InsertRange(0, converted.Files.Prepend(EntryPath).Select(f => Path.GetDirectoryName(f)!).Distinct());
-        return new KickProject(RootDirectory, manifest) { IsConverted = true, Parts = converted.Parts, SavesGames = converted.SavesGames };
+        return new KickProject(RootDirectory, manifest) { IsConverted = true, Parts = converted.Parts, Streams = converted.Streams, SavesGames = converted.SavesGames };
     }
 
     /// <summary>True when the entry was made from a program in another language, which then needs help to start from a cartridge.</summary>
@@ -80,6 +80,9 @@ public sealed class KickProject
 
     /// <summary>Files with parts of a converted program, which go on the disk or the cartridge with it.</summary>
     internal IReadOnlyList<Basic.KsbPartFile> Parts { get; private init; } = [];
+
+    /// <summary>Files in the generated folder with sprites that a converted program reads from its cartridge.</summary>
+    internal IReadOnlyList<string> Streams { get; private init; } = [];
 
     public string Resolve(string relativePath) =>
         Path.GetFullPath(Path.Combine(RootDirectory, relativePath));
