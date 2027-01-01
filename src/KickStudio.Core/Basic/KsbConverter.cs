@@ -84,6 +84,8 @@ public sealed partial class KsbConverter
         _flow = new KsbPartFlow(source.Statements, PartsLoadedBy, name => _parts.FindIndex(p => p.Name.Name == name));
         FindScrolling(source);
         CountSprites(source);
+        CountZones(source);
+        CheckSubs(source);
         if (_data.Count > 0)
         {
             Restore("data_start");
@@ -278,7 +280,7 @@ public sealed partial class KsbConverter
         }
 
         var constants = _generator.Constants().ToList();
-        if (_texts.Any(t => t.Part == InMemory) || _tables.Count > 0 || constants.Count > 0)
+        if (_texts.Any(t => t.Part == InMemory) || _zones.Count > 0 || _tables.Count > 0 || constants.Count > 0)
         {
             support.Text(string.Empty);
         }
@@ -324,6 +326,16 @@ public sealed partial class KsbConverter
             code.Label(label);
             code.Source("        .byte " + string.Join(", ", bytes.Append((byte)0).Select(b => string.Create(CultureInfo.InvariantCulture, $"${b:x2}"))));
         }
+
+        foreach (var (label, source, _) in _zones.Where(z => z.Part == part))
+        {
+            code.Source($"{label}: .byte {source}");
+        }
+
+        if (part != InMemory)
+        {
+            _generator.TextConstants(part).ToList().ForEach(code.Source);
+        }
     }
 
     /// <summary>Code that sets the variables from a label on to zero.</summary>
@@ -353,6 +365,8 @@ public sealed partial class KsbConverter
         KsbFor f => f.Body,
         KsbWhile w => w.Body,
         KsbPartCode p => p.Body,
+        KsbSub sub => sub.Body,
+        KsbSelect c => c.Cases.SelectMany(b => b.Body),
         _ => [],
     }).Prepend(s));
 
@@ -368,6 +382,7 @@ public sealed partial class KsbConverter
     {
         var waiting = new List<string>();
         string? part = null;
+        string? sub = null;
         Visit(statements);
         _dataKind = _readsText || _data.Any(d => d.Kind == KsbKind.Text) ? KsbKind.Text
             : _data.Any(d => d.Kind == KsbKind.Decimal) || (_data.Any(d => d.Minimum < 0) && _data.Any(d => d.Maximum > short.MaxValue)) ? KsbKind.Decimal
@@ -388,6 +403,11 @@ public sealed partial class KsbConverter
                         if (part is not null)
                         {
                             _labelParts[label.Name] = part;
+                        }
+
+                        if (sub is not null)
+                        {
+                            _labelSubs[label.Name] = sub;
                         }
 
                         waiting.Add(label.Name);
@@ -422,6 +442,19 @@ public sealed partial class KsbConverter
                         break;
                     case KsbWhile w:
                         Visit(w.Body);
+                        break;
+                    case KsbSelect c:
+                        c.Cases.ForEach(b => Visit(b.Body));
+                        break;
+                    case KsbSub s:
+                        sub = s.Name.Name;
+                        if (part is not null)
+                        {
+                            _subParts[sub] = part;
+                        }
+
+                        Visit(s.Body);
+                        sub = null;
                         break;
                     case KsbPartCode p:
                         part = p.Part.Name;
@@ -568,7 +601,12 @@ public sealed partial class KsbConverter
             code.Source(string.Create(CultureInfo.InvariantCulture, $"{label}: .fill {size}, 0"));
         }
 
-        foreach (var v in _names.Variables.Concat(_names.UsedFunctions.Select(f => f.Parameter!)))
+        if (WrapVariables() is { Length: > 0 } wrap)
+        {
+            code.Source(wrap);
+        }
+
+        foreach (var v in _names.Variables.Concat(_names.UsedFunctions.Select(f => f.Parameter!)).Concat(_names.Subs.Values.SelectMany(s => s.List)))
         {
             if (v.Sizes is null)
             {
@@ -659,7 +697,7 @@ public sealed partial class KsbConverter
                 _code.Label(end);
                 break;
             case KsbJump jump:
-                if (CheckTarget(jump.Target))
+                if (CheckTarget(jump.Target) && StaysInSub(jump.Target, jump.Subroutine))
                 {
                     Go(jump.Target.Name, jump.Subroutine);
                 }
@@ -829,6 +867,30 @@ public sealed partial class KsbConverter
             case KsbPutTile tile:
                 WriteTile(tile);
                 break;
+            case KsbSub sub:
+                WriteSub(sub);
+                break;
+            case KsbSubCall call:
+                WriteSubCall(call);
+                break;
+            case KsbSelect select:
+                WriteSelect(select);
+                break;
+            case KsbPrintWrap wrap:
+                WritePrintWrap(wrap);
+                break;
+            case KsbCharset font:
+                WriteCharset(font);
+                break;
+            case KsbZone zone:
+                WriteZone(zone);
+                break;
+            case KsbZoneOff zone:
+                WriteZoneOff(zone);
+                break;
+            case KsbPause pause:
+                WritePause(pause);
+                break;
             case KsbVsync:
                 _game.Vsync = true;
                 _code.Add("jsr rt_vsync");
@@ -887,7 +949,7 @@ public sealed partial class KsbConverter
     private void WriteIf(KsbIf statement)
     {
         var condition = Condition(statement.Condition);
-        if (statement is { Else: null, Then: [KsbJump { Subroutine: false } jump] } && jump.Span.Line == statement.Span.Line && _labels.ContainsKey(jump.Target.Name) && IsHere(jump.Target.Name))
+        if (statement is { Else: null, Then: [KsbJump { Subroutine: false } jump] } && jump.Span.Line == statement.Span.Line && _labels.ContainsKey(jump.Target.Name) && IsHere(jump.Target.Name) && StaysInSub(jump.Target, false))
         {
             _generator.Branch(condition, true, LabelOf(jump.Target.Name));
             return;
@@ -1032,7 +1094,7 @@ public sealed partial class KsbConverter
         for (var i = 0; i < on.Targets.Count; i++)
         {
             var target = on.Targets[i];
-            if (!CheckTarget(target))
+            if (!CheckTarget(target) || !StaysInSub(target, on.Subroutine))
             {
                 continue;
             }
@@ -1163,7 +1225,7 @@ public sealed partial class KsbConverter
 
             _game.SpriteCount = Math.Max(number + 1, KsbSprites.Hardware);
             _game.Sprites = true;
-            if (_game.IsShared && !All(source.Statements).OfType<KsbVsync>().Any())
+            if (_game.IsShared && !All(source.Statements).Any(s => s is KsbVsync or KsbPause))
             {
                 _names.Warning("With more than 8 sprites, they show and move at VSYNC, and the program has none.", last.Span);
             }

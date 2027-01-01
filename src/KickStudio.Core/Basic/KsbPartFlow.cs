@@ -15,15 +15,24 @@ internal sealed class KsbPartFlow
     private readonly Dictionary<string, int> _parts = new(StringComparer.Ordinal);
     private readonly Dictionary<(string Label, int Part), bool> _known = [];
 
+    /// <summary>What the name of a SUB has in front where others have labels.</summary>
+    public const string SubPrefix = "SUB ";
+
     /// <param name="statements">The program.</param>
     /// <param name="loads">The numbers of the parts that a statement loads.</param>
     /// <param name="partNumber">The number of a part.</param>
     public KsbPartFlow(IEnumerable<KsbStatement> statements, Func<KsbStatement, IEnumerable<int>> loads, Func<string, int> partNumber)
     {
         var goesOn = true;
+        var subs = new List<(KsbSub Sub, string? Part)>();
         foreach (var statement in statements)
         {
-            if (statement is KsbPartCode part)
+            if (statement is KsbSub sub)
+            {
+                // The program passes over it, whatever is in it.
+                subs.Add((sub, null));
+            }
+            else if (statement is KsbPartCode part)
             {
                 if (goesOn)
                 {
@@ -32,13 +41,21 @@ internal sealed class KsbPartFlow
 
                 _parts[part.Part.Name] = partNumber(part.Part.Name);
                 goesOn = part.Body.Count == 0 || !NeverGoesOn(part.Body[^1]);
-                part.Body.ForEach(s => Add(s, part.Part.Name));
+                subs.AddRange(part.Body.OfType<KsbSub>().Select(s => (s, (string?)part.Part.Name)));
+                part.Body.Where(s => s is not KsbSub).ToList().ForEach(s => Add(s, part.Part.Name));
             }
             else
             {
                 goesOn = !NeverGoesOn(statement);
                 Add(statement, null);
             }
+        }
+
+        foreach (var (sub, part) in subs)
+        {
+            _labels.TryAdd(SubPrefix + sub.Name.Name, _steps.Count);
+            sub.Body.ForEach(s => Add(s, part));
+            _steps.Add(new Step(part, [], [], false));
         }
 
         void Add(KsbStatement statement, string? part)
@@ -53,6 +70,9 @@ internal sealed class KsbPartFlow
                         break;
                     case KsbJump jump:
                         step.Targets.Add(jump.Target.Name);
+                        break;
+                    case KsbSubCall call:
+                        step.Targets.Add(SubPrefix + call.Name.Name);
                         break;
                     case KsbOn on:
                         step.Targets.UnionWith(on.Targets.Select(t => t.Name));

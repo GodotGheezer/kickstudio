@@ -22,6 +22,14 @@ internal sealed partial class KsbNames
     // While the formula of DEF FN is read, the variable that stands for its value.
     private (string Name, KsbVariable Variable)? _parameter;
 
+    private readonly Dictionary<string, KsbSubroutine> _subs = new(StringComparer.Ordinal);
+    private readonly bool _hasZones;
+
+    /// <summary>The SUB whose lines are being read. Its parameters come before everything else of the same name.</summary>
+    public KsbSubroutine? Scope { get; set; }
+
+    public IReadOnlyDictionary<string, KsbSubroutine> Subs => _subs;
+
     public KsbNames(KsbSource source, KsbProgramText text, List<Diagnostic> diagnostics)
     {
         _text = text;
@@ -48,6 +56,15 @@ internal sealed partial class KsbNames
         foreach (var declaration in source.Declarations)
         {
             Declare(declaration);
+        }
+
+        _hasZones = source.HasZones;
+        foreach (var sub in source.Subs)
+        {
+            if (!_subs.TryAdd(sub.Name.Name, MakeSub(sub)))
+            {
+                Error($"There is a SUB {sub.Name.Name} already, on {_text.Describe(_subs[sub.Name.Name].Source.Span.Line, sub.Span.Line)}.", sub.Name.Span);
+            }
         }
 
         foreach (var function in source.Functions)
@@ -168,6 +185,11 @@ internal sealed partial class KsbNames
     /// <summary>The variable or array item an assignment or READ stores in, or null after reporting a mistake.</summary>
     public KsbValue? BindTarget(KsbExpression target)
     {
+        if (target is KsbName { Name: var own } && Scope?.Parameters.GetValueOrDefault(own) is { } parameter)
+        {
+            return new KsbVariableValue(parameter);
+        }
+
         if (target is KsbName name && _constants.ContainsKey(name.Name))
         {
             Error($"{name.Name} is a constant, so it can't change.", name.Span);
@@ -206,6 +228,12 @@ internal sealed partial class KsbNames
     public KsbVariable? BindSaved(KsbTarget target, bool isArray, bool load)
     {
         var name = target.Name;
+        if (Scope?.Parameters.ContainsKey(name) == true)
+        {
+            Error($"{name} only has a value inside {Scope.Source.Name.Name}. Put it in a variable of the program, and save that.", target.Span);
+            return null;
+        }
+
         if (_constants.ContainsKey(name))
         {
             Error($"{name} is a constant, so there is nothing to save.", target.Span);
@@ -347,6 +375,11 @@ internal sealed partial class KsbNames
                     return new KsbVariableValue(parameter.Variable);
                 }
 
+                if (Scope?.Parameters.GetValueOrDefault(name.Name) is { } local)
+                {
+                    return new KsbVariableValue(local);
+                }
+
                 if (_constants.TryGetValue(name.Name, out var constant))
                 {
                     return constant;
@@ -376,6 +409,8 @@ internal sealed partial class KsbNames
                 }
 
                 return new KsbVariableValue(variable);
+            case KsbKey key:
+                return new KsbBitsValue(g => g.Add($"lda #{key.Code}", $"jsr {g.Use("rt_key")}"), TrueWhenZero: false);
             case KsbCall call:
                 return BindCall(call);
             case KsbUnary unary:
@@ -449,6 +484,11 @@ internal sealed partial class KsbNames
 
     private KsbValue BindCall(KsbCall call)
     {
+        if (BindFreeFunction(call) is { } free)
+        {
+            return free;
+        }
+
         if (call.Name is "JOY" or "HIT" or "HITBG" or "FLAGS" or "TILE" or "RANDOM")
         {
             return BindGameFunction(call);
@@ -495,27 +535,38 @@ internal sealed partial class KsbNames
         return new KsbItemValue(variable, index);
     }
 
+    /// <summary>The port and the bit of a direction, for JOY and PRESSED, or null after reporting a mistake.</summary>
+    private (int Port, int Bit)? BindJoystick(KsbCall call)
+    {
+        var directions = new[] { "UP", "DOWN", "LEFT", "RIGHT", "FIRE" };
+        var bit = call.Arguments[1] is KsbName direction ? Array.IndexOf(directions, direction.Name) : -1;
+        if (bit < 0)
+        {
+            Error("After the port comes UP, DOWN, LEFT, RIGHT or FIRE, such as JOY(2, LEFT).", call.Arguments[1].Span);
+            return null;
+        }
+
+        if (Constant(call.Arguments[0], "The joystick port has to be a fixed number, 1 or 2.") is not { } port)
+        {
+            return null;
+        }
+
+        if (port is 1 or 2)
+        {
+            return (port, bit);
+        }
+
+        Error("The joystick ports are 1 and 2.", call.Arguments[0].Span);
+        return null;
+    }
+
     private KsbValue BindGameFunction(KsbCall call)
     {
         switch (call.Name)
         {
             case "JOY":
-                var directions = new[] { "UP", "DOWN", "LEFT", "RIGHT", "FIRE" };
-                var bit = call.Arguments[1] is KsbName direction ? Array.IndexOf(directions, direction.Name) : -1;
-                if (bit < 0)
+                if (BindJoystick(call) is not var (port, bit))
                 {
-                    Error("After the port comes UP, DOWN, LEFT, RIGHT or FIRE, such as JOY(2, LEFT).", call.Arguments[1].Span);
-                    return Unknowable;
-                }
-
-                if (Constant(call.Arguments[0], "The joystick port has to be a fixed number, 1 or 2.") is not { } port)
-                {
-                    return Unknowable;
-                }
-
-                if (port is not (1 or 2))
-                {
-                    Error("The joystick ports are 1 and 2.", call.Arguments[0].Span);
                     return Unknowable;
                 }
 
@@ -631,8 +682,16 @@ internal sealed partial class KsbNames
 
     private KsbValue BindBinary(KsbBinary binary)
     {
-        var left = Bind(binary.Left);
-        var right = Bind(binary.Right);
+        return BindBinary(binary, Bind(binary.Left), Bind(binary.Right));
+    }
+
+    /// <summary>The same for values that are known already.</summary>
+    /// <param name="binary">The operator and where it is.</param>
+    /// <param name="left">Its left side.</param>
+    /// <param name="right">Its right side.</param>
+    /// <param name="warns">False to say nothing about a comparison that always has the same result.</param>
+    private KsbValue BindBinary(KsbBinary binary, KsbValue left, KsbValue right, bool warns = true)
+    {
         if (left == Unknowable || right == Unknowable)
         {
             return Unknowable;
@@ -677,7 +736,7 @@ internal sealed partial class KsbNames
             _ => KsbOperator.GreaterOrEqual,
         };
         var value = Combine(op, left, right, binary.Span);
-        if (value is KsbConstantValue { Value: var fixedResult } && op >= KsbOperator.Equal && !(left is KsbConstantValue && right is KsbConstantValue))
+        if (warns && value is KsbConstantValue { Value: var fixedResult } && op >= KsbOperator.Equal && !(left is KsbConstantValue && right is KsbConstantValue))
         {
             var range = right is KsbConstantValue ? $"The left side goes from {left.Minimum} to {left.Maximum}."
                 : left is KsbConstantValue ? $"The right side goes from {right.Minimum} to {right.Maximum}."

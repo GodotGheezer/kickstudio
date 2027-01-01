@@ -182,6 +182,7 @@ public sealed partial class KsbConverter
         if (part != InMemory && Storage == KsbPartStorage.Disk)
         {
             _runtime.Use("rt_file_error");
+            _runtime.Use(KsbDrive.Load);
         }
 
         if (replaces)
@@ -215,6 +216,7 @@ public sealed partial class KsbConverter
 
         var position = _code.Position;
         _part = index;
+        _generator.Part = index;
         _code.Label(begin);
         Write(part.Body);
         if (part.Body.Count == 0 || !KsbPartFlow.NeverGoesOn(part.Body[^1]))
@@ -224,6 +226,7 @@ public sealed partial class KsbConverter
         }
 
         _part = InMemory;
+        _generator.Part = InMemory;
         var code = _code.Cut(position);
         if (_partCode.TryGetValue(index, out var before))
         {
@@ -250,6 +253,8 @@ public sealed partial class KsbConverter
                 return _assets.Pictures.TryGetValue(show.Picture.Name, out var picture) ? [PartOf(picture.Include)] : [];
             case KsbDraw draw:
                 return _assets.Maps.TryGetValue(draw.Map.Name, out var map) ? [PartOf(map.Include)] : [];
+            case KsbCharset { Charset: { } font }:
+                return _assets.Charsets.TryGetValue(font.Name, out var charset) ? [PartOf(charset)] : [];
             case KsbMusic { Tune: { } name }:
                 return _assets.Tunes.TryGetValue(name.Name, out var tune) && tune.Song is { } song ? [PartOf(song)] : [];
             default:

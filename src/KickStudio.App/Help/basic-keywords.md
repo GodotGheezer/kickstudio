@@ -4,7 +4,7 @@ Every word of KickStudio BASIC, with what goes behind it, what it does exactly, 
 
 In the descriptions, small words such as `number` stand for something you fill in. Square brackets mean that you can leave a piece out: `DRAW map [, row]`. Wherever a number goes, a calculation can go too, unless the description says that it has to be fixed. A fixed number is one that KickStudio knows when it builds the program, such as `40`, a `CONST`, `SIZE * 2`, or a [name of the C64's hardware](kickstudio-basic.md#names-for-the-c64s-hardware) such as `VIC_BORDER_COLOR`.
 
-The keywords are in groups: [variables](#variables-and-values), [decisions and loops](#decisions-and-loops), [jumps](#jumps-and-subroutines), [the screen and the keyboard](#screen-and-keyboard), [data](#fixed-data), [numbers](#functions-for-numbers), [text](#functions-for-text), [memory](#memory-and-machine-code), [files](#files), [saved games](#saved-games), [graphics](#graphics), [sprites](#sprites), [sound](#sound), [time and controls](#time-and-controls) [parts](#parts) and [programs of several files](#several-files).
+The keywords are in groups: [variables](#variables-and-values), [decisions and loops](#decisions-and-loops), [jumps](#jumps-and-subroutines), [the screen and the keyboard](#screen-and-keyboard), [data](#fixed-data), [numbers](#functions-for-numbers), [text](#functions-for-text), [memory](#memory-and-machine-code), [files](#files), [saved games](#saved-games), [graphics](#graphics), [sprites](#sprites), [sound](#sound), [time and controls](#time-and-controls), [parts](#parts) and [programs of several files](#several-files).
 
 ## Variables and values
 
@@ -41,6 +41,20 @@ CONST WIDTH = 40, ROWS = 25, SIZE = WIDTH * ROWS
 CONST TITLE$ = "MY GAME"
 PRINT TITLE$; SIZE
 ```
+
+### ENUM
+
+`ENUM [first,] name, name, ...`
+
+Numbers a list of names: the first is 0, the next 1, and so on. Each name is a `CONST`, so it takes no memory and works wherever a fixed number does. A number in front of the names is the one that the list begins with.
+
+```
+ENUM LOOK, TAKE, USE, TALK
+ENUM 32, STICK, BUTTON, SOAP_BAR
+PRINT TALK; SOAP_BAR
+```
+
+This prints 3 and 34. `ENUM SOAP_BAR + 1, ROPE, LAMP` goes on behind another list. A single name has no number in front of it, so `ENUM 5, ROPE` makes `ROPE` 5, and `ENUM ROPE, LAMP` makes `ROPE` 0 and `LAMP` 1.
 
 ### LET
 
@@ -97,6 +111,29 @@ END IF
 ```
 
 The condition can also be a number. Zero is false, and everything else is true.
+
+### SELECT CASE, CASE and END SELECT
+
+`SELECT CASE value` ... `CASE item [, item ...]` ... `[CASE ELSE]` ... `END SELECT`
+
+Runs the lines of the first `CASE` that fits the value, and then goes on behind `END SELECT`. An item is a value, or a range such as `3 TO 7`, which has both its ends in it. `CASE ELSE` comes last and takes everything that no other `CASE` did. Without one, nothing happens then.
+
+```
+ENUM LOOK, TAKE, USE, TALK
+ENUM BRAKE, MILLER
+DIM THING AS BYTE, VERB AS BYTE
+SELECT CASE THING
+  CASE BRAKE
+    SELECT CASE VERB
+      CASE LOOK : PRINT "THE BRAKE OF THE MILL."
+      CASE TAKE, USE : PRINT "IT IS STUCK."
+    END SELECT
+  CASE MILLER : PRINT "HE SLEEPS."
+  CASE ELSE : PRINT "NOTHING HAPPENS."
+END SELECT
+```
+
+The value can be a number or a text, and the items have to be of the same kind. It is worked out once, before the first comparison. The items can be calculations too. What comes behind a colon on the `CASE` line belongs to that `CASE`. One `SELECT CASE` can stand inside another.
 
 ### FOR, TO, STEP and NEXT
 
@@ -156,6 +193,40 @@ star:
 
 Put `END` or a `GOTO` before the subroutines, or the program runs into them.
 
+### SUB and END SUB
+
+`SUB name[(parameter [AS type], ...)]` ... `END SUB`
+
+Makes a command of your own. Its name then works like any other command, with a value for each parameter behind it:
+
+```
+SAY 2, "AGAIN! AGAIN!"
+SAY 7, "NOT NOW."
+LINE
+END
+
+SUB SAY(COLOR_NUMBER AS BYTE, TEXT$)
+  POKE 646, COLOR_NUMBER
+  PRINT TEXT$
+END SUB
+
+SUB LINE
+  PRINT "----------"
+END SUB
+```
+
+`SAY(2, "NO")` with parentheses works too. A `SUB` can stand anywhere in the program, also below the lines that call it. The program passes over it, so it needs no `END` in front.
+
+- The types are those of `DIM`, and one counts for the names in front of it that have none, as there. Without a type, a parameter is a decimal number, which is slow. A name with `$` is text.
+- A parameter belongs to its `SUB`. A variable or constant of the same name outside stays as it is. All other variables belong to the whole program, also those that a `SUB` uses first. So to give something back, put it in a variable.
+- An array can't be a parameter.
+- `RETURN` leaves a `SUB` early. `GOTO` and `GOSUB` can go to labels in the same `SUB`, and `GOSUB` also to labels outside of all of them.
+- A `SUB` can call others, but not itself, also not by way of another one. Its parameters have one place in memory, which is what makes it fast.
+- `SUB` has to be at the start of a line, and not inside an `IF` or a loop. It can be in the [code of a part](kickstudio-basic.md#code-in-parts). Calling it then loads that part.
+- A subroutine of `ON RASTER` can't call one, because it might come while the same `SUB` runs.
+
+In assembly code, the `SUB` above is `sub_say`, and its parameters are `arg_say_color_number` and `arg_say_text_text`.
+
 ### ON
 
 `ON number GOTO label, ...` or `ON number GOSUB label, ...`
@@ -214,6 +285,46 @@ PRINT "NO NEW LINE";
 
 Puts the cursor at a place first. The column goes from 0 to 39 and the row from 0 to 24. End with a semicolon when you print in the last row, or the screen moves up.
 
+### PRINT WRAP
+
+`PRINT WRAP column, row, width [, CENTER]; item [; item ...]`
+
+Prints text in a box. Words that don't fit in a row go to the next one. `CENTER` puts each row in the middle of the box.
+
+```
+S$ = "THE BRAKE OF THE MILL. IT HAS NOT MOVED IN YEARS."
+PRINT "{clr}";
+PRINT WRAP 1, 2, 20; S$
+PRINT WRAP 0, 12, 40, CENTER; "{yellow}YOU HAVE"; 12; "COINS"
+```
+
+- The column goes from 0 to 39, the row from 0 to 24 and the width from 1 to 40. The box ends at the right edge of the screen at the latest.
+- It has as many rows as the text needs. Nothing shows below the last row of the screen, and the screen never moves up, so the box can also use row 24 and column 39.
+- It only prints the words. What was in the box before stays around them, so clear it first when a shorter text follows a longer one.
+- `CHR$(13)` in the text begins a new row. A word that is longer than a row is cut.
+- Colors and `{rvs on}` in braces work. Cursor keys don't belong here, and neither do `TAB`, `SPC` and commas between the items.
+- Afterwards the cursor is at the left edge of the box, in the row below the text. With a semicolon at the end, it is right behind the text.
+
+It writes to the normal screen at $0400. While `SHOW` has a bitmap on the screen, the text doesn't show.
+
+### CHARSET
+
+`CHARSET name`, `CHARSET OFF`
+
+Shows the characters of a charset from the project, so `PRINT` uses that font from then on. What is on the screen already changes too. `CHARSET OFF` goes back to the C64's own characters.
+
+```
+CHARSET FONT
+PRINT "{clr}IN OUR OWN LETTERS"
+```
+
+The letters have to be at their usual places in the charset: A is character 1, and a space is 32. In the charset editor, **ROM font (upper)** puts the C64's characters there, so you can draw over those.
+
+- In a multicolor charset, `PRINT` in the first eight colors shows normal letters, and in the other eight multicolor ones. `CHARSET` sets the colors that the characters of a multicolor or ECM charset share, and leaves the background as it is.
+- It ends a bitmap from `SHOW` and stops a map that scrolls. What the screen then shows is what was in its memory, so begin with a `{clr}`.
+- `DRAW`, and `SHOW` with a PETSCII screen, set the charset of the map or screen, so use `CHARSET` after them.
+- A charset in a part loads by itself.
+
 ### TAB and SPC
 
 `TAB(column)` and `SPC(count)` only work inside `PRINT`. `TAB` moves to a column, 0 to 39, unless the cursor is past it already. `SPC` moves a number of characters to the right. Neither wipes out what is there.
@@ -245,6 +356,35 @@ again:
   GET K$ : IF K$ = "" THEN GOTO again
 PRINT "YOU PRESSED "; K$
 ```
+
+### KEY
+
+`KEY("W")`
+
+True while a key is held. It sees several keys at once, so W and D together can go across:
+
+```
+DIM X AS WORD, Y AS BYTE
+X = 172 : Y = 140
+walk:
+  VSYNC
+  IF KEY("W") THEN Y = Y - 1
+  IF KEY("S") THEN Y = Y + 1
+  IF KEY("A") THEN X = X - 1
+  IF KEY("D") THEN X = X + 1
+  IF KEY("{space}") THEN BORDER 1 ELSE BORDER 0
+  SPRITE 0, SPRITES.SHIP_BODY, X, Y
+  GOTO walk
+```
+
+The key has to be fixed: a character in quotes, or a `CONST` with one. Write what the key gives without SHIFT, such as `"1"` and not `"!"`. The others have names in braces: `{space}`, `{return}`, `{shift}`, `{ctrl}`, `{c=}`, `{stop}`, `{del}`, `{inst}`, `{home}`, `{clr}`, `{up}`, `{down}`, `{left}`, `{right}` and `{f1}` to `{f8}`.
+
+- `{shift}` is either of the two SHIFT keys. RESTORE isn't a key that a program can look at.
+- Some keys are two in one: `{f2}` is F1 with SHIFT, and `{up}` is the key for down with SHIFT. So `KEY("{f1}")` is only true without SHIFT. For a letter, SHIFT makes no difference.
+- The keyboard of the C64 can't tell some groups of three or more keys apart, and then another one seems to be held too. SHIFT, CTRL and C= with one letter are always fine.
+- A joystick in port 1 uses the same wires. While it is held in a direction, keys on those wires don't count.
+
+`GET` tells what was typed, one key at a time. It still works in a program with `KEY`, and gets the same keys.
 
 ### POS
 
@@ -622,7 +762,18 @@ Plays a sound effect. The music gives up a voice for it meanwhile. `ON` keeps th
 
 ### VSYNC
 
-Waits until the picture is done and a new one begins, 50 times a second on PAL and 60 on NTSC. One `VSYNC` in the main loop makes a game run at the same speed all the time, and its movements smooth. To wait a second, repeat it: `FOR I = 1 TO 50 : VSYNC : NEXT`.
+Waits until the picture is done and a new one begins, 50 times a second on PAL and 60 on NTSC. One `VSYNC` in the main loop makes a game run at the same speed all the time, and its movements smooth. To wait for longer, use [PAUSE](#pause).
+
+### PAUSE
+
+`PAUSE frames`
+
+Waits for a number of frames, as that many `VSYNC`s would. 50 are a second on PAL, and 60 on NTSC. Music, `ON RASTER` and the mouse go on meanwhile. With 0 or less, it doesn't wait.
+
+```
+PRINT "GET READY" : PAUSE 50
+FOR I = 3 TO 1 STEP -1 : PRINT I : PAUSE 25 : NEXT
+```
 
 ### JOY
 
@@ -641,6 +792,27 @@ move:
   SPRITE 0, SPRITES.SHIP_BODY, X, 200
   GOTO move
 ```
+
+### PRESSED
+
+`PRESSED(port, direction)`
+
+True once for each press. `JOY` stays true as long as the button is held, so a menu would run on. `PRESSED` is true the first time the program asks after a press, and then false until the button was let go and pressed again. The port and the directions are those of `JOY`, and it works for the buttons of a mouse too: `FIRE` is the left one and `UP` the right one.
+
+```
+DIM CHOICE AS BYTE
+menu:
+  VSYNC
+  IF PRESSED(2, DOWN) AND CHOICE < 3 THEN CHOICE = CHOICE + 1
+  IF PRESSED(2, UP) AND CHOICE > 0 THEN CHOICE = CHOICE - 1
+  PRINT AT 0, 0; CHOICE;
+  IF NOT PRESSED(2, FIRE) THEN GOTO menu
+```
+
+- It looks at the joystick once a frame by itself, so a short press between two `VSYNC`s isn't lost.
+- Asking uses the press up. To look at it twice, put it in a variable: `P = PRESSED(2, FIRE)`.
+- A press that nothing asks for is forgotten after five `VSYNC`s, so a click during a pause doesn't do something much later.
+- A button that is held when the program starts doesn't count.
 
 ### MOUSE
 
@@ -715,6 +887,37 @@ MOUSE ON 1
 MOUSE LIMIT 24, 50, 320, 229
 ```
 
+### ZONE
+
+`ZONE number, left, top, right, bottom`, `ZONE number OFF`, `ZONE OFF`, `ZONE(x, y)`
+
+`ZONE` as a command makes an area on the screen. `ZONE(x, y)` tells which one a place is in, or 0 when there is none. That answers what is below the pointer:
+
+```
+ENUM 1, DOOR, WINDOW
+ZONE DOOR, 156, 58, 218, 122
+ZONE WINDOW, 250, 70, 300, 110
+MOUSE ON 2
+look:
+  VSYNC
+  SPRITE 0, SPRITES.SHIP_BODY, MOUSEX, MOUSEY
+  IF PRESSED(2, FIRE) THEN GOSUB click
+  GOTO look
+
+click:
+  SELECT CASE ZONE(MOUSEX, MOUSEY)
+    CASE DOOR : PRINT "THE DOOR IS LOCKED."
+    CASE WINDOW : PRINT "IT RAINS."
+  END SELECT
+  RETURN
+```
+
+- The numbers go from 1 to 64. The program keeps room for the highest one it uses, nine bytes each. When the number isn't fixed, it keeps room for all 64.
+- All four edges belong to the zone. Use the same numbers as `SPRITE` and `MOUSEX`, or any others from 0 to 65535, such as places in a big map.
+- Where two overlap, the lower number counts, as with sprites.
+- `ZONE` with a number that is in use moves that zone. `ZONE 2 OFF` takes one away, and `ZONE OFF` all of them, such as before the next room.
+- Nothing shows on the screen, and sprites don't touch zones by themselves. `ZONE(X + 12, Y + 10)` looks at the middle of a sprite at `X`, `Y`.
+
 ### TI and TI$
 
 `TI` is the time since the C64 was turned on, in sixtieths of a second. `TI$` is the same time as six digits: hours, minutes and seconds. `TI$ = "000000"` sets the clock back to zero, and `TI` with it.
@@ -787,6 +990,10 @@ move_player:
 `REM text` or `' text`
 
 Everything up to the end of the line is for people who read the program. It takes no memory and no time.
+
+## Words that can also be names
+
+`SUB`, `SELECT`, `CASE`, `ENUM`, `WRAP`, `CENTER`, `CHARSET`, `ZONE`, `PRESSED`, `KEY` and `PAUSE` aren't reserved, and neither are the words for the mouse. A program can have a variable or constant `KEY` or `PAUSE`, and programs from before these commands work as they did. An array called `KEY`, `ZONE` or `PRESSED` takes the place of the function.
 
 ## Words that don't work
 
