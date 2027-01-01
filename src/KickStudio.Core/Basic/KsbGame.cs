@@ -145,6 +145,9 @@ internal sealed class KsbGame
     /// <summary>True when the program has parts.</summary>
     public bool Parts { get; set; }
 
+    /// <summary>True when a part has more than sprites, charsets and bitmaps, so that there is memory that the parts share for it.</summary>
+    public bool PartData { get; set; }
+
     /// <summary>True when an interrupt can come while an EasyFlash is in the way of the program's memory.</summary>
     public bool InterruptsCartridge { get; set; }
 
@@ -233,6 +236,13 @@ internal sealed class KsbGame
         var sb = new StringBuilder();
         if (HasInterrupt)
         {
+            if (InterruptsCartridge)
+            {
+                // Not with the other variables. In a long program those can be at $8000 and up, and while the cartridge is there, this
+                // would be read from the cartridge.
+                sb.AppendLine("rt_cartridge: .byte 0");
+            }
+
             sb.AppendLine($"""
                 rt_interrupt:
                 {(InterruptsCartridge ? "        lda rt_cartridge\n        pha" : "")}
@@ -753,7 +763,6 @@ internal sealed class KsbGame
 
         Add(HasInterrupt, "rt_frame", 1);
         Add(Sound && CanNest, "rt_playing", 1);
-        Add(HasInterrupt && InterruptsCartridge, "rt_cartridge", 1);
         Add(HidesSprites, "rt_sprites_hidden", 1);
         Add(Parts, "rt_part", 1);
         Add(Parts, "rt_part_file", 1);

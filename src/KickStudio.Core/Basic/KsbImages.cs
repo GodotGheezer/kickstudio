@@ -329,9 +329,9 @@ internal sealed class KsbImages(KsbGame game)
             {on}
                     stx $de00
             {(!HasHigh ? "" : """
-                        lda rt_view
+                        lda rt_from + 1         // not rt_view, which can be below the cartridge
                         cmp #$c0
-                        bne !+
+                        bcc !+
                         lda #$33                // writes go below the VIC-II and the SID
                         sta CPU_PORT
                 !:
