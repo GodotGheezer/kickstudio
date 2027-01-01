@@ -101,9 +101,14 @@ public sealed class KsbRasterTests : IDisposable
     [InlineData("ON RASTER 100 GOSUB a\nEND\na: PRINT \"HI\"\nRETURN", "This can't be in A, which ON RASTER runs while the program is somewhere else. It can use POKE, BORDER, BACKGROUND, IF, loops, GOSUB and variables.")]
     [InlineData("ON RASTER 100 GOSUB a\nEND\na: GOSUB b : RETURN\nb: IF 1 THEN VSYNC\nRETURN", "This can't be in A, which ON RASTER runs while the program is somewhere else. It can use POKE, BORDER, BACKGROUND, IF, loops, GOSUB and variables.")]
     [InlineData("ON RASTER 100 GOSUB a\nEND\na: X = X + 1\nRETURN", "A runs while the program is somewhere else, so it can't use decimal numbers, text or functions that look at the map. Give its variables a type, such as DIM X AS BYTE.")]
+    [InlineData("ON RASTER 100 GOSUB a\nEND\na: MOUSE ON 1\nRETURN", "This can't be in A, which ON RASTER runs while the program is somewhere else. It can use POKE, BORDER, BACKGROUND, IF, loops, GOSUB and variables.")]
     [InlineData("ON RASTER 100 GOSUB a\nEND\na: BORDER 1", "A needs a RETURN at its end.")]
     public void MistakesAreExplained(string text, string message) =>
         Assert.Equal(message, Assert.Single(Convert(text).Diagnostics, d => d.Severity == DiagnosticSeverity.Error).Message);
+
+    [Fact]
+    public void TheSubroutineCanUseThePlaceOfTheMouse() =>
+        Assert.Empty(Convert("DIM X AS WORD\nMOUSE ON 1\nON RASTER 100 GOSUB a\nEND\na: X = MOUSEX : BORDER MOUSEY / 16\nRETURN").Diagnostics);
 
     [Fact]
     public void TheSubroutineHasToBeInMemoryAlways() =>
@@ -118,6 +123,7 @@ public sealed class KsbRasterTests : IDisposable
     [InlineData("DRAW LEVEL, 2 : MUSIC GAME : SPRITE 0, SPRITES.SHIP_BODY, 100, 100", "S = (S + 1) AND 127 : SCROLL S")]
     [InlineData("DRAW LEVEL, 2 : MUSIC GAME", "S = (S + 1) AND 127 : SCROLL S : FOR I = 0 TO 11 : SPRITE I, SPRITES.ALIEN_FLY(0), 30 + I * 12, 40 + I * 16 : NEXT")]
     [InlineData("SPRITE COLORS 2, 7 : FOR I = 0 TO 5 : SPRITE I * 2 SIZE 2, 2 : SPRITE I COLOR I : SPRITE I * 3 BEHIND ON : NEXT : DRAW LEVEL, 2 : MUSIC GAME", "S = (S + 1) AND 127 : SCROLL S : FOR I = 0 TO 11 : SPRITE I, SPRITES.ALIEN_FLY(0), 30 + I * 12, 40 + I * 16 : NEXT")]
+    [InlineData("MOUSE ON 2 : DRAW LEVEL, 2 : MUSIC GAME", "S = (S + 1) AND 127 : SCROLL S : SPRITE 23, SPRITES.ALIEN_FLY(0), MOUSEX, MOUSEY : FOR I = 0 TO 11 : SPRITE I, SPRITES.ALIEN_FLY(0), 30 + I * 12, 40 + I * 16 : NEXT")]
     public async Task EachRunsOnceAFrameAtItsLine(string first, string each)
     {
         var jar = Environment.GetEnvironmentVariable("KICKASS_JAR");

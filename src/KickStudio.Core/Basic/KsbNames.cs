@@ -68,6 +68,9 @@ internal sealed partial class KsbNames
 
     private bool IsHardware(string name) => Hardware.ContainsKey(name) && !_constants.ContainsKey(name) && !_variables.ContainsKey(name);
 
+    /// <summary>True for MOUSEX and MOUSEY in a program that uses the mouse. In others they are variables like any other.</summary>
+    private bool IsMouse(string name) => name is "MOUSEX" or "MOUSEY" && Game.Mouse && !_constants.ContainsKey(name) && !_variables.ContainsKey(name);
+
     /// <summary>The label of a name in the generated code: SHIP_Y is ship_y, D% is d_int and D$ is d_text.</summary>
     public static string LabelPart(string name) => name.ToLowerInvariant().Replace("%", "_int", StringComparison.Ordinal).Replace("$", "_text", StringComparison.Ordinal);
 
@@ -183,6 +186,12 @@ internal sealed partial class KsbNames
             return null;
         }
 
+        if (target is KsbName pointer && IsMouse(pointer.Name))
+        {
+            Error($"{pointer.Name} is where the mouse is, so it can't change here. MOUSE LIMIT keeps the pointer inside an area.", pointer.Span);
+            return null;
+        }
+
         var value = Bind(target);
         var targetName = (target as KsbName)?.Name ?? ((KsbCall)target).Name;
         _neverSet.Remove(targetName);
@@ -215,9 +224,9 @@ internal sealed partial class KsbNames
             return null;
         }
 
-        if (name is "TI" or "ST" && !_variables.ContainsKey(name))
+        if ((name is "TI" or "ST" && !_variables.ContainsKey(name)) || IsMouse(name))
         {
-            Error($"{name} belongs to the C64. Put it in a variable, and save that.", target.Span);
+            Error($"{name} belongs to the {(IsMouse(name) ? "mouse" : "C64")}. Put it in a variable, and save that.", target.Span);
             return null;
         }
 
@@ -351,6 +360,12 @@ internal sealed partial class KsbNames
                 if (name.Name is "TI" or "TI$" or "ST" && !_variables.ContainsKey(name.Name))
                 {
                     return SystemVariable(name.Name);
+                }
+
+                if (IsMouse(name.Name))
+                {
+                    return name.Name == "MOUSEX" ? new KsbRoutineValue([], g => g.Add("jsr rt_mouse_x"), 0, KsbMouseCode.LastX)
+                        : new KsbRoutineValue([], g => g.Add("lda rt_mouse_at + 2"), 0, KsbMouseCode.LastY);
                 }
 
                 var variable = Find(name.Name, name.Span);

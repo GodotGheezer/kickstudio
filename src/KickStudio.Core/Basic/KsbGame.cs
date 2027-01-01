@@ -53,6 +53,12 @@ internal sealed class KsbGame
         }
     }
 
+    /// <summary>True when the program uses a mouse.</summary>
+    public bool Mouse { get; set; }
+
+    /// <summary>True when the mouse can be in port 2, which the KERNAL doesn't leave connected to the SID.</summary>
+    public bool MouseInPort2 { get; set; }
+
     /// <summary>The boxes of the pictures: left, top, width and height. The first stands for no box.</summary>
     public List<(int Left, int Top, int Width, int Height)> BoxList { get; } = [(0, 0, 0, 0)];
 
@@ -106,7 +112,7 @@ internal sealed class KsbGame
     public bool HidesSprites => Sprites && UsesDisk;
 
     /// <summary>Whether the program needs the frame interrupt.</summary>
-    public bool HasInterrupt => Sprites || Hits || Vsync || Sound || Scroll || Rasters.Any;
+    public bool HasInterrupt => Sprites || Hits || Vsync || Sound || Scroll || Mouse || Rasters.Any;
 
     /// <summary>The subroutines of ON RASTER.</summary>
     public KsbRasters Rasters { get; } = new();
@@ -135,6 +141,11 @@ internal sealed class KsbGame
         if (IsShared)
         {
             sb.AppendLine(new KsbSprites(this).Start());
+        }
+
+        if (Mouse)
+        {
+            sb.AppendLine(KsbMouseCode.Start);
         }
 
         if (HasInterrupt)
@@ -180,6 +191,7 @@ internal sealed class KsbGame
                         pla
                         sta CPU_PORT
                 {(InterruptsCartridge ? CartridgeBack : "")}
+                {(MouseInPort2 ? KsbMouseCode.SelectPort2 : "")}
                         jmp KERNAL_IRQ
                 """);
         }
@@ -340,6 +352,11 @@ internal sealed class KsbGame
                     """);
             }
 
+            if (Mouse)
+            {
+                sb.AppendLine("        jsr rt_mouse_follow");
+            }
+
             sb.AppendLine(!Sound ? "        rts" : !CanNest ? "        jsr sound_play\n        rts" : """
                         lda rt_playing          // this interrupt can come late, such as while the disk drive works, and
                         bne !+                  // then the next one comes before the player is done with this frame
@@ -388,6 +405,11 @@ internal sealed class KsbGame
             }
 
             sb.AppendLine("        rts");
+        }
+
+        if (Mouse)
+        {
+            sb.AppendLine(KsbMouseCode.Routines);
         }
 
         var sprites = new KsbSprites(this);
@@ -628,6 +650,11 @@ internal sealed class KsbGame
         Add(Hits, "rt_hit", 2);
         Add(Hits, "rt_hit_background", 2);
         Add(Random, "rt_seed", 2);
+        foreach (var (name, size) in KsbMouseCode.Variables)
+        {
+            Add(Mouse, name, size);
+        }
+
         Add(Flags, "rt_flag_table", 2);
         Add(Bitmaps, "rt_bitmap", 1);
         foreach (var (name, size) in KsbScroll.Variables)
