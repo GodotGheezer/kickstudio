@@ -108,6 +108,57 @@ public sealed class KsbIntegrationTests : IDisposable
 
         """;
 
+    /// <summary>Gives the routine that moves the pointer what the SID would say for a mouse, and looks where the pointer goes.</summary>
+    [Fact]
+    public async Task TheMousePointerFollowsAndStaysInsideItsLimits()
+    {
+        var vice = Environment.GetEnvironmentVariable("VICE_PATH");
+        Assert.SkipWhen(string.IsNullOrEmpty(vice), "Set VICE_PATH to run the VICE test.");
+        var ct = TestContext.Current.CancellationToken;
+        const string Program = """
+            DIM OK AS BYTE, H AS BYTE, V AS BYTE, I AS BYTE
+            MOUSE ON 2 : VSYNC : VSYNC : VSYNC : VSYNC : MOUSE OFF
+            IF MOUSEX = 184 AND MOUSEY = 150 THEN OK = OK + 1
+            GOSUB start : H = 20 : V = 20 : GOSUB move : IF MOUSEX = 194 AND MOUSEY = 140 THEN OK = OK + 1
+            H = 0 : V = 0 : GOSUB move : IF MOUSEX = 184 AND MOUSEY = 150 THEN OK = OK + 1
+            H = 126 : V = 126 : GOSUB move : IF MOUSEX = 183 AND MOUSEY = 151 THEN OK = OK + 1
+            H = 4 : V = 132 : GOSUB move : IF MOUSEX = 186 AND MOUSEY = 148 THEN OK = OK + 1
+            H = 5 : V = 5 : GOSUB move : H = 3 : V = 131 : GOSUB move : IF MOUSEX = 186 AND MOUSEY = 148 THEN OK = OK + 1
+            FOR I = 1 TO 20 : H = H + 60 : V = V - 60 : GOSUB move : NEXT : IF MOUSEX = 343 AND MOUSEY = 249 THEN OK = OK + 1
+            FOR I = 1 TO 20 : H = H - 60 : V = V + 60 : GOSUB move : NEXT : IF MOUSEX = 24 AND MOUSEY = 50 THEN OK = OK + 1
+            MOUSE LIMIT 0, 0, 511, 255 : IF MOUSEX = 24 AND MOUSEY = 50 THEN OK = OK + 1
+            FOR I = 1 TO 20 : H = H - 60 : V = V + 60 : GOSUB move : NEXT : IF MOUSEX = 0 AND MOUSEY = 0 THEN OK = OK + 1
+            FOR I = 1 TO 20 : H = H + 60 : V = V - 60 : GOSUB move : NEXT : IF MOUSEX = 511 AND MOUSEY = 255 THEN OK = OK + 1
+            H = 100 : MOUSE LIMIT H, H + 1, H * 3, H + 20 : IF MOUSEX = 300 AND MOUSEY = 120 THEN OK = OK + 1
+            MOUSE LIMIT 310, 130, 320, 140 : IF MOUSEX = 310 AND MOUSEY = 130 THEN OK = OK + 1
+            MOUSE AT 315, 135 : IF MOUSEX = 315 AND MOUSEY = 135 THEN OK = OK + 1
+            MOUSE AT MOUSEX - 2, MOUSEY + 2 : IF MOUSEX = 313 AND MOUSEY = 137 THEN OK = OK + 1
+            MOUSE AT 0, 255 : IF MOUSEX = 310 AND MOUSEY = 140 THEN OK = OK + 1
+            MOUSE LIMIT 0, 0, 511, 255 : MOUSE AT 1, 1 : MOUSE AT MOUSEX - 2, MOUSEY - 2 : IF MOUSEX = 0 AND MOUSEY = 0 THEN OK = OK + 1
+            MOUSE AT 510, 254 : MOUSE AT MOUSEX + 2, MOUSEY + 2 : IF MOUSEX = 511 AND MOUSEY = 255 THEN OK = OK + 1
+            H = 100 : V = 100 : GOSUB move : MOUSE AT 172, 120 : H = 110 : V = 110 : GOSUB move : IF MOUSEX = 177 AND MOUSEY = 115 THEN OK = OK + 1
+            done: GOTO done
+            start:
+            ASM
+                lda #0
+                sta rt_mouse_pot
+                sta rt_mouse_pot + 2
+            END ASM
+            RETURN
+            move:
+            ASM
+                ldx #0
+                lda var_h
+                jsr rt_mouse_axis
+                ldx #2
+                lda var_v
+                jsr rt_mouse_axis
+            END ASM
+            RETURN
+            """;
+        Assert.Equal(19, await CountInVice(Program, vice!, ct));
+    }
+
     [Theory]
     [InlineData(OutputFormat.D64, CartridgeType.Normal8K)]
     [InlineData(OutputFormat.Crt, CartridgeType.Normal8K)]
@@ -125,8 +176,14 @@ public sealed class KsbIntegrationTests : IDisposable
             CLOSE 1 : POKE 49152, 7 : SAVE "MEM", 8, 49152, 49153 : POKE 49152, 0 : LOAD "MEM", 8, 1 : IF PEEK(49152) = 7 THEN OK = OK + 1
 
             """ : string.Empty);
-        var lastLine = program.Count(c => c == '\n') + 1;
-        var (project, builder) = Create(program + "done: GOTO done\n");
+        Assert.Equal(isDisk ? 11 : 9, await CountInVice(program + "done: GOTO done\n", vice!, ct, format, cartridge));
+    }
+
+    /// <summary>Runs a program up to its line DONE, and gives what is in OK then.</summary>
+    private async Task<int> CountInVice(string program, string vice, CancellationToken ct, OutputFormat format = OutputFormat.Prg, CartridgeType cartridge = CartridgeType.Normal8K)
+    {
+        var lastLine = Array.FindIndex(program.Split('\n'), l => l.StartsWith("done:", StringComparison.Ordinal)) + 1;
+        var (project, builder) = Create(program);
         project.Manifest.Target.Format = format;
         project.Manifest.Target.Cartridge = cartridge;
         var build = await builder.BuildAsync(project, cancellationToken: ct);
@@ -138,7 +195,7 @@ public sealed class KsbIntegrationTests : IDisposable
         listener.Start();
         var port = ((IPEndPoint)listener.LocalEndpoint).Port;
         listener.Stop();
-        using var process = ViceLauncher.Start(vice!, project.RunImagePath, project.DebugLabelsPath, port, ["-default", "-warp", "-sounddev", "dummy"]);
+        using var process = ViceLauncher.Start(vice, project.RunImagePath, project.DebugLabelsPath, port, ["-default", "-warp", "-sounddev", "dummy"]);
         try
         {
             var pauses = System.Threading.Channels.Channel.CreateUnbounded<PauseInfo>();
@@ -147,8 +204,9 @@ public sealed class KsbIntegrationTests : IDisposable
             var pause = await pauses.Reader.ReadAsync(ct).AsTask().WaitAsync(TimeSpan.FromSeconds(60), ct);
             Assert.Equal((project.EntryPath, lastLine), (pause.Location?.File, pause.Location?.Line));
             var ok = info.Labels.First(l => l.Name == "var_ok").Address;
-            Assert.Equal([isDisk ? (byte)11 : (byte)9], await session.ReadMemoryAsync(ok, ok, ct));
+            var count = await session.ReadMemoryAsync(ok, ok, ct);
             await session.StopAsync();
+            return count[0];
         }
         finally
         {

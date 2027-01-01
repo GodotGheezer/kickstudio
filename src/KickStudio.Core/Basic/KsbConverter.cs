@@ -785,6 +785,17 @@ public sealed partial class KsbConverter
                 }
 
                 break;
+            case KsbMouse mouse:
+                WriteMouse(mouse);
+                break;
+            case KsbMouseAt at:
+                var (pointerX, pointerY) = (BindMousePlace(at.X, "x"), BindMousePlace(at.Y, "y"));
+                _generator.Pass((pointerX, "rt_a", "rt_a + 1"), (pointerY, "rt_b", "rt_b + 1"));
+                _code.Add("jsr rt_mouse_move");
+                break;
+            case KsbMouseLimit limit:
+                WriteMouseLimit(limit);
+                break;
             case KsbSprite sprite:
                 WriteSprite(sprite);
                 break;
@@ -1164,6 +1175,7 @@ public sealed partial class KsbConverter
             _game.OwnColors |= statement is KsbSpriteColor;
             _game.Sizes |= statement is KsbSpriteSize;
             _game.Behind |= statement is KsbSpriteBehind;
+            _game.Mouse |= statement is KsbMouse or KsbMouseAt or KsbMouseLimit;
         }
 
         _game.Sprites |= _game.SharedColors || _game.OwnColors || _game.Looks;
@@ -1292,6 +1304,56 @@ public sealed partial class KsbConverter
         {
             _code.Add(_game.IsShared ? ["ldx rt_t"] : ["lda rt_t", "and #7", "tax"]);
         }
+    }
+
+    private void WriteMouse(KsbMouse mouse)
+    {
+        if (mouse.Port is null)
+        {
+            _code.Add("lda #0", "sta rt_mouse_port");
+            return;
+        }
+
+        if (_names.Constant(mouse.Port, "The port of the mouse has to be a fixed number, 1 or 2.") is not { } port)
+        {
+            return;
+        }
+
+        if (port is not (1 or 2))
+        {
+            _names.Error("The mouse is in port 1 or 2.", mouse.Port.Span);
+            return;
+        }
+
+        _game.MouseInPort2 |= port == 2;
+        _code.Add($"lda #{port}", "jsr rt_mouse_on");
+    }
+
+    private KsbValue BindMousePlace(KsbExpression expression, string name)
+    {
+        var last = name == "x" ? KsbMouseCode.LastX : KsbMouseCode.LastY;
+        var value = _names.BindWhole(expression);
+        if (value is KsbConstantValue { Value: var place } && (place < 0 || place > last))
+        {
+            _names.Error($"The {name} of the pointer goes from 0 to {last}.", expression.Span);
+        }
+
+        return value;
+    }
+
+    private void WriteMouseLimit(KsbMouseLimit limit)
+    {
+        var places = limit.Places.Select((p, i) => BindMousePlace(p, i % 2 == 0 ? "x" : "y")).ToList();
+        for (var i = 2; i < places.Count; i++)
+        {
+            if (places[i - 2] is KsbConstantValue first && places[i] is KsbConstantValue second && second.Value < first.Value)
+            {
+                _names.Error("MOUSE LIMIT takes the left and top first, and then the right and bottom.", limit.Places[i].Span);
+            }
+        }
+
+        _generator.Pass((places[0], "rt_a", "rt_a + 1"), (places[1], "rt_r", null), (places[2], "rt_b", "rt_b + 1"), (places[3], "rt_r + 1", null));
+        _code.Add("jsr rt_mouse_limit");
     }
 
     private void WriteSprite(KsbSprite sprite)

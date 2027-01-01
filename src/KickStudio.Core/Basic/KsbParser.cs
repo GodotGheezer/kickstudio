@@ -300,6 +300,9 @@ internal sealed partial class KsbParser
             case "SPRITE":
                 ReadSprite(span);
                 break;
+            case "MOUSE" when Current.Kind == KsbTokenKind.Word:
+                ReadMouse(span);
+                break;
             case "SHOW":
                 Add(new KsbShow(span, ReadAssetName("the name of a screen or bitmap")));
                 break;
@@ -678,6 +681,36 @@ internal sealed partial class KsbParser
         var x = ReadExpression();
         Expect(",");
         Add(new KsbSprite(span, number, picture, frame, x, ReadExpression()));
+    }
+
+    /// <summary>MOUSE ON, OFF, AT or LIMIT. MOUSE and LIMIT aren't reserved, so they can also be variables.</summary>
+    private void ReadMouse(KsbSpan span)
+    {
+        if (Accept("ON"))
+        {
+            Add(new KsbMouse(span, !AtStatementEnd ? ReadExpression()
+                : throw new KsbSyntaxException("MOUSE ON takes the port of the mouse, such as MOUSE ON 1.", SpanOf(Current))));
+        }
+        else if (Accept("OFF"))
+        {
+            Add(new KsbMouse(span, null));
+        }
+        else if (Accept("AT"))
+        {
+            var place = ReadList(ReadExpression);
+            Add(place.Count == 2 ? new KsbMouseAt(span, place[0], place[1])
+                : throw new KsbSyntaxException($"MOUSE AT takes two values, x and y, not {place.Count}.", span));
+        }
+        else if (Accept("LIMIT"))
+        {
+            var places = ReadList(ReadExpression);
+            Add(places.Count == 4 ? new KsbMouseLimit(span, places)
+                : throw new KsbSyntaxException($"MOUSE LIMIT takes four values, left, top, right and bottom, not {places.Count}.", span));
+        }
+        else
+        {
+            throw new KsbSyntaxException("After MOUSE comes ON, OFF, AT or LIMIT, such as MOUSE ON 1.", SpanOf(Current));
+        }
     }
 
     /// <summary>

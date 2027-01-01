@@ -139,6 +139,10 @@ public sealed partial class KsbConverter
             {
                 places.UnionWith(["rt_a", "rt_a + 1", "rt_b", "rt_b + 1", "rt_r", "rt_r + 1"]);
             }
+            else if (routine == "rt_mouse_x")
+            {
+                // It works without zero page.
+            }
             else if (RasterRoutines.Contains(routine))
             {
                 AddPlaces(KsbRuntime.SourceOf(routine));

@@ -120,6 +120,16 @@ internal sealed record KsbSpriteSize(KsbSpan Span, KsbExpression Number, KsbExpr
 /// <summary>SPRITE n BEHIND.</summary>
 internal sealed record KsbSpriteBehind(KsbSpan Span, KsbExpression Number, bool On) : KsbStatement(Span);
 
+/// <summary>MOUSE ON and MOUSE OFF.</summary>
+/// <param name="Port">The port of the mouse, or null for OFF.</param>
+internal sealed record KsbMouse(KsbSpan Span, KsbExpression? Port) : KsbStatement(Span);
+
+/// <summary>MOUSE AT: puts the pointer somewhere.</summary>
+internal sealed record KsbMouseAt(KsbSpan Span, KsbExpression X, KsbExpression Y) : KsbStatement(Span);
+
+/// <summary>MOUSE LIMIT: left, top, right and bottom of the area the pointer stays in.</summary>
+internal sealed record KsbMouseLimit(KsbSpan Span, IReadOnlyList<KsbExpression> Places) : KsbStatement(Span);
+
 /// <param name="Frame">The picture of an animation, for a <paramref name="Picture"/> that is one.</param>
 internal sealed record KsbSprite(KsbSpan Span, KsbExpression Number, KsbTarget Picture, KsbExpression? Frame, KsbExpression X, KsbExpression Y) : KsbStatement(Span);
 

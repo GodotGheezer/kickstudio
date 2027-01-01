@@ -662,6 +662,7 @@ public class MainWindowTests
             window.Completion?.Close();
 
             Assert.Contains(TypeAndComplete(window, "\nSPRITE 0 BE"), d => d.Text == "BEHIND");
+            Assert.Contains(TypeAndComplete(window, "\nMOU"), d => d.Text == "MOUSEX");
             window.Completion?.Close();
             Assert.Contains(TypeAndComplete(window, "\nPOKE VIC_BO"), d => d.Text == "VIC_BORDER_COLOR" && ((string)d.Description).StartsWith("$d020", StringComparison.Ordinal));
             window.Completion?.Close();

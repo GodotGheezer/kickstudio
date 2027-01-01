@@ -642,6 +642,79 @@ move:
   GOTO move
 ```
 
+### MOUSE
+
+`MOUSE ON port`, `MOUSE OFF`
+
+`MOUSE ON` follows a Commodore 1351 mouse, or one that works like it, in port 1 or 2. The port has to be fixed. From then on the pointer moves by itself, once a frame, while the program does something else. It begins in the middle of the screen. `MOUSE OFF` stops it where it is, and `MOUSE ON` goes on from there. The mouse has to be in its normal mode: a 1351 that is turned on with its right button held acts as a joystick, and the pointer stays still.
+
+The pointer is only a place, so the program decides what shows there:
+
+```
+MOUSE ON 1
+point:
+  VSYNC
+  SPRITE 0, SPRITES.SHIP_BODY, MOUSEX, MOUSEY
+  IF JOY(1, FIRE) THEN BORDER 1 ELSE BORDER 0
+  IF JOY(1, UP) THEN BACKGROUND 2 ELSE BACKGROUND 6
+  GOTO point
+```
+
+The buttons arrive as a joystick in the same port. The left one is `JOY(port, FIRE)`, and the right one is `JOY(port, UP)`.
+
+Port 1 shares its wires with the keyboard, so there a button can also look like a key to `GET` and `INPUT`. In a program that uses both the mouse and the keyboard, take port 2. In VICE, choose **Mouse (1351)** for the control port in the settings, and turn on mouse grab.
+
+### MOUSEX and MOUSEY
+
+`MOUSEX`, `MOUSEY`
+
+Where the pointer is, in the same numbers that `SPRITE` takes: `MOUSEX` is 24 at the left edge of the screen and 343 at the right, and `MOUSEY` is 50 at the top and 249 at the bottom. A sprite there has its top left corner at the pointer, so draw an arrow with its tip in that corner. The character below the pointer is at column `(MOUSEX - 24) / 8` and row `(MOUSEY - 50) / 8`.
+
+They only change with the mouse and with `MOUSE AT`. Both belong to the mouse in programs that use `MOUSE`, unless the program has a `DIM` or `CONST` of the same name. In other programs they are normal variables.
+
+```
+DIM C AS BYTE, R AS BYTE
+MOUSE ON 1
+paint:
+  VSYNC
+  SPRITE 0, SPRITES.SHIP_BODY, MOUSEX, MOUSEY
+  C = (MOUSEX - 24) / 8 : R = (MOUSEY - 50) / 8
+  IF JOY(1, FIRE) THEN PRINT AT C, R; "*";
+  GOTO paint
+```
+
+### MOUSE AT
+
+`MOUSE AT x, y`
+
+Puts the pointer somewhere, in the same numbers that `MOUSEX` and `MOUSEY` give. A mouse goes on from there. A place outside the limits becomes the nearest one inside them, so the pointer can't get lost. It also works without `MOUSE ON`, so a joystick can move the same pointer, and the rest of the program doesn't have to know which of them did:
+
+```
+MOUSE ON 1
+MOUSE AT 172, 120
+pointer:
+  VSYNC
+  IF JOY(2, LEFT) THEN MOUSE AT MOUSEX - 2, MOUSEY
+  IF JOY(2, RIGHT) THEN MOUSE AT MOUSEX + 2, MOUSEY
+  IF JOY(2, UP) THEN MOUSE AT MOUSEX, MOUSEY - 2
+  IF JOY(2, DOWN) THEN MOUSE AT MOUSEX, MOUSEY + 2
+  SPRITE 0, SPRITES.SHIP_BODY, MOUSEX, MOUSEY
+  GOTO pointer
+```
+
+### MOUSE LIMIT
+
+`MOUSE LIMIT left, top, right, bottom`
+
+Keeps the pointer inside an area, such as a menu or the field of a game. The four numbers are places of the pointer, and it can still go to all of them. If it is outside, it moves to the nearest edge at once. Without this command, the limits are the edges of the screen: 24, 50, 343 and 249. The limits stay until the next `MOUSE LIMIT`. The x goes from 0 to 511 and the y from 0 to 255, so an area can also be bigger than the screen.
+
+To keep a whole sprite on the screen instead of its corner, take its size off the right and bottom. A normal sprite is 24 wide and 21 high:
+
+```
+MOUSE ON 1
+MOUSE LIMIT 24, 50, 320, 229
+```
+
 ### TI and TI$
 
 `TI` is the time since the C64 was turned on, in sixtieths of a second. `TI$` is the same time as six digits: hours, minutes and seconds. `TI$ = "000000"` sets the clock back to zero, and `TI` with it.
