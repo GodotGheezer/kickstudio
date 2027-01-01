@@ -4,20 +4,21 @@ namespace KickStudio.Core.Basic;
 
 /// <summary>
 /// Puts the parts of a converted program into memory. Sprites and charsets have to be in the first 16 KB, so they go to
-/// $2000. The code goes below them when it fits there. When it doesn't, the program or its routines, whichever fills that
-/// space best, stays there and the other goes after the assets. Bitmaps have fixed addresses, which everything else steps
-/// around. One at $e000 is loaded behind the program, and moved before that memory is used for something else.
+/// $2000. The code goes below them when it fits there. When it doesn't, as much of it as fits goes there, and the rest goes
+/// after the assets. The routines can be taken apart, and a program that is too big goes on behind the assets. Bitmaps have
+/// fixed addresses, which everything else steps around. One at $e000 is loaded behind the program, and moved before that
+/// memory is used for something else.
 /// </summary>
 /// <param name="includes">The assets the program uses.</param>
 /// <param name="parts">Assets that take turns in memory.</param>
 /// <param name="start">The first and last steps of every program, which have to stay below BASIC's ROM.</param>
-/// <param name="program">The program, and about how big it is.</param>
-/// <param name="routines">Its routines, texts and tables, and about how big they are.</param>
+/// <param name="program">The program.</param>
+/// <param name="routines">Its routines, texts and tables, which can be anywhere, and about how big each is.</param>
 /// <param name="variables">The variables.</param>
 /// <param name="hasText">True when texts go behind the variables, which then get as much memory as there is.</param>
 /// <param name="slots">Where the pictures of sprites are copied to, or null when they aren't.</param>
 /// <param name="hasSecondScreen">True when SCROLL needs the last 1 KB of the memory that the VIC-II sees.</param>
-internal sealed class KsbLayout(IReadOnlyList<KsbInclude> includes, KsbParts parts, KsbCode start, (KsbCode Code, int Size) program, (KsbCode Code, int Size) routines, KsbCode variables, KsbImages? slots, bool hasText, bool hasSecondScreen)
+internal sealed class KsbLayout(IReadOnlyList<KsbInclude> includes, KsbParts parts, KsbCode start, KsbCode program, IReadOnlyList<(KsbCode Code, int Size)> routines, KsbCode variables, KsbImages? slots, bool hasText, bool hasSecondScreen)
 {
     /// <summary>Where the code starts: behind the BASIC line that runs it.</summary>
     public const int CodeStart = 0x0810;
@@ -104,6 +105,7 @@ internal sealed class KsbLayout(IReadOnlyList<KsbInclude> includes, KsbParts par
         foreach (var (code, size) in high)
         {
             StepAround(size, "Rest of the program");
+            output.Gap();
             output.Append(code);
         }
 
@@ -163,18 +165,56 @@ internal sealed class KsbLayout(IReadOnlyList<KsbInclude> includes, KsbParts par
 
         (IReadOnlyList<(KsbCode Code, int Size)> Low, IReadOnlyList<(KsbCode Code, int Size)> High) Split()
         {
-            var room = VideoStart - CodeStart - start.EstimatedSize;
-            if (!hasAssets || program.Size + routines.Size <= room)
+            var all = routines.Sum(r => r.Size);
+            var room = LowEnd() - CodeStart - start.EstimatedSize;
+            if (!hasAssets || program.EstimatedSize + all <= room)
             {
-                return ([program, routines], []);
+                return ([(program, program.EstimatedSize), (Join(routines), all)], []);
             }
 
-            var programFits = program.Size <= room;
-            var routinesFit = routines.Size <= room;
-            return programFits && (!routinesFit || program.Size >= routines.Size) ? ([program], [routines])
-                : routinesFit ? ([routines], [program])
-                : ([], [program, routines]);
+            // A program that fits stays in one piece. The biggest routines go first, because small ones find a place more easily.
+            var fits = program.EstimatedSize <= room;
+            room -= fits ? program.EstimatedSize : 0;
+            var near = new HashSet<KsbCode>();
+            foreach (var (code, size) in routines.OrderByDescending(r => r.Size))
+            {
+                if (size <= room)
+                {
+                    near.Add(code);
+                    room -= size;
+                }
+            }
+
+            var beginning = fits ? program : program.TakeBeginning(room, "program_rest");
+            var far = routines.Where(r => !near.Contains(r.Code)).ToList();
+            List<(KsbCode, int)> below = [(Join(routines.Where(r => near.Contains(r.Code))), 0)];
+            List<(KsbCode, int)> behind = far.Count > 0 ? [(Join(far), far.Sum(r => r.Size))] : [];
+            if (beginning is not null)
+            {
+                below.Insert(0, (beginning, 0));
+            }
+
+            if (!fits)
+            {
+                behind.Insert(0, (program, program.EstimatedSize));
+            }
+
+            return (below, behind);
         }
+
+        static KsbCode Join(IEnumerable<(KsbCode Code, int Size)> pieces)
+        {
+            var joined = new KsbCode();
+            foreach (var (code, _) in pieces)
+            {
+                joined.Append(code);
+            }
+
+            return joined;
+        }
+
+        // Where the code below the assets has to end: at $2000, or before something with an address of its own.
+        int LowEnd() => reserved.Select(r => r.Start).Concat(includes.Concat(parts.Includes).Select(i => i.Address ?? VideoStart)).Where(a => a >= CodeStart).Append(VideoStart).Min();
 
         void StepAround(int length, string name)
         {

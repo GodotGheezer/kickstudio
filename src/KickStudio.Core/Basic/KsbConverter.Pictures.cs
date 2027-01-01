@@ -78,12 +78,15 @@ public sealed partial class KsbConverter
     /// <summary>Enough slots on the text screen for the pictures that the sprites show, and for the next ones.</summary>
     private void CountSlots() => _game.Slots.TextSlots = Math.Min(2 * _streamedSprites.Count, _game.IsShared ? 32 : 16);
 
-    private void WritePictureData(KsbCode code, int part)
+    private void WritePictureData(Action<Action<KsbCode>> add, int part)
     {
         foreach (var (label, (source, _)) in _pictureData.Where(d => d.Value.Part == part))
         {
-            code.Label(label);
-            code.Source(source);
+            add(code =>
+            {
+                code.Label(label);
+                code.Source(source);
+            });
         }
     }
 

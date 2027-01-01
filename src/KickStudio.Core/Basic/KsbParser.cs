@@ -858,6 +858,7 @@ internal sealed partial class KsbParser
         }
 
         (KsbExpression, KsbExpression)? at = null;
+        var newLine = true;
         if (file is null && Accept("#"))
         {
             file = ReadExpression();
@@ -874,11 +875,11 @@ internal sealed partial class KsbParser
                 throw new KsbSyntaxException("After PRINT AT column, row comes a semicolon.", SpanOf(Current));
             }
 
-            Accept(";");
+            // PRINT AT 10, 5; only moves the cursor.
+            newLine = !Accept(";");
         }
 
         var items = new List<KsbExpression?>();
-        var newLine = true;
         while (!AtStatementEnd)
         {
             if (Accept(";"))
