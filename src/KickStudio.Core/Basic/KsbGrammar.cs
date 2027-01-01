@@ -40,6 +40,16 @@ public static class KsbGrammar
                 Match("keyword.control.ksb", @"(?i)(?<![\w])(?:LOAD|SAVE)\s+GAME(?![\w%$])"),
                 Match("keyword.control.ksb", @"(?i)(?<![\w])(?:PATCH|STREAM)(?=\s+[A-Z_])"),
                 Match("keyword.control.ksb", @"(?i)(?<![\w])MOUSE\s+(?:ON|OFF|AT|LIMIT)(?![\w%$])"),
+
+                // These can be names of variables too, so they only count where a command or function is.
+                new JsonObject
+                {
+                    ["match"] = @"(?i)(?:^\s*|(?<![\w])END\s+)(SUB)(?:\s+([A-Za-z_]\w*))?(?![\w%$.])(?!\s*=)",
+                    ["captures"] = new JsonObject { ["0"] = Name("keyword.control.ksb"), ["2"] = Name("entity.name.function.ksb") },
+                },
+                Match("keyword.control.ksb", @"(?i)(?<![\w])(?:SELECT\s+CASE|END\s+SELECT|PRINT\s+WRAP(?=\s+[\w$%(])|(?<=,|,\s)CENTER(?=\s*;))(?![\w%$])"),
+                Match("keyword.control.ksb", @"(?i)(?<![\w])(?:CASE|ENUM|PAUSE|CHARSET|ZONE)(?=\s+[\w""$%(-])(?!\s+(?:AND|OR|TO|STEP|THEN|ELSE|GOTO|GOSUB)(?![\w]))|(?<![\w])CASE(?=\s+ELSE(?![\w]))"),
+                Match("support.function.ksb", @"(?i)(?<![\w])(?:KEY(?=\(\s*(?:""|\w+\$))|ZONE(?=\(.*,)|PRESSED(?=\())"),
                 new JsonObject
                 {
                     ["match"] = @"(?i)(?<![\w])(SPRITE)\s+(COLORS)(?=\s+[\w$%(-])(?!\s+OFF\b)",

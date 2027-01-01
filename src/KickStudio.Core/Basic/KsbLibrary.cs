@@ -801,6 +801,25 @@ internal static class KsbLibrary
                     bpl !-
                     rts
             """),
+        ("rt_text_copy", ["rt_text_append", "rt_text_assign"], """
+            // Gives a copy of the text at A and Y to the variable at rt_ptr, by way of number X / 3 in rt_texts. The text itself is
+            // in a part, so it may not be there as long as the variable.
+            rt_text_copy:
+                    sta rt_a
+                    sty rt_a + 1
+                    lda rt_ptr
+                    pha
+                    lda rt_ptr + 1
+                    pha
+                    jsr rt_text_new
+                    lda rt_a
+                    ldy rt_a + 1
+                    jsr rt_text_append
+                    pla
+                    tay
+                    pla
+                    jmp rt_text_assign
+            """),
         ("rt_text_character", ["rt_text_append"], """
             // Adds the character in A to the text with number X / 3 in rt_texts.
             rt_text_character:

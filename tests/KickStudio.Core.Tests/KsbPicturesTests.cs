@@ -41,6 +41,7 @@ public sealed class KsbPicturesTests : IDisposable
             bitmap.Save(Asset(name + ".bitmap.json"));
         }
 
+        new CharSet { Mode = CharSetMode.Ecm }.Save(Asset("font.charset.json"));
         File.Copy(Path.Combine(ExampleProjectTests.FindExample("alien-dodge"), "assets", "gameover.screen.json"), Asset("words.screen.json"));
     }
 
@@ -226,6 +227,35 @@ public sealed class KsbPicturesTests : IDisposable
         Assert.Equal(Codes("LINE 6  "), screen[(17 * 40)..][..8]);
         Assert.Equal(Codes("LINE 12 "), screen[(23 * 40)..][..8]);
         Assert.Equal(Codes("LATE 8  "), screen[(19 * 40)..][..8]);
+        var picture = C64Bitmap.Load(Asset("high.bitmap.json"));
+        Assert.Equal(picture.ColorRam[..(17 * 40)], (await session.ReadMemoryAsync(0xd800, 0xd800 + (17 * 40) - 1, Ct)).ToArray().Select(c => (byte)(c & 15)));
+    });
+
+    /// <summary>CHARSET and PRINT WRAP change the text, and the picture above it stays.</summary>
+    [Theory]
+    [InlineData("CHARSET FONT\nSHOW HIGH, 17", true)]
+    [InlineData("SHOW HIGH, 17\nCHARSET FONT", true)]
+    [InlineData("CHARSET FONT\nSHOW HIGH, 17\nCHARSET OFF", false)]
+    public async Task TextBelowAPictureHasTheFontFromCharset(string commands, bool font) => await Debug($"""
+        {commands}
+        PRINT WRAP 2, 18, 10; "WRAPPED WORDS"
+        done: GOTO done
+        """, commands.Split('\n').Length + 2, CartridgeType.MagicDesk, async session =>
+    {
+        var labels = _project.Language.LoadDebugInfo(_project).Labels;
+        async Task<int> Value(string name)
+        {
+            var address = (ushort)labels.First(l => l.Name == name).Address;
+            return (await session.ReadMemoryAsync(address, address, Ct))[0];
+        }
+
+        var set = labels.First(l => l.Name == "font").Address;
+        Assert.Equal((17, 0xe0), (await Value("rt_text_row"), await Value("rt_bitmap")));
+        Assert.Equal(font ? 0x11 | ((set & 0x3fff) / 0x400) : 0x15, await Value("rt_text_memory"));
+        Assert.Equal(font ? 0x5b : 0x1b, await Value("rt_text_control1"));
+        var screen = (await session.ReadMemoryAsync(0x0400, 0x07e7, Ct)).ToArray();
+        Assert.Equal("WRAPPED".Select(c => (byte)(c - 64)), screen[((18 * 40) + 2)..][..7]);
+        Assert.Equal("WORDS".Select(c => (byte)(c - 64)), screen[((19 * 40) + 2)..][..5]);
         var picture = C64Bitmap.Load(Asset("high.bitmap.json"));
         Assert.Equal(picture.ColorRam[..(17 * 40)], (await session.ReadMemoryAsync(0xd800, 0xd800 + (17 * 40) - 1, Ct)).ToArray().Select(c => (byte)(c & 15)));
     });

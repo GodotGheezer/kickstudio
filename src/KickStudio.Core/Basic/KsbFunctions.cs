@@ -339,12 +339,15 @@ internal sealed partial class KsbNames
             Error("DEF FN works with numbers, not with text.", function.Source.Parameter.Span);
         }
 
-        var outer = _parameter;
+        // The function belongs to the whole program, also when a SUB is the first to use it.
+        var (outer, scope) = (_parameter, Scope);
+        Scope = null;
         _parameter = (name, function.Parameter);
         function.IsOpen = true;
         var body = Bind(function.Source.Body);
         function.IsOpen = false;
         _parameter = outer;
+        Scope = scope;
         if (body.Kind == KsbKind.Text)
         {
             Error("DEF FN works with numbers, not with text.", function.Source.Body.Span);

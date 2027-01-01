@@ -268,6 +268,7 @@ internal sealed class KsbRuntime
                     adc #1
                     jmp rt_right
             """),
+        ["rt_key"] = ([], KsbKeys.Code),
         ["rt_sys"] = ([], """
             rt_sys: jmp (rt_ptr)
             """),
@@ -351,7 +352,8 @@ internal sealed class KsbRuntime
 
     public bool Uses(string routine) => _used.Contains(routine);
 
-    private static (string[] Needs, string Code) Find(string routine) => Routines.TryGetValue(routine, out var own) ? own : KsbLibrary.Routines[routine];
+    private static (string[] Needs, string Code) Find(string routine) => Routines.TryGetValue(routine, out var own) ? own
+        : KsbWrapCode.Routines.TryGetValue(routine, out var wrap) ? wrap : KsbLibrary.Routines[routine];
 
     /// <summary>The source of a routine with all it needs.</summary>
     public static string SourceOf(string routine)
@@ -374,7 +376,7 @@ internal sealed class KsbRuntime
                 : ".\nrt_skip:\n        lda #29\n        jmp KERNAL_CHROUT");
         }
 
-        foreach (var (_, (_, code)) in Routines.Concat(KsbLibrary.Routines).Where(r => _used.Contains(r.Key) && !KsbLibrary.Low.Contains(r.Key)))
+        foreach (var (_, (_, code)) in Routines.Concat(KsbLibrary.Routines).Concat(KsbWrapCode.Routines).Where(r => _used.Contains(r.Key) && !KsbLibrary.Low.Contains(r.Key)))
         {
             yield return code;
         }

@@ -20,6 +20,7 @@ internal sealed class KsbPictures(KsbGame game)
             yield return ("rt_text_background", 1);
             yield return ("rt_text_memory", 1);
             yield return ("rt_text_control2", 1);
+            yield return ("rt_text_control1", 1);
             yield return ("rt_picture_control1", 1);
             yield return ("rt_char", 2);
         }
@@ -50,6 +51,8 @@ internal sealed class KsbPictures(KsbGame game)
                         sta rt_text_memory
                         lda #$08
                         sta rt_text_control2
+                        lda #$1b
+                        sta rt_text_control1
                         jsr rt_text_clock
                 """);
         }
@@ -233,6 +236,13 @@ internal sealed class KsbPictures(KsbGame game)
                 lda rt_bitmap
                 bne !done+              // there was text on all of the screen
                 lda VIC_MEMORY
+                ora #1
+                cmp rt_text_memory
+                beq !done+              // the font from CHARSET
+                ldx #$08
+                stx rt_text_control2
+                ldx #$1b
+                stx rt_text_control1
                 and #$fe
                 cmp #$16
                 beq !+
@@ -287,7 +297,7 @@ internal sealed class KsbPictures(KsbGame game)
         // changes of the mode have to be behind the right end of a line, and sprites take a different time in every line, so a
         // timer that counts the cycles of a line says how long to wait. A branch to a later place in a row of LDA waits shorter.
         // All of this stays in one page, because a branch to another takes longer.
-        .if ((* & $ff) > $100 - 196) {
+        .if ((* & $ff) > $100 - 202) {
             .align $100
         }
         rt_text_begin:
@@ -299,6 +309,8 @@ internal sealed class KsbPictures(KsbGame game)
                 sta !color+ + 1
                 lda rt_text_control2
                 sta !control+ + 1
+                lda rt_text_control1
+                sta !mode+ + 1
                 lda CIA2_PORT_A
                 ora #%00000011
                 tax
@@ -328,7 +340,7 @@ internal sealed class KsbPictures(KsbGame game)
         !control:
                 lda #0
                 sta VIC_CONTROL2
-                ldx #$1b
+        !mode:  ldx #$1b
                 lda #64                 // without a mask, because with 8 sprites every cycle counts
                 sbc CIA2_TIMER_B_LO
                 sta !wait+ + 1
@@ -538,9 +550,11 @@ internal sealed class KsbPictures(KsbGame game)
                 tax
         !plain: lda rt_char
                 jmp KERNAL_CHROUT
-        !small: lda #$17
+        !small: lda rt_text_memory
+                ora #2
                 bne !+
-        !large: lda #$15
+        !large: lda rt_text_memory
+                and #%11111101
         !:      sta rt_text_memory
                 jmp !done+
         !clear: jsr rt_text_clear

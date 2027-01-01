@@ -9,7 +9,7 @@ namespace KickStudio.Core.Basic;
 internal sealed partial class KsbGenerator
 {
     private readonly Dictionary<string, (string Label, byte[] Bytes, double Value)> _numberConstants = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, (string Label, byte[] Bytes)> _textConstants = new(StringComparer.Ordinal);
+    private readonly Dictionary<(int Part, string Key), (string Label, byte[] Bytes)> _textConstants = [];
     private int _numbers;
     private int _texts;
 
@@ -19,7 +19,16 @@ internal sealed partial class KsbGenerator
     /// <summary>How many texts the program puts together at the same time.</summary>
     public int TextsNeeded { get; private set; }
 
-    /// <summary>The fixed decimal numbers and texts that the code uses.</summary>
+    /// <summary>The part that the code is in, whose fixed texts are in memory with it. It is below zero for code that always is.</summary>
+    public int Part { get; set; } = -1;
+
+    /// <summary>The fixed texts of a part.</summary>
+    public IEnumerable<string> TextConstants(int part) => _textConstants.Where(t => t.Key.Part == part).Select(t => t.Value)
+        .Select(t => string.Create(CultureInfo.InvariantCulture, $"{t.Label}: .byte {t.Bytes.Length}, <({t.Label} + 3), >({t.Label} + 3){(t.Bytes.Length > 0 ? ", " : string.Empty)}{Join(t.Bytes)}"));
+
+    private static string Join(byte[] bytes) => string.Join(", ", bytes.Select(b => string.Create(CultureInfo.InvariantCulture, $"${b:x2}")));
+
+    /// <summary>The fixed decimal numbers and the texts that are always in memory.</summary>
     public IEnumerable<string> Constants()
     {
         foreach (var (label, bytes, value) in _numberConstants.Values)
@@ -27,12 +36,10 @@ internal sealed partial class KsbGenerator
             yield return string.Create(CultureInfo.InvariantCulture, $"{label}: .byte {Join(bytes)}   // {value}");
         }
 
-        foreach (var (label, bytes) in _textConstants.Values)
+        foreach (var text in TextConstants(-1))
         {
-            yield return string.Create(CultureInfo.InvariantCulture, $"{label}: .byte {bytes.Length}, <({label} + 3), >({label} + 3){(bytes.Length > 0 ? ", " : string.Empty)}{Join(bytes)}");
+            yield return text;
         }
-
-        static string Join(byte[] bytes) => string.Join(", ", bytes.Select(b => string.Create(CultureInfo.InvariantCulture, $"${b:x2}")));
     }
 
     /// <summary>
@@ -198,9 +205,9 @@ internal sealed partial class KsbGenerator
     public string TextConstant(byte[] bytes)
     {
         var key = System.Convert.ToHexString(bytes);
-        if (!_textConstants.TryGetValue(key, out var constant))
+        if (!_textConstants.TryGetValue((-1, key), out var constant) && !_textConstants.TryGetValue((Part, key), out constant))
         {
-            _textConstants[key] = constant = (string.Create(CultureInfo.InvariantCulture, $"string_{_textConstants.Count + 1}"), bytes);
+            _textConstants[(Part, key)] = constant = (string.Create(CultureInfo.InvariantCulture, $"string_{_textConstants.Count + 1}"), bytes);
         }
 
         return constant.Label;
@@ -362,9 +369,18 @@ internal sealed partial class KsbGenerator
 
         if (value is KsbTextConstant c)
         {
-            // The variable gets the text in the program itself.
+            // The variable gets the text in the program itself. One in a part would go away with it, so that is copied.
             var label = TextConstant(c.Bytes);
-            code.Add("sta rt_ptr", "sty rt_ptr + 1", $"lda #<{label}", $"ldy #>{label}", $"jsr {runtime.Use("rt_text_set")}");
+            code.Add("sta rt_ptr", "sty rt_ptr + 1", $"lda #<{label}", $"ldy #>{label}");
+            if (_textConstants.ContainsKey((-1, System.Convert.ToHexString(c.Bytes))))
+            {
+                code.Add($"jsr {runtime.Use("rt_text_set")}");
+            }
+            else
+            {
+                TextsNeeded = Math.Max(TextsNeeded, _texts + 1);
+                code.Add($"ldx #{3 * _texts}", $"jsr {runtime.Use("rt_text_copy")}");
+            }
         }
         else
         {

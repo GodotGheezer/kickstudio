@@ -59,6 +59,20 @@ internal sealed class KsbGame
     /// <summary>True when the mouse can be in port 2, which the KERNAL doesn't leave connected to the SID.</summary>
     public bool MouseInPort2 { get; set; }
 
+    /// <summary>As many zones as there can be.</summary>
+    public const int MostZones = 64;
+
+    /// <summary>The highest number of a zone, or 0 when the program has none.</summary>
+    public int Zones { get; set; }
+
+    /// <summary>True when the program asks which zone a place is in.</summary>
+    public bool FindsZones { get; set; }
+
+    /// <summary>True when the program uses PRESSED, so the interrupt watches the joysticks.</summary>
+    public bool Presses { get; set; }
+
+    public bool Pauses { get; set; }
+
     /// <summary>The boxes of the pictures: left, top, width and height. The first stands for no box.</summary>
     public List<(int Left, int Top, int Width, int Height)> BoxList { get; } = [(0, 0, 0, 0)];
 
@@ -141,7 +155,7 @@ internal sealed class KsbGame
     public bool HidesSprites => Sprites && UsesDisk;
 
     /// <summary>Whether the program needs the frame interrupt.</summary>
-    public bool HasInterrupt => Sprites || Hits || Vsync || Sound || Scroll || Mouse || Rasters.Any;
+    public bool HasInterrupt => Sprites || Hits || Vsync || Sound || Scroll || Mouse || Presses || Rasters.Any;
 
     /// <summary>The subroutines of ON RASTER.</summary>
     public KsbRasters Rasters { get; } = new();
@@ -413,6 +427,11 @@ internal sealed class KsbGame
                 sb.AppendLine("        jsr rt_mouse_follow");
             }
 
+            if (Presses)
+            {
+                sb.AppendLine("        jsr rt_press_follow");
+            }
+
             sb.AppendLine(!Sound ? "        rts" : !CanNest ? "        jsr sound_play\n        rts" : """
                         lda rt_playing          // this interrupt can come late, such as while the disk drive works, and
                         bne !+                  // then the next one comes before the player is done with this frame
@@ -460,7 +479,27 @@ internal sealed class KsbGame
                     """);
             }
 
+            if (Presses)
+            {
+                sb.AppendLine(KsbInputCode.PressedAtVsync);
+            }
+
             sb.AppendLine("        rts");
+        }
+
+        if (Pauses)
+        {
+            sb.AppendLine(KsbInputCode.Pause);
+        }
+
+        if (Presses)
+        {
+            sb.AppendLine(KsbInputCode.Pressed);
+        }
+
+        if (Zones > 0)
+        {
+            sb.AppendLine(KsbInputCode.ZoneRoutines(Zones, FindsZones));
         }
 
         if (Mouse)
@@ -725,6 +764,17 @@ internal sealed class KsbGame
         foreach (var (name, size) in KsbMouseCode.Variables)
         {
             Add(Mouse, name, size);
+        }
+
+        foreach (var (name, size) in KsbInputCode.PressedVariables)
+        {
+            Add(Presses, name, size);
+        }
+
+        Add(Pauses, "rt_pause_left", 2);
+        foreach (var (name, size) in KsbInputCode.ZoneVariables(Zones))
+        {
+            Add(Zones > 0, name, size);
         }
 
         Add(Flags, "rt_flag_table", 2);

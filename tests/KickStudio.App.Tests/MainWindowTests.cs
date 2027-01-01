@@ -122,6 +122,18 @@ public class MainWindowTests
     [InlineData("DIM FORTUNE AS WORD", "FORTUNE", "variable.other.ksb")]
     [InlineData("ASM\n  lda #1", "lda", "keyword.mnemonic.kickass")]
     [InlineData("ASM\n  lda #1\nEND ASM\nPRINT", "PRINT", "keyword.control.ksb")]
+    [InlineData("SUB SAY(WHO AS BYTE)", "SUB", "keyword.control.ksb")]
+    [InlineData("SUB SAY(WHO AS BYTE)", "SAY", "entity.name.function.ksb")]
+    [InlineData("SUB SAY(WHO AS BYTE)", "WHO", "variable.other.ksb")]
+    [InlineData("SELECT CASE THING", "CASE", "keyword.control.ksb")]
+    [InlineData("CASE 1, 2 : X = 1", "CASE", "keyword.control.ksb")]
+    [InlineData("CASE = 1", "CASE", "variable.other.ksb")]
+    [InlineData("IF X THEN PAUSE 30", "PAUSE", "keyword.control.ksb")]
+    [InlineData("IF PAUSE THEN X = 1", "PAUSE", "variable.other.ksb")]
+    [InlineData("PRINT WRAP 1, 19, 38, CENTER; S$", "WRAP", "keyword.control.ksb")]
+    [InlineData("PRINT WRAP 1, 19, 38, CENTER; S$", "CENTER", "keyword.control.ksb")]
+    [InlineData("IF KEY(\"W\") THEN X = 1", "KEY", "support.function.ksb")]
+    [InlineData("PRINT KEY(5)", "KEY", "variable.other.ksb")]
     public void KickStudioBasicIsHighlighted(string text, string word, string scope)
     {
         var registry = new TextMateSharp.Registry.Registry(new KickStudio.App.Editor.KickAssRegistryOptions(TextMateSharp.Grammars.ThemeName.DarkPlus));
@@ -701,6 +713,7 @@ public class MainWindowTests
 
             Assert.Contains(TypeAndComplete(window, "\nSPRITE 0 BE"), d => d.Text == "BEHIND");
             Assert.Contains(TypeAndComplete(window, "\nMOU"), d => d.Text == "MOUSEX");
+            Assert.Contains(TypeAndComplete(window, "\nCHARS"), d => d.Text == "CHARSET");
             window.Completion?.Close();
             Assert.Contains(TypeAndComplete(window, "\nPOKE VIC_BO"), d => d.Text == "VIC_BORDER_COLOR" && ((string)d.Description).StartsWith("$d020", StringComparison.Ordinal));
             window.Completion?.Close();
