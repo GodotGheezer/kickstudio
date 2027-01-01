@@ -15,8 +15,9 @@ namespace KickStudio.Core.Basic;
 /// <param name="routines">Its routines, texts and tables, and about how big they are.</param>
 /// <param name="variables">The variables.</param>
 /// <param name="hasText">True when texts go behind the variables, which then get as much memory as there is.</param>
+/// <param name="slots">Where the pictures of sprites are copied to, or null when they aren't.</param>
 /// <param name="hasSecondScreen">True when SCROLL needs the last 1 KB of the memory that the VIC-II sees.</param>
-internal sealed class KsbLayout(IReadOnlyList<KsbInclude> includes, KsbParts parts, KsbCode start, (KsbCode Code, int Size) program, (KsbCode Code, int Size) routines, KsbCode variables, bool hasText, bool hasSecondScreen)
+internal sealed class KsbLayout(IReadOnlyList<KsbInclude> includes, KsbParts parts, KsbCode start, (KsbCode Code, int Size) program, (KsbCode Code, int Size) routines, KsbCode variables, KsbImages? slots, bool hasText, bool hasSecondScreen)
 {
     /// <summary>Where the code starts: behind the BASIC line that runs it.</summary>
     public const int CodeStart = 0x0810;
@@ -32,10 +33,11 @@ internal sealed class KsbLayout(IReadOnlyList<KsbInclude> includes, KsbParts par
 
     public void Write(KsbCode output)
     {
-        var reserved = includes.Concat(parts.Includes).Where(i => !i.IsHigh).SelectMany(i => i.Reserved).Concat(hasSecondScreen ? [(Start: KsbScroll.SecondScreen, End: 0x3fff)] : []).OrderBy(r => r.Start).ToList();
+        var reserved = includes.Concat(parts.Includes).Where(i => !i.IsHigh).SelectMany(i => i.Reserved).Concat(hasSecondScreen ? [(Start: KsbScroll.SecondScreen, End: 0x3fff)] : []).Concat(slots?.Reserved ?? []).OrderBy(r => r.Start).ToList();
         var bitmaps = includes.Where(i => i.Reserved.Count > 0 && !i.IsHigh).ToList();
         var others = includes.Where(i => i.Reserved.Count == 0).ToList();
-        var hasAssets = includes.Count > 0 || parts.Any;
+        var streamed = slots?.TextMemory ?? 0;
+        var hasAssets = includes.Count > 0 || parts.Any || streamed > 0;
         output.Text($"* = {KsbGenerator.Hex(CodeStart)} \"Program\"");
         output.Append(start);
         var (low, high) = Split();
@@ -44,7 +46,7 @@ internal sealed class KsbLayout(IReadOnlyList<KsbInclude> includes, KsbParts par
             output.Append(code);
         }
 
-        if (others.Count > 0 || parts.GraphicsSize > 0)
+        if (others.Count > 0 || parts.GraphicsSize > 0 || streamed > 0)
         {
             output.Text(string.Empty);
             output.Text("// Assets");
@@ -58,6 +60,17 @@ internal sealed class KsbLayout(IReadOnlyList<KsbInclude> includes, KsbParts par
                 output.Source(include.Import);
                 output.Text(string.Create(CultureInfo.InvariantCulture,
                     $".errorif {include.Label} + {include.VideoSize} > {KsbGenerator.Hex(VideoEnd)}, \"The sprites and charsets the program uses don't fit. They have to be between {KsbGenerator.Hex(VideoStart)} and {KsbGenerator.Hex(VideoEnd - 1)}, but {include.Label} ends at $\" + toHexString({include.Label} + {include.VideoSize - 1}) + \". They take {others.Sum(o => o.VideoSize)} bytes of {VideoEnd - VideoStart}.\""));
+            }
+
+            if (streamed > 0)
+            {
+                output.Source(string.Create(CultureInfo.InvariantCulture, $$"""
+                    .align 64
+                    * = * "Sprites from the cartridge" virtual
+                    rt_stream_slots: .fill {{streamed}}, 0
+                    .errorif * > {{KsbGenerator.Hex(VideoEnd)}}, "The sprites and charsets the program uses don't fit. They have to be between {{KsbGenerator.Hex(VideoStart)}} and {{KsbGenerator.Hex(VideoEnd - 1)}}, but the sprites from STREAM need {{streamed}} bytes behind them, and end at $" + toHexString(* - 1) + "."
+                    * = * "More assets"
+                    """));
             }
 
             if (parts.GraphicsSize > 0)
@@ -74,7 +87,7 @@ internal sealed class KsbLayout(IReadOnlyList<KsbInclude> includes, KsbParts par
 
             foreach (var include in others.Where(i => i.VideoSize == 0))
             {
-                if ((parts.Any || hasSecondScreen) && !include.IsFixed)
+                if ((parts.Any || hasSecondScreen || slots is not null) && !include.IsFixed)
                 {
                     // Its include only knows the bitmaps that are always in memory.
                     StepAround(include.Size, "More assets");

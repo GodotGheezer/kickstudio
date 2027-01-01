@@ -44,6 +44,7 @@ public static partial class KsbCompletion
         ("MUSIC", "MUSIC tune, or MUSIC OFF\nStarts a tune, or stops the music"),
         ("OPEN", "OPEN file, device, channel, name\nOpens a file. OPEN 1, 8, 2, \"SCORES,S,W\" writes one to a disk"),
         ("PART", "PART WOLF = WOLF_MAP, WOLF_SONG\nAssets that load from the disk or cartridge together. WOLF_* stands for all names that begin like that\nPART WOLF on a line of its own begins code that loads with the part, up to END PART"),
+        ("PATCH", "PATCH bitmap, column, row, width, height\nCopies cells of a second version of a picture to the same place of the bitmap on the screen. The numbers are fixed"),
         ("PRINT", "PRINT text; number\nPRINT AT column, row; text prints at a place on the screen, and PRINT#file, text writes to a file"),
         ("RANDOM", "RANDOM(n)\nA random whole number from 0 to n - 1"),
         ("RASTER", "ON RASTER line GOSUB label\nRuns a subroutine whenever the picture gets to a line, 16 to 249. ON RASTER OFF label stops it, and ON RASTER OFF stops them all"),
@@ -51,10 +52,11 @@ public static partial class KsbCompletion
         ("RND", "RND(1)\nA random decimal number from 0 up to 1"),
         ("SAVE", "SAVE name, 8, first, last\nSaves the memory from one address to another\nSAVE GAME variable, array() keeps variables on the disk or in an EasyFlash. ST is 0 when it worked"),
         ("SCROLL", "SCROLL x, y\nMoves the map from DRAW, so that its pixel x, y is in the top left corner. The y is 0 without one"),
-        ("SHOW", "SHOW picture\nShows a PETSCII screen or a bitmap"),
+        ("SHOW", "SHOW picture\nShows a PETSCII screen or a bitmap\nSHOW bitmap, rows shows the first rows of a bitmap, with text from PRINT below"),
         ("SOUND", "SOUND effect\nPlays a sound effect. SOUND effect ON holds it until SOUND effect OFF"),
-        ("SPRITE", "SPRITE number, sprite, x, y\nShows sprite 0 to 7, or up to 23 with DIM SPRITE(23). An animation takes a frame: SPRITE 1, SHEET.WALK(F), X, Y\nSPRITE number OFF hides it, and SPRITE OFF hides them all\nSPRITE 1 COLOR 7, SPRITE 1 SIZE 2, 1 and SPRITE 1 BEHIND ON change how it looks. SPRITE COLORS 2, 7 sets the two colors that multicolor sprites share"),
+        ("SPRITE", "SPRITE number, sprite, x, y\nShows sprite 0 to 7, or up to 23 with DIM SPRITE(23). An animation takes a frame: SPRITE 1, SHEET.WALK(F), X, Y\nAn object of several sprites takes as many numbers as it has sprites\nSPRITE number OFF hides it, and SPRITE OFF hides them all\nSPRITE 1 COLOR 7, SPRITE 1 SIZE 2, 1 and SPRITE 1 BEHIND ON change how it looks. SPRITE COLORS 2, 7 sets the two colors that multicolor sprites share"),
         ("SQR", "SQR(n)\nThe square root"),
+        ("STREAM", "STREAM sheet\nLeaves a sprite sheet in the cartridge. SPRITE copies each of its pictures to memory when it needs it"),
         ("STR$", "STR$(n)\nA number as text, as PRINT shows it"),
         ("TILE", "TILE(column, row)\nThe number of the tile at a place on the screen, or in a map that scrolls\nTILE(column, row) = 3 puts tile 3 there"),
         ("VAL", "VAL(text)\nThe number that a text begins with"),
@@ -76,7 +78,7 @@ public static partial class KsbCompletion
             .Select(w => new KickAssCompletionData(small ? w.Item1.ToLowerInvariant() : w.Item1, w.Item2));
     }
 
-    /// <summary>True on a PART line, where names stand for whole sheets, charsets and songs too.</summary>
+    /// <summary>True on a PART or STREAM line, where names stand for whole sheets, charsets and songs too.</summary>
     public static bool IsPartLine(string lineBeforeCaret) => PartLine().IsMatch(lineBeforeCaret);
 
     /// <summary>True right after the quote of an INCLUDE line, where a file name goes.</summary>
@@ -111,7 +113,7 @@ public static partial class KsbCompletion
         return false;
     }
 
-    [GeneratedRegex(@"^\s*PART\b.*=", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^\s*(PART\b.*=|STREAM\s)", RegexOptions.IgnoreCase)]
     private static partial Regex PartLine();
 
     [GeneratedRegex(@"^\s*\d*\s*INCLUDE\s*""$", RegexOptions.IgnoreCase)]

@@ -304,7 +304,17 @@ internal sealed partial class KsbParser
                 ReadMouse(span);
                 break;
             case "SHOW":
-                Add(new KsbShow(span, ReadAssetName("the name of a screen or bitmap")));
+                Add(new KsbShow(span, ReadAssetName("the name of a screen or bitmap"), Accept(",") ? ReadExpression() : null));
+                break;
+            case "PATCH" when Current.Kind == KsbTokenKind.Word:
+                var patch = ReadAssetName("the name of a bitmap");
+                Expect(",");
+                var area = ReadList(ReadExpression);
+                Add(area.Count == 4 ? new KsbPatch(span, patch, area)
+                    : throw new KsbSyntaxException($"PATCH takes four numbers after the name, a column, a row, a width and a height, not {area.Count}.", span));
+                break;
+            case "STREAM" when Current.Kind == KsbTokenKind.Word:
+                _source.Streams.AddRange(ReadList(() => ReadAssetName("the name of a sprite sheet")));
                 break;
             case "DRAW":
                 Add(new KsbDraw(span, ReadAssetName("the name of a map"), Accept(",") ? ReadExpression() : null));

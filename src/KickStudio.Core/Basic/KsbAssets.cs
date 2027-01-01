@@ -35,9 +35,20 @@ public sealed record KsbInclude(string Label, string File, int VideoSize, IReadO
 public sealed record KsbSpriteImage(string Name, int Color, bool Multicolor, (int Left, int Top, int Width, int Height) Box);
 
 /// <param name="Frames">The sprites of the animation, as indexes into the sheet.</param>
-public sealed record KsbAnimation(string Name, IReadOnlyList<int> Frames);
+/// <param name="OfObjects">True when the frames are indexes of objects instead.</param>
+public sealed record KsbAnimation(string Name, IReadOnlyList<int> Frames, bool OfObjects);
 
-public sealed record KsbSpriteSheet(KsbInclude Include, IReadOnlyList<KsbSpriteImage> Sprites, IReadOnlyList<KsbAnimation> Animations);
+/// <summary>An object of several sprites.</summary>
+/// <param name="Parts">The index of each sprite, and where it is from the object's corner. Those in front come first.</param>
+public sealed record KsbSpriteObject(string Name, IReadOnlyList<(int Sprite, int X, int Y)> Parts);
+
+public sealed record KsbSpriteSheet(KsbInclude Include, IReadOnlyList<KsbSpriteImage> Sprites, IReadOnlyList<KsbAnimation> Animations)
+{
+    public IReadOnlyList<KsbSpriteObject> Objects { get; init; } = [];
+
+    /// <summary>The two colors that its multicolor sprites share.</summary>
+    public (int First, int Second) SharedColors { get; init; }
+}
 
 /// <summary>A PETSCII screen or a bitmap.</summary>
 /// <param name="Include">Its include.</param>
@@ -50,7 +61,10 @@ public sealed record KsbPicture(KsbInclude Include, bool IsBitmap, KsbInclude? C
     /// <summary>For a bitmap below the KERNAL's ROM: where its colors are, which don't fit there.</summary>
     public KsbInclude? Colors { get; init; }
 
+    /// <summary>The picture itself and its address, for a bitmap that SHOW can show.</summary>
     public C64Bitmap? Bitmap { get; init; }
+
+    public int Address { get; init; }
 
     public IEnumerable<KsbInclude> Includes => Colors is null ? [Include] : [Include, Colors];
 }
@@ -189,7 +203,11 @@ public sealed class KsbAssets
             _sheets[Name(include)] = new KsbSpriteSheet(
                 include,
                 [.. sheet.Sprites.Select((s, i) => new KsbSpriteImage(names[i], s.Color, s.Multicolor, BoxOf(s)))],
-                [.. sheet.Animations.Select((a, i) => new KsbAnimation(animationNames[i], [.. a.Frames.Where(f => f >= 0 && f < sheet.Sprites.Count)]))]);
+                [.. sheet.Animations.Select((a, i) => new KsbAnimation(animationNames[i], [.. a.Frames.Where(f => f >= 0 && f < (a.OfObjects ? sheet.Objects.Count : sheet.Sprites.Count))], a.OfObjects))])
+            {
+                Objects = [.. sheet.Objects.Zip(AssetNames.UniqueIdentifiers(sheet.Objects.Select(o => o.Name)), (o, name) => new KsbSpriteObject(name, SpriteExporter.ObjectParts(sheet, o)))],
+                SharedColors = (sheet.MultiColor1, sheet.MultiColor2),
+            };
         });
         Each(project, CharSet.Extension, path =>
         {
@@ -237,9 +255,11 @@ public sealed class KsbAssets
 
             var reserved = BitmapExporter.ReservedRanges(bitmap).ToList();
             var include = Include(path, C64Bitmap.Extension, bitmap.Bitmap.Length + bitmap.Screen.Length + bitmap.ColorRam.Length, reserved: reserved);
-            _pictures[Name(include)] = new KsbPicture(include, true, null, bitmap.IsFli ? 0 : KsbCode.SizeOf(BitmapExporter.ToAssembly(bitmap, "x", new BitmapExporter.Files("x", "x", "x"), "x", "x")),
-                bitmap.IsFli ? "is an FLI or AFLI picture, which SHOW can't show yet"
-                    : null);
+            _pictures[Name(include)] = new KsbPicture(include, true, null, 0, bitmap.IsFli ? "is an FLI or AFLI picture, which SHOW can't show yet" : null)
+            {
+                Bitmap = bitmap.IsFli ? null : bitmap,
+                Address = reserved.Count > 0 ? reserved[0].Start : 0,
+            };
         });
 
         void ReadHighBitmap(string path, C64Bitmap bitmap, int address)
@@ -258,7 +278,7 @@ public sealed class KsbAssets
                 Source = $"{label}_screen: .import binary \"{stem}.screen.bin\"\n{label}_colors: .import binary \"{stem}.colors.bin\"",
             };
             _includes.AddRange([colors, pixels]);
-            _pictures[Name(pixels)] = new KsbPicture(pixels, true, null, 0, null) { Colors = colors, Bitmap = bitmap };
+            _pictures[Name(pixels)] = new KsbPicture(pixels, true, null, 0, null) { Colors = colors, Bitmap = bitmap, Address = address };
         }
     }
 
@@ -368,7 +388,7 @@ public sealed class KsbAssets
     public KsbInclude? Sound { get; private set; }
 
     /// <summary>The bytes that are written out in an include. The rest comes from its binary files.</summary>
-    private static int DataOf(string assembly) => KsbCode.SizeOf(string.Join('\n', assembly.Split('\n').Where(l => l.Contains(".byte", StringComparison.Ordinal))));
+    private static int DataOf(string assembly) => KsbCode.SizeOf(string.Join('\n', assembly.Split('\n').Where(l => l.Contains(".byte", StringComparison.Ordinal) || l.Contains(".word", StringComparison.Ordinal))));
 
     /// <summary>What a name in PART stands for. An asset can share its name with one of another kind, and then it is both.</summary>
     /// <param name="name">A name, or the beginning of names with an asterisk behind it.</param>
@@ -393,12 +413,13 @@ public sealed class KsbAssets
     public IEnumerable<(string Name, string Description, bool IsPartOnly)> Names() =>
     [
         .. _sheets.SelectMany(s => s.Value.Sprites.Select(p => ($"{s.Key}.{p.Name.ToUpperInvariant()}", "Sprite", false))),
+        .. _sheets.SelectMany(s => s.Value.Objects.Select(o => ($"{s.Key}.{o.Name.ToUpperInvariant()}", $"Object of {o.Parts.Count} sprites", false))),
         .. _sheets.SelectMany(s => s.Value.Animations.Select(a => ($"{s.Key}.{a.Name.ToUpperInvariant()}", $"Animation with {a.Frames.Count} frames: {s.Key}.{a.Name.ToUpperInvariant()}(F)", false))),
-        .. _pictures.Select(p => (p.Key, p.Value.IsBitmap ? "Bitmap, for SHOW" : "PETSCII screen, for SHOW", false)),
+        .. _pictures.Select(p => (p.Key, p.Value.IsBitmap ? "Bitmap, for SHOW and PATCH" : "PETSCII screen, for SHOW", false)),
         .. _maps.Select(m => (m.Key, $"Map of {m.Value.Columns} x {m.Value.FullRows} characters, for DRAW", false)),
         .. _tunes.Keys.Select(t => (t, "Tune, for MUSIC", false)),
         .. _effects.Keys.Select(e => (e, "Sound effect, for SOUND", false)),
-        .. _sheets.Keys.Select(s => (s, "Sprite sheet, for PART", true)),
+        .. _sheets.Keys.Select(s => (s, "Sprite sheet, for PART and STREAM", true)),
         .. _charsets.Keys.Select(c => (c, "Charset, for PART", true)),
         .. _songs.Keys.Select(s => (s, "Song, for PART", true)),
     ];

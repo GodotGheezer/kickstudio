@@ -34,7 +34,7 @@ public sealed class KsbGameTests
         }
 
         var names = string.Join('\n', generated.Values);
-        foreach (var name in new[] { "title_show", "gameover_show", "playfield_draw", "sprites_alien_fly_frames", "SPRITES_SHIP_BODY_POINTER", "SPRITES_MC1", "FONT_D018", "FONT_ECM", "SUBTUNE_TITLE", "SUBTUNE_GAMEOVER", "SFX_LEVELUP", "sound_init", "sound_play", "music_start" })
+        foreach (var name in new[] { "title_screen", "gameover_show", "playfield_draw", "sprites_alien_fly_frames", "SPRITES_SHIP_BODY_POINTER", "SPRITES_MC1", "FONT_D018", "FONT_ECM", "SUBTUNE_TITLE", "SUBTUNE_GAMEOVER", "SFX_LEVELUP", "sound_init", "sound_play", "music_start" })
         {
             Assert.Contains(name, text);
             Assert.Contains(name, names);

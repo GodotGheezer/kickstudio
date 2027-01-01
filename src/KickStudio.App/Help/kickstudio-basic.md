@@ -203,6 +203,7 @@ play:
 | --- | --- |
 | `SPRITE n, name, x, y` | Shows sprite 0 to 7. For more, see [More than 8 sprites](#more-than-8-sprites). An `x` of 24 to 343 and a `y` of 50 to 249 is on the screen |
 | `SPRITE n, name(frame), x, y` | Shows a frame of an animation. Frames start at 0 and begin again after the last |
+| `SPRITE n, object, x, y` | Shows a figure of several sprites, which take the numbers from `n` on. An animation can have objects as its frames |
 | `SPRITE n OFF`, `SPRITE OFF` | Hides one sprite, or all |
 | `SPRITE n COLOR c`, `SPRITE n COLOR OFF` | Gives one sprite its own color, or the one from the sheet again |
 | `SPRITE COLORS c, d` | Sets the two colors that all multicolor sprites share |
@@ -211,7 +212,10 @@ play:
 | `HIT(n)` | True when sprite `n` touches another sprite |
 | `HIT(a, b)` | True when sprites `a` and `b` touch |
 | `HITBG(n)` | True when sprite `n` touches the picture behind it |
+| `STREAM sheet` | Leaves a big sprite sheet in the cartridge, and copies each picture to memory when a sprite needs it |
 | `SHOW name` | Shows a PETSCII screen or a bitmap |
+| `SHOW name, rows` | Shows the first rows of a bitmap, with text below them |
+| `PATCH name, column, row, width, height` | Copies some cells of another bitmap to the picture on the screen |
 | `DRAW name, row` | Clears the screen and draws a tile map, from the top row if you leave out `row` |
 | `SCROLL x, y` | Moves a map that is bigger than the screen. See [Maps that scroll](#maps-that-scroll) |
 | `FLAGS(column, row)` | The flags of the tile drawn at a place on the screen |
@@ -235,15 +239,14 @@ play:
 
 ### Names of assets
 
-An asset has its file name: `assets/title.bitmap.json` is `TITLE`. The sprites and animations of a sheet follow a dot, as in `SPRITES.SHIP`. With more than one song, write `SONG.TUNE` if two songs have a tune with the same name. The names show up while you type.
+An asset has its file name: `assets/title.bitmap.json` is `TITLE`. The sprites, objects and animations of a sheet follow a dot, as in `SPRITES.SHIP`. With more than one song, write `SONG.TUNE` if two songs have a tune with the same name. The names show up while you type.
 
 ### Limits
 
-- Sprites are hidden while a bitmap shows.
 - `HIT(n)` and `HITBG` tell what happened between the last two `VSYNC`s. `HIT(a, b)` looks at where the last `SPRITE` commands put the two. It compares the boxes around what is drawn in them, so it can be true for corners that only nearly touch.
 - `SHOW` can't show FLI pictures.
 - After `DRAW`, `PRINT` uses the characters of the map's charset, so the letters have to be in it.
-- Sprites and charsets share 8 KB. That is room for 96 sprites and a full charset.
+- Sprites and charsets share 8 KB. That is room for 96 sprites and a full charset. For more, leave a sheet in the cartridge with [STREAM](basic-keywords.md#stream).
 
 ### More than 8 sprites
 
@@ -396,7 +399,7 @@ MUSIC WOLF_SONG.MAIN
 
 - Parts need an output type to load from: **D64**, or **CRT** with the type **Magic Desk** or **EasyFlash**. KickStudio puts the files there by itself. A cartridge loads a part in less than a second, and a real disk drive needs about 25 seconds for 10 KB.
 - What two parts need, such as the sprites of the hero, stays out of both and is then always in memory. A charset goes with the maps and screens that use it.
-- Loading a part hides all sprites. The music goes on, unless there are songs in parts: then it stops. A map stops scrolling until the next `DRAW`. A picture or map from the part before breaks up on the screen, so `SHOW` something that is always in memory first.
+- Loading a part hides all sprites. The music goes on, unless there are songs in parts: then it stops. A map stops scrolling until the next `DRAW`. `SHOW` and `DRAW` turn a bitmap off while they load another part. After `LOAD PART`, a picture or map from the part before breaks up on the screen, so `SHOW` something that is always in memory first.
 - Songs can be in parts when the project has at least two. A sprite sheet, map or song with an address of its own can't.
 - Bitmaps in different parts can have the same address, such as $e000. See [Memory](#memory).
 - Sound effects, `DATA` and functions made with `DEF FN` always stay in memory. So does your code, unless you put it in a part too.
@@ -511,5 +514,16 @@ To go on in assembly, choose **Build > Export as Kick Assembler** and save a cop
 The program, its assets, variables and arrays have to end below $d000. Text gets what is left up to there. A bitmap is the exception: set **Bitmap at** to $e000 in its editor, and 8,000 bytes of it go to memory that nothing else can use. Only its colors, 2,000 bytes, stay below $d000.
 
 One such bitmap can always be in memory. It loads behind the program and then moves, so while the program loads there has to be room for all of it below $d000. Each part can have one too, and that goes straight to $e000.
+
+Programs that show sprites over a bitmap also need a place where the C64 sees the bitmap and the sprites together:
+
+| Bitmap at | Copies of sprites | Memory that takes |
+| --- | --- | --- |
+| $2000 | None, the C64 sees the sheets too | None, but the sheets have to fit in $2000 to $3fff with the bitmap |
+| $6000 | 16, or 32 with `DIM SPRITE(8)` and more | $4000 to $47ff, or $4400 to $4fff |
+| $a000 | 16, or 32 with `DIM SPRITE(8)` and more | $8000 to $87ff, or $8400 to $8fff |
+| $e000 | 48 | None that anything else could use |
+
+So $e000 is the best address for a picture with sprites in front of it. While a picture is among the copies, showing it again costs no time.
 
 BASIC's ROM is switched off while the program runs, so code in an `ASM` block can't call it without switching it on. You get an error when something doesn't fit.

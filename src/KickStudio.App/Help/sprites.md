@@ -27,6 +27,8 @@ The preview shows the sprite at real size, with **Expand X** and **Expand Y** (t
 
 An animation is a named list of sprite numbers, such as `0 1 2 1`, with a speed in **Frames per second**. **Play** runs it in the preview.
 
+For a figure of several sprites, turn on **Frames are objects**. The numbers are then those in the list of objects, and each frame is a whole object. In KickStudio BASIC, `SPRITE 1, HERO.WALK(T / 6), X, Y` shows it. See [SPRITE](basic-keywords.md#sprite).
+
 ## Objects: big and layered sprites
 
 An object combines hardware sprites into one picture you paint as a whole:
@@ -60,7 +62,7 @@ For `assets/hero.sprites.json` with sprites named `stand` and `walk1`, an animat
 | `HERO_STAND_POINTER` | Pointer of each sprite (`HERO_POINTER + n`) |
 | `HERO_STAND_COLOR`, `HERO_STAND_MULTICOLOR` | Each sprite's color, and 1 if it is multicolor |
 | `HERO_MC1`, `HERO_MC2`, `HERO_BG` | Shared colors for $d025, $d026 and the background |
-| `hero_walk_frames`, `HERO_WALK_LENGTH` | An animation's pointer values, and how many there are |
+| `hero_walk_frames`, `HERO_WALK_LENGTH` | An animation's pointer values, and how many there are. When the frames are objects, the addresses of their `_pointers` tables, two bytes each |
 | `HERO_SHIP_SPRITES`, `HERO_SHIP_WIDTH`, `HERO_SHIP_HEIGHT` | An object's sprite count and size in pixels |
 | `HERO_SHIP_MULTICOLOR` | $d01c bits for the object when its parts use sprites 0 up |
 | `hero_ship_pointers`, `hero_ship_x`, `hero_ship_y`, `hero_ship_colors` | Per part: pointer, pixel offset from the object's corner, and color |

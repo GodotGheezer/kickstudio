@@ -243,12 +243,19 @@ public static class KsbCartridge
     /// <param name="prg">The program, as a .prg file.</param>
     /// <param name="parts">The files of the program's parts, which are .prg files too.</param>
     /// <param name="savesGames">True when the program needs the last banks of an EasyFlash for saved games.</param>
+    /// <param name="sprites">The sprites that stay in the cartridge. They go behind the parts, as the last file in the list.</param>
     /// <exception cref="InvalidDataException">The program can't be a cartridge of this type.</exception>
-    public static byte[] ToRom(CartridgeType type, byte[] prg, IReadOnlyList<byte[]>? parts = null, bool savesGames = false)
+    public static byte[] ToRom(CartridgeType type, byte[] prg, IReadOnlyList<byte[]>? parts = null, bool savesGames = false, byte[]? sprites = null)
     {
         if (type is not (CartridgeType.Normal8K or CartridgeType.MagicDesk or CartridgeType.EasyFlash))
         {
             throw new InvalidDataException($"A KickStudio BASIC program can't be a cartridge of the type {CartridgeImage.Describe(type)}. In Build > Project Options, choose normal 8K for a small program, or Magic Desk or EasyFlash for one of any size.");
+        }
+
+        if (sprites is { Length: > 0 })
+        {
+            // A file begins with an address, which these don't need.
+            parts = [.. parts ?? [], [0, 0, .. sprites]];
         }
 
         var program = prg[2..];

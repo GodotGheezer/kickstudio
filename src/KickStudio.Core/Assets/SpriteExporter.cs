@@ -69,6 +69,11 @@ public static class SpriteExporter
         for (var a = 0; a < sheet.Animations.Count; a++)
         {
             var anim = sheet.Animations[a];
+            if (anim.OfObjects)
+            {
+                continue;
+            }
+
             var frames = anim.Frames.Where(f => f >= 0 && f < sheet.Sprites.Count).ToList();
             sb.AppendLine(CultureInfo.InvariantCulture, $".label {upper}_{animNames[a].ToUpperInvariant()}_LENGTH = {frames.Count}");
             sb.Append(CultureInfo.InvariantCulture, $"{id}_{animNames[a]}_frames: .byte ");
@@ -100,6 +105,14 @@ public static class SpriteExporter
             sb.AppendLine(CultureInfo.InvariantCulture, $"{oid}_x: .byte {List(parts.Select(p => p.X.ToString(CultureInfo.InvariantCulture)))}");
             sb.AppendLine(CultureInfo.InvariantCulture, $"{oid}_y: .byte {List(parts.Select(p => p.Y.ToString(CultureInfo.InvariantCulture)))}");
             sb.AppendLine(CultureInfo.InvariantCulture, $"{oid}_colors: .byte {List(parts.Select(p => sheet.Sprites[p.Sprite].Color.ToString(CultureInfo.InvariantCulture)))}");
+        }
+
+        foreach (var (anim, name) in sheet.Animations.Zip(animNames).Where(a => a.First.OfObjects))
+        {
+            var frames = anim.Frames.Where(f => f >= 0 && f < sheet.Objects.Count).ToList();
+            sb.AppendLine("// The frames of this animation are objects: the addresses of their _pointers.");
+            sb.AppendLine(CultureInfo.InvariantCulture, $".label {upper}_{name.ToUpperInvariant()}_LENGTH = {frames.Count}");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"{id}_{name}_frames: .word {(frames.Count == 0 ? "0" : string.Join(", ", frames.Select(f => $"{id}_{objectNames[f]}_pointers")))}");
         }
 
         return sb.ToString();

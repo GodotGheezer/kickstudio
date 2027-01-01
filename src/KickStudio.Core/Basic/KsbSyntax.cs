@@ -130,6 +130,7 @@ internal sealed record KsbMouseAt(KsbSpan Span, KsbExpression X, KsbExpression Y
 /// <summary>MOUSE LIMIT: left, top, right and bottom of the area the pointer stays in.</summary>
 internal sealed record KsbMouseLimit(KsbSpan Span, IReadOnlyList<KsbExpression> Places) : KsbStatement(Span);
 
+/// <param name="Picture">A sprite, an object of several sprites or an animation.</param>
 /// <param name="Frame">The picture of an animation, for a <paramref name="Picture"/> that is one.</param>
 internal sealed record KsbSprite(KsbSpan Span, KsbExpression Number, KsbTarget Picture, KsbExpression? Frame, KsbExpression X, KsbExpression Y) : KsbStatement(Span);
 
@@ -139,7 +140,12 @@ internal sealed record KsbLoadPart(KsbSpan Span, KsbTarget Part) : KsbStatement(
 /// <summary>PART and END PART around code that is in memory with the assets of a part.</summary>
 internal sealed record KsbPartCode(KsbSpan Span, KsbTarget Part, List<KsbStatement> Body) : KsbStatement(Span);
 
-internal sealed record KsbShow(KsbSpan Span, KsbTarget Picture) : KsbStatement(Span);
+/// <param name="Rows">How many rows of a bitmap to show, with text below, or null for all of it.</param>
+internal sealed record KsbShow(KsbSpan Span, KsbTarget Picture, KsbExpression? Rows) : KsbStatement(Span);
+
+/// <summary>PATCH: cells of a second version of a bitmap go to the same place of the one on the screen.</summary>
+/// <param name="Area">The column, the row, the width and the height.</param>
+internal sealed record KsbPatch(KsbSpan Span, KsbTarget Picture, IReadOnlyList<KsbExpression> Area) : KsbStatement(Span);
 
 internal sealed record KsbDraw(KsbSpan Span, KsbTarget Map, KsbExpression? Row) : KsbStatement(Span);
 
@@ -197,6 +203,9 @@ internal sealed class KsbSource
 
     /// <summary>Every PART line, in order. Several can add to one part.</summary>
     public List<KsbPart> Parts { get; } = [];
+
+    /// <summary>The sprite sheets from every STREAM line.</summary>
+    public List<KsbTarget> Streams { get; } = [];
 
     /// <summary>The highest sprite number from DIM SPRITE, or null for the eight that every program has.</summary>
     public KsbExpression? LastSprite { get; set; }

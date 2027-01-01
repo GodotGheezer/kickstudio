@@ -202,6 +202,9 @@ public sealed record KsbOutput(string Text, IReadOnlyList<KsbLineSource> Lines)
     /// <summary>The files the program loads its parts from, which Kick Assembler writes.</summary>
     public IReadOnlyList<KsbPartFile> Parts { get; init; } = [];
 
+    /// <summary>The files in the build's gen folder with the sprites that stay in the cartridge, in the order of their numbers.</summary>
+    public IReadOnlyList<string> Streams { get; init; } = [];
+
     /// <summary>The program's file and the ones it includes.</summary>
     public IReadOnlyList<string> Files { get; init; } = [];
 

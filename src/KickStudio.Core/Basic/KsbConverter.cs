@@ -84,6 +84,7 @@ public sealed partial class KsbConverter
         _flow = new KsbPartFlow(source.Statements, PartsLoadedBy, name => _parts.FindIndex(p => p.Name.Name == name));
         FindScrolling(source);
         CountSprites(source);
+        FindPictures(source);
         if (_data.Count > 0)
         {
             Restore("data_start");
@@ -111,6 +112,7 @@ public sealed partial class KsbConverter
             CheckTarget(target);
         }
 
+        CountSlots();
         PlaceParts(source);
         if (UsedIncludes(source).Except(_partFiles.Includes).Where(i => i.IsHigh).Take(2).ToList() is [var one, var two])
         {
@@ -251,7 +253,7 @@ public sealed partial class KsbConverter
                     .fill 36, 0
             rt_saved_end:
             """);
-        foreach (var part in _runtime.LowSource().Prepend(SaveRoutines()).Prepend(_partFiles.Routines(_game)).Prepend(_game.Interrupt()).Where(p => p.Length > 0))
+        foreach (var part in _runtime.LowSource().Prepend(SaveRoutines()).Prepend(_partFiles.Routines(_game)).Prepend(StreamRoutines()).Prepend(_game.Interrupt()).Where(p => p.Length > 0))
         {
             start.Text(string.Empty);
             start.Source(part);
@@ -271,7 +273,7 @@ public sealed partial class KsbConverter
         }
 
         WriteData(support);
-        foreach (var part in _drawings.Values.Select(d => d()).Concat(_runtime.Source()))
+        foreach (var part in _drawings.Values.Select(d => d()).Concat(_runtime.Source().Select(r => r.Replace("KERNAL_CHROUT", Chrout, StringComparison.Ordinal))))
         {
             support.Text(string.Empty);
             support.Source(part);
@@ -312,9 +314,9 @@ public sealed partial class KsbConverter
         output.Text(string.Empty);
         output.Text("BasicUpstart2(start)");
         // The show and draw macros only show as a call in the code, so their size is added.
-        new KsbLayout(always, _partFiles, start, (program, program.EstimatedSize), (support, support.EstimatedSize + _macroSizes.Values.Sum()), Variables(), _runtime.HasText, _game.Scroll).Write(output);
+        new KsbLayout(always, _partFiles, start, (program, program.EstimatedSize), (support, support.EstimatedSize + _macroSizes.Values.Sum()), Variables(), _game.Images ? _game.Slots : null, _runtime.HasText, _game.Scroll).Write(output);
         var converted = output.ToOutput();
-        return converted with { Lines = [.. converted.Lines.Select(_text.Place)], Files = _text.Paths, SavesGames = _hasSaveGame && SavesToFlash, Parts = _partFiles.Files, PartNames = [.. _parts.Select(p => p.Name.Name)] };
+        return converted with { Lines = [.. converted.Lines.Select(_text.Place)], Files = _text.Paths, SavesGames = _hasSaveGame && SavesToFlash, Streams = [.. _streams.Keys.Select(i => Path.ChangeExtension(i.File, ".bin"))], Parts = _partFiles.Files, PartNames = [.. _parts.Select(p => p.Name.Name)] };
     }
 
     private void WriteTexts(KsbCode code, int part)
@@ -324,6 +326,8 @@ public sealed partial class KsbConverter
             code.Label(label);
             code.Source("        .byte " + string.Join(", ", bytes.Append((byte)0).Select(b => string.Create(CultureInfo.InvariantCulture, $"${b:x2}"))));
         }
+
+        WritePictureData(code, part);
     }
 
     /// <summary>Code that sets the variables from a label on to zero.</summary>
@@ -340,7 +344,7 @@ public sealed partial class KsbConverter
     private List<KsbInclude> UsedIncludes(KsbSource source)
     {
         var assembly = string.Join('\n', AsmBlocks(source.Statements).SelectMany(b => b.Lines));
-        return [.. _assets.Includes.Where(i => _used.Contains(i)
+        return [.. _assets.Includes.Where(i => !_streams.ContainsKey(i)).Where(i => _used.Contains(i)
             || (assembly.Length > 0 && System.Text.RegularExpressions.Regex.IsMatch(assembly, $@"(?<!\w){System.Text.RegularExpressions.Regex.Escape(i.Label)}(?![a-z0-9])", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant)))];
     }
 
@@ -808,6 +812,9 @@ public sealed partial class KsbConverter
             case KsbShow show:
                 WriteShow(show);
                 break;
+            case KsbPatch patch:
+                WritePatch(patch);
+                break;
             case KsbDraw draw:
                 WriteDraw(draw);
                 break;
@@ -837,7 +844,7 @@ public sealed partial class KsbConverter
                 for (var n = 0; n < color.Colors.Count; n++)
                 {
                     _generator.Byte(BindColor(color.Colors[n]));
-                    _code.Add(color.Border ? "sta VIC_BORDER_COLOR" : $"sta VIC_BG_COLOR{n}");
+                    _code.Add(color.Border ? "sta VIC_BORDER_COLOR" : n == 0 && _game.TextBelow ? "jsr rt_background" : $"sta VIC_BG_COLOR{n}");
                 }
 
                 break;
@@ -1356,218 +1363,6 @@ public sealed partial class KsbConverter
         _code.Add("jsr rt_mouse_limit");
     }
 
-    private void WriteSprite(KsbSprite sprite)
-    {
-        _game.Sprites = true;
-        var number = _names.BindSprite(sprite.Number);
-        var x = _names.BindWhole(sprite.X);
-        var y = _names.BindWhole(sprite.Y);
-        var frame = sprite.Frame is null ? null : _names.BindWhole(sprite.Frame);
-        CheckFits(y, 0, 255, "a sprite's y goes from 0 to 255", sprite.Y.Span);
-        if (x is KsbConstantValue { Value: < -32 or > 511 })
-        {
-            _names.Warning("A sprite's x goes from 0 to 511, and 24 to 343 is on the screen.", sprite.X.Span);
-        }
-
-        var dot = sprite.Picture.Name.IndexOf('.', StringComparison.Ordinal);
-        var sheetName = dot < 0 ? sprite.Picture.Name : sprite.Picture.Name[..dot];
-        if (!_assets.Sheets.TryGetValue(sheetName, out var sheet))
-        {
-            Missing(sprite.Picture, "sprite", _assets.Sheets.SelectMany(s => s.Value.Sprites.Select(p => $"{s.Key}.{p.Name.ToUpperInvariant()}")));
-            return;
-        }
-
-        var part = dot < 0 ? string.Empty : sprite.Picture.Name[(dot + 1)..];
-        var image = sheet.Sprites.FirstOrDefault(p => p.Name.Equals(part, StringComparison.OrdinalIgnoreCase));
-        var animation = sheet.Animations.FirstOrDefault(a => a.Name.Equals(part, StringComparison.OrdinalIgnoreCase));
-        if (frame is null && image is null)
-        {
-            if (animation is not null)
-            {
-                _names.Error($"{sprite.Picture.Name} is an animation, so it needs a frame: {sprite.Picture.Name}(0).", sprite.Picture.Span);
-            }
-            else
-            {
-                Missing(sprite.Picture, "sprite", sheet.Sprites.Select(p => $"{sheetName}.{p.Name.ToUpperInvariant()}"));
-            }
-
-            return;
-        }
-
-        if (frame is not null && animation is null or { Frames.Count: 0 })
-        {
-            if (image is not null || animation is not null)
-            {
-                _names.Error(animation is null ? $"{sprite.Picture.Name} is a single sprite, so it takes no frame." : $"{sprite.Picture.Name} has no frames.", sprite.Picture.Span);
-            }
-            else
-            {
-                Missing(sprite.Picture, "animation", sheet.Animations.Select(a => $"{sheetName}.{a.Name.ToUpperInvariant()}"));
-            }
-
-            return;
-        }
-
-        if (number is null)
-        {
-            return;
-        }
-
-        _used.Add(sheet.Include);
-        _code.Add([.. LoadPartOf(sheet.Include, sprite.Picture)]);
-        var upper = sheet.Include.Label.ToUpperInvariant();
-        if (frame is null)
-        {
-            _generator.Pass((x, "rt_a", "rt_a + 1"), (y, "rt_b", null), (number, "rt_t", null));
-            _code.Add($"lda #{upper}_{image!.Name.ToUpperInvariant()}_POINTER", "sta rt_b + 1", $"lda #{Attribute(image)}", "sta rt_r");
-            if (_game.Boxes)
-            {
-                _code.Add($"lda #{BoxOf(image)}", "sta rt_box");
-            }
-        }
-        else
-        {
-            // The frame wraps at the end of the animation.
-            var length = animation!.Frames.Count;
-            var span = sprite.Frame!.Span;
-            KsbValue wrapped = length == 1 ? new KsbConstantValue(0)
-                : int.IsPow2(length) ? _names.Combine(KsbOperator.And, frame, new KsbConstantValue(length - 1), span)
-                : frame is KsbConstantValue { Value: >= 0 } c ? new KsbConstantValue(c.Value % length)
-                : _names.Combine(KsbOperator.Subtract, frame, _names.Combine(KsbOperator.Multiply, _names.Combine(KsbOperator.Divide, frame, new KsbConstantValue(length), span), new KsbConstantValue(length), span), span);
-            var table = $"{sheet.Include.Label}_{animation.Name}";
-            _tables[table + "_attributes"] = [.. animation.Frames.Select(f => Attribute(sheet.Sprites[f]))];
-            _generator.Pass((x, "rt_a", "rt_a + 1"), (y, "rt_b", null), (number, "rt_t", null), (wrapped, "rt_r", null));
-            _code.Add("ldy rt_r", $"lda {table}_frames, y", "sta rt_b + 1", $"lda {table}_attributes, y", "sta rt_r");
-            if (_game.Boxes)
-            {
-                _tables[table + "_boxes"] = [.. animation.Frames.Select(f => BoxOf(sheet.Sprites[f]))];
-                _code.Add($"lda {table}_boxes, y", "sta rt_box");
-            }
-        }
-
-        if (sheet.Sprites.Any(s => s.Multicolor))
-        {
-            var keep = _generator.NewLabel("colors");
-            if (_game.SharedColors)
-            {
-                _code.Add("lda rt_sprite_shared", $"bne {keep}");
-            }
-
-            _code.Add($"lda #{upper}_MC1", "sta VIC_SPRITE_MC1", $"lda #{upper}_MC2", "sta VIC_SPRITE_MC2");
-            if (_game.SharedColors)
-            {
-                _code.Label(keep);
-            }
-        }
-
-        LoadSpriteNumber(number);
-        _code.Add("jsr rt_sprite");
-
-        static int Attribute(KsbSpriteImage image) => image.Color | (image.Multicolor ? 0x80 : 0);
-    }
-
-    private void WriteShow(KsbShow show)
-    {
-        if (Find(_assets.Pictures, show.Picture, "screen or bitmap") is not { } picture)
-        {
-            return;
-        }
-
-        if (picture.Problem is not null)
-        {
-            _names.Error($"{show.Picture.Name} {picture.Problem}.", show.Picture.Span);
-            return;
-        }
-
-        if (_game.Scroll && picture.Include.Reserved.Any(r => r.Start < 0x4000 && r.End >= KsbScroll.SecondScreen))
-        {
-            _names.Error($"{show.Picture.Name} is where SCROLL has its second screen, $3c00 to $3fff. Give it the address $6000.", show.Picture.Span);
-            return;
-        }
-
-        _game.Display = true;
-        _game.Bitmaps |= picture.IsBitmap;
-        _used.UnionWith(picture.Includes);
-        _shown.TryAdd(picture.Include, show.Picture.Span);
-        if (picture.Charset is not null)
-        {
-            _used.Add(picture.Charset);
-        }
-
-        LoadPartOf(picture.Include, show.Picture);
-        var id = picture.Include.Label;
-        _drawings["show_" + id] = () => string.Join('\n',
-        [
-            $"show_{id}:",
-            .. LoadPartOf(picture.Include).Select(l => "        " + l),
-            "        lda #$0b                // the screen is off until the picture is there",
-            "        sta VIC_CONTROL1",
-            .. StopScrolling(),
-            .. SetBitmap(picture.IsBitmap),
-            .. _game.Tiles ? ["        lda #0                  // no map for TILE", "        sta rt_tile_on"] : Array.Empty<string>(),
-            .. picture.Colors is null ? [$"        {id}_show()", "        rts"] : ShowHigh(id, picture),
-        ]);
-        _macroSizes["show_" + id] = picture.CodeSize;
-        _code.Add($"jsr show_{id}");
-    }
-
-    // The bitmaps that SHOW uses, for messages about them.
-    private readonly Dictionary<KsbInclude, KsbSpan> _shown = [];
-
-    /// <summary>
-    /// Shows a bitmap at $e000. The VIC-II reads its colors from $d000, below its own registers, which is memory that nothing
-    /// else can use. While they are copied there, no interrupt can happen, and the RESTORE key only leads to an RTI.
-    /// </summary>
-    private static IEnumerable<string> ShowHigh(string id, KsbPicture picture)
-    {
-        var bitmap = picture.Bitmap!;
-        var multicolor = bitmap.Mode == BitmapMode.Multicolor;
-        IEnumerable<string> Copy(string from, int to) =>
-        [
-            "        ldx #0",
-            "!:",
-            .. new[] { 0, 0x100, 0x200, C64Bitmap.Cells - 0x100 }.SelectMany(o => new[] { $"        lda {id}_{from} + {KsbGenerator.Hex(o)}, x", $"        sta {KsbGenerator.Hex(to + o)}, x" }),
-            "        inx",
-            "        bne !-",
-        ];
-        return
-        [
-            $"        lda #{bitmap.BorderColor}",
-            "        sta VIC_BORDER_COLOR",
-            $"        lda #{bitmap.BackgroundColor}",
-            "        sta VIC_BG_COLOR0",
-            .. Copy("colors", 0xd800),
-            "        sei",
-            $"        lda #<show_{id}_nmi",
-            "        sta $fffa",
-            $"        lda #>show_{id}_nmi",
-            "        sta $fffb",
-            "        lda #$34                // only memory",
-            "        sta CPU_PORT",
-            .. Copy("screen", 0xd000),
-            "        lda #$36",
-            "        sta CPU_PORT",
-            "        cli",
-            "        lda CIA2_PORT_A",
-            "        and #%11111100          // VIC bank 3",
-            "        sta CIA2_PORT_A",
-            "        lda #$48                // colors at $d000, bitmap at $e000",
-            "        sta VIC_MEMORY",
-            $"        lda #{(multicolor ? "$18" : "$08")}",
-            "        sta VIC_CONTROL2",
-            "        lda #$3b",
-            "        sta VIC_CONTROL1",
-            "        rts",
-            $"show_{id}_nmi:",
-            "        rti",
-        ];
-    }
-
-    /// <summary>Tells the interrupt whether a bitmap is on, if the program has any.</summary>
-    private IEnumerable<string> SetBitmap(bool shown) => _game.Bitmaps ? [$"        lda #{(shown ? 1 : 0)}", "        sta rt_bitmap"] : [];
-
-    private IEnumerable<string> StopScrolling() => _game.Scroll ? ["        jsr rt_scroll_off"] : [];
-
     private bool _drawsMaps;
 
     private bool _putsTiles;
@@ -1697,7 +1492,8 @@ public sealed partial class KsbConverter
             {
                 $"{name}:",
             };
-            lines.AddRange(LoadPartOf(map.Include).Select(l => "        " + l));
+            lines.AddRange(Load(map.Include, 25));
+            lines.AddRange(NoBitmap());
             lines.AddRange(StopScrolling());
             lines.AddRange(
             [
@@ -1734,7 +1530,6 @@ public sealed partial class KsbConverter
 
             var tiles = _game.Tiles ? new KsbTiles(map, row, scroll is not null) : null;
             lines.AddRange(tiles?.Draw() ?? []);
-            lines.AddRange(SetBitmap(false));
             if (scroll is not null)
             {
                 lines.AddRange(scroll.Draw(charset is null ? "$05" : $"{charset}_D018", charset is null ? string.Empty : $" | ({charset}_MULTICOLOR << 4)", charset is null ? string.Empty : $" | ({charset}_ECM << 6)", _game.Flags));
@@ -1790,6 +1585,9 @@ public sealed partial class KsbConverter
 
     // ----- PRINT -----
 
+    /// <summary>The routine that prints a character. Below a picture, the KERNAL's own could move that too.</summary>
+    private string Chrout => _game.TextBelow ? "rt_chrout" : "KERNAL_CHROUT";
+
     private void WritePrint(KsbPrint print)
     {
         if (print.At is { } at)
@@ -1833,7 +1631,7 @@ public sealed partial class KsbConverter
                 case KsbCall { Name: "CHR$" } call when _names.BindWhole(call.Arguments[0]) is var code and not KsbConstantValue:
                     Flush();
                     _generator.Byte(code);
-                    _code.Add("jsr KERNAL_CHROUT");
+                    _code.Add($"jsr {Chrout}");
                     break;
                 case KsbCall { Name: "TAB" or "SPC" } call:
                     if (print.File is not null && call.Name == "TAB")
@@ -1900,7 +1698,7 @@ public sealed partial class KsbConverter
     {
         if (text.Count == 1)
         {
-            _code.Add($"lda #{text[0]}", "jsr KERNAL_CHROUT");
+            _code.Add($"lda #{text[0]}", $"jsr {Chrout}");
         }
         else if (text.Count > 1)
         {

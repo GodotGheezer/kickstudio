@@ -22,6 +22,14 @@ internal sealed class KsbRasters
     /// <summary>The names of the BASIC labels in use. The place of each is its number.</summary>
     public IReadOnlyList<string> Names => _names;
 
+    /// <summary>The name of the routine that begins the text below a picture. No label of the program can be called that.</summary>
+    private const string Text = "";
+
+    /// <summary>Takes the first place for the routine that begins the text below a picture.</summary>
+    public void AddText() => Add(Text);
+
+    private bool HasText => _names is [Text, ..];
+
     /// <summary>Notes that ON RASTER is in the program, even if it only turns something off.</summary>
     public void Use() => Any = true;
 
@@ -118,11 +126,7 @@ internal sealed class KsbRasters
                     rts
 
             rt_raster_off:
-                    ldx #{Number(Count)} - 1
-                    lda #0
-            !:      sta rt_raster_lines, x
-                    dex
-                    bpl !-
+            {(HasText && Count == 1 ? "" : $"        ldx #{Number(Count)} - 1\n        lda #0\n!:      sta rt_raster_lines, x\n        dex\n        {(HasText ? "bne !-              // not the text below a picture" : "bpl !-")}")}
                     jmp rt_raster_sort
 
             // Runs the subroutine of place X in the list.
@@ -175,7 +179,7 @@ internal sealed class KsbRasters
                 sb.AppendLine($"        lda {place}\n        pha");
             }
 
-            sb.AppendLine($"        jsr rt_raster_wait\n        jsr {KsbConverter.LabelOf(_names[i])}");
+            sb.AppendLine(_names[i] == Text ? "        jsr rt_text_begin" : $"        jsr rt_raster_wait\n        jsr {KsbConverter.LabelOf(_names[i])}");
             foreach (var place in saved.Reverse())
             {
                 sb.AppendLine($"        pla\n        sta {place}");

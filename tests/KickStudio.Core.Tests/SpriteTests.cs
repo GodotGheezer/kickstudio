@@ -224,6 +224,31 @@ public sealed class AssetPipelineTests : IDisposable
     }
 
     [Fact]
+    public void AnimationsOfObjectsFollowTheObjects()
+    {
+        var sheet = SpriteSheet.CreateDefault();
+        foreach (var name in new[] { "a", "b", "c" })
+        {
+            sheet.AddObject(name, 2, 1, [false], [1]);
+        }
+
+        sheet.Animations = [new() { Name = "walk", Frames = [0, 1, 2, 1], OfObjects = true }, new() { Name = "one", Frames = [3, 5] }];
+        Assert.Contains("hero_walk_frames: .word hero_a_pointers, hero_b_pointers, hero_c_pointers, hero_b_pointers", SpriteExporter.ToAssembly(sheet, "hero", "hero.sprites.bin", "assets/hero.sprites.json"));
+        sheet.SwapSprites(0, 1);
+        Assert.Equal([0, 1, 2, 1], sheet.Animations[0].Frames);
+
+        sheet.RemoveObject(1);
+        Assert.Equal([0, 1], sheet.Animations[0].Frames);
+        Assert.Equal([3], sheet.Animations[1].Frames);
+        Assert.Equal(["a", "c"], sheet.Objects.Select(o => o.Name));
+        Assert.Equal([3, 4], sheet.Objects[1].Layers[0].Sprites);
+
+        var back = SpriteSheet.FromJson(sheet.ToJson());
+        Assert.Equal([true, false], back.Animations.Select(a => a.OfObjects));
+        Assert.DoesNotContain("ofObjects\": false", sheet.ToJson());
+    }
+
+    [Fact]
     public void ObjectsRoundTripAndExport()
     {
         var sheet = SpriteSheet.CreateDefault();

@@ -341,6 +341,44 @@ public class MainWindowTests
     }
 
     [AvaloniaFact]
+    public void AnAnimationCanHaveObjectsAsItsFrames()
+    {
+        var path = Path.Combine(Directory.CreateTempSubdirectory("kickstudio-app-").FullName, "boss.sprites.json");
+        try
+        {
+            var sheet = new KickStudio.Core.Assets.SpriteSheet { Sprites = { new() } };
+            sheet.Save(path);
+            var editor = new KickStudio.App.Assets.SpriteEditorView(path);
+            editor.SetObjectKind(0, 2, 1);
+            editor.AddObject();
+            editor.AddObject();
+            editor.AddAnimation();
+            Assert.Equal([0, 1, 2, 3, 4], editor.Sheet.Animations[0].Frames);
+            Assert.Null(editor.AnimatedObjectForTest);
+
+            editor.SetAnimationOfObjects(true);
+            Assert.True(editor.Sheet.Animations[0].OfObjects);
+            Assert.Equal([0, 1], editor.Sheet.Animations[0].Frames);
+            Assert.Same(editor.Sheet.Objects[0], editor.AnimatedObjectForTest);
+
+            // Without an object, the animation has no frame for it.
+            editor.DeleteObjectForTest();
+            Assert.Equal([0], editor.Sheet.Animations[0].Frames);
+            editor.Undo();
+            Assert.Equal([0, 1], editor.Sheet.Animations[0].Frames);
+            editor.Save();
+            Assert.True(KickStudio.Core.Assets.SpriteSheet.Load(path).Animations[0].OfObjects);
+
+            editor.SetAnimationOfObjects(false);
+            Assert.Equal([0, 1, 2, 3, 4], editor.Sheet.Animations[0].Frames);
+        }
+        finally
+        {
+            Directory.Delete(Path.GetDirectoryName(path)!, recursive: true);
+        }
+    }
+
+    [AvaloniaFact]
     public void AProgramLeftOffTheDiskHasAButtonThatAddsIt()
     {
         var dir = Directory.CreateTempSubdirectory("kickstudio-app-").FullName;
