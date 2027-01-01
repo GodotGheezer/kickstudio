@@ -6,7 +6,7 @@ namespace KickStudio.Core.Basic;
 public sealed partial class KsbConverter
 {
     /// <summary>Routines that only work in zero page, which is kept, or that can be interrupted at any time.</summary>
-    private static readonly string[] RasterRoutines = ["rt_mul8", "rt_mul16", "rt_div8", "rt_div16", "rt_div16_signed", "rt_negate", "rt_sys"];
+    private static readonly string[] RasterRoutines = ["rt_mul8", "rt_mul16", "rt_div8", "rt_div16", "rt_div16_signed", "rt_negate", "rt_sys", "rt_key"];
 
     private sealed record ProgramStep(KsbStatement Statement, int From, int To);
 
@@ -97,7 +97,7 @@ public sealed partial class KsbConverter
                     {
                         if (!CanBeInRaster(statement) && reported.Add(statement.Span))
                         {
-                            _names.Error($"This can't be in {name}, which ON RASTER runs while the program is somewhere else. It can use POKE, BORDER, BACKGROUND, IF, loops, GOSUB and variables.", statement.Span);
+                            _names.Error($"This can't be in {name}, which ON RASTER runs while the program is somewhere else. It can use POKE, BORDER, BACKGROUND, IF, SELECT CASE, loops, GOSUB and variables.", statement.Span);
                         }
 
                         foreach (var next in statement switch { KsbJump j => [j.Target], KsbOn o => o.Targets, _ => [] })
@@ -120,7 +120,7 @@ public sealed partial class KsbConverter
         }
     }
 
-    private static bool CanBeInRaster(KsbStatement statement) => statement is KsbLabel or KsbAssign or KsbPoke or KsbIf or KsbFor or KsbWhile or KsbJump
+    private static bool CanBeInRaster(KsbStatement statement) => statement is KsbLabel or KsbAssign or KsbPoke or KsbIf or KsbSelect or KsbFor or KsbWhile or KsbJump
         or KsbOn or KsbReturn or KsbWait or KsbColor or KsbAsm or KsbSys or KsbData or KsbDefine;
 
     private void CheckRasterCode(string name, ProgramStep step, SortedSet<string> places, HashSet<KsbSpan> reported)

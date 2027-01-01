@@ -44,7 +44,10 @@ internal static partial class KsbLexer
             else if (c == '"')
             {
                 i++;
-                var bytes = ReadText(line, ref i, error);
+
+                // KEY also has names for keys that make no character, and says itself what is wrong.
+                var isKey = tokens.Count >= 2 && tokens[^1].Is("(") && tokens[^2].Is("KEY");
+                var bytes = ReadText(line, ref i, isKey ? (_, _, _) => { } : error);
                 tokens.Add(new KsbToken(KsbTokenKind.Text, line[start..i], start + 1, i + 1, Bytes: bytes));
             }
             else if (char.IsAsciiLetter(c) || c == '_')

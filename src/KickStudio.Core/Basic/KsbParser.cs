@@ -58,6 +58,7 @@ internal sealed partial class KsbParser
     public static KsbSource Parse(KsbProgramText text, List<Diagnostic> diagnostics)
     {
         var parser = new KsbParser(text, diagnostics);
+        parser.FindSubs([.. text.Lines]);
         parser.Read([.. text.Lines]);
         return parser._source;
     }
@@ -112,7 +113,7 @@ internal sealed partial class KsbParser
             _next++;
         }
 
-        if (Current.Kind == KsbTokenKind.Word && _tokens[_next + 1].Is(":") && !Reserved.Contains(Current.Text))
+        if (Current.Kind == KsbTokenKind.Word && _tokens[_next + 1].Is(":") && !Reserved.Contains(Current.Text) && !_subs.Contains(Current.Text))
         {
             CheckName(Current, "A label");
             Add(new KsbLabel(SpanOf(Current), Current.Text));
@@ -157,6 +158,11 @@ internal sealed partial class KsbParser
         }
 
         _next++;
+        if (ReadFreeStatement(token, span))
+        {
+            return;
+        }
+
         switch (token.Text)
         {
             case "LET":
@@ -208,6 +214,12 @@ internal sealed partial class KsbParser
                 }
 
                 _frames.Pop();
+                break;
+            case "END" when Accept("SUB"):
+                CloseSub(span with { EndColumn = _tokens[_next - 1].EndColumn });
+                break;
+            case "END" when Accept("SELECT"):
+                CloseSelect(span with { EndColumn = _tokens[_next - 1].EndColumn });
                 break;
             case "END" when Current.Is("ASM"):
                 throw new KsbSyntaxException("END ASM without ASM. ASM and END ASM each need a line of their own.", span);
@@ -408,15 +420,7 @@ internal sealed partial class KsbParser
             waiting.Add((name, sizes));
             if (Accept("AS"))
             {
-                var type = Current.Text switch
-                {
-                    "BYTE" => KsbType.Byte,
-                    "WORD" => KsbType.Word,
-                    "INTEGER" => KsbType.Integer,
-                    _ => throw new KsbSyntaxException("After AS comes BYTE (0 to 255), WORD (0 to 65535) or INTEGER (-32768 to 32767).", SpanOf(Current)),
-                };
-                _next++;
-                Declare(waiting, type);
+                Declare(waiting, ReadType());
             }
         }
         while (Accept(","));
@@ -507,7 +511,7 @@ internal sealed partial class KsbParser
     {
         if (_frames.Peek().Statement is { } outer)
         {
-            throw new KsbSyntaxException(outer is KsbPartCode ? $"The PART on {_text.Describe(outer.Span.Line, _line)} needs its END PART first." : $"The code of a part can't be inside a {_frames.Peek().Name}.", span);
+            throw new KsbSyntaxException(outer is KsbSub ? "A SUB can be inside a PART, but a PART can't be inside a SUB." : outer is KsbPartCode ? $"The PART on {_text.Describe(outer.Span.Line, _line)} needs its END PART first." : $"The code of a part can't be inside a {_frames.Peek().Name}.", span);
         }
 
         var code = new KsbPartCode(span, new KsbTarget(SpanOf(name), name.Text), []);
@@ -836,6 +840,13 @@ internal sealed partial class KsbParser
 
     private void ReadPrint(KsbSpan span, KsbExpression? file = null, bool staysOpen = false)
     {
+        if (file is null && IsWrap())
+        {
+            _next++;
+            ReadPrintWrap(span);
+            return;
+        }
+
         (KsbExpression, KsbExpression)? at = null;
         if (file is null && Accept("#"))
         {
@@ -890,6 +901,11 @@ internal sealed partial class KsbParser
             throw new KsbSyntaxException("A label or a line number has to follow.", SpanOf(token));
         }
 
+        if (_subs.Contains(token.Text))
+        {
+            throw new KsbSyntaxException($"{token.Text} is a SUB. To call it, write only its name, with the values behind it.", SpanOf(token));
+        }
+
         _next++;
         return new KsbTarget(SpanOf(token), token.Text);
     }
@@ -933,6 +949,11 @@ internal sealed partial class KsbParser
             throw NotYet.Contains(token.Text) || Never.Contains(token.Text)
                 ? Unusable(token)
                 : new KsbSyntaxException($"{token.Text} is a BASIC word, so it can't be a name.", SpanOf(token));
+        }
+
+        if (_subs.Contains(token.Text))
+        {
+            throw new KsbSyntaxException(IsSubMessage(token.Text), SpanOf(token));
         }
 
         CheckName(token, "A name");
@@ -1064,6 +1085,11 @@ internal sealed partial class KsbParser
                 : throw new KsbSyntaxException($"{token.Text} takes {(count == 1 ? "one value" : "two values")}, not {arguments.Count}.", SpanTo(token));
         }
 
+        if (ReadKey() is { } key)
+        {
+            return key;
+        }
+
         if (token.Is("FN") || (IsFunctionName(token) && _tokens[_next + 1].Is("(")))
         {
             var name = ReadFunctionName();
@@ -1119,7 +1145,15 @@ internal sealed partial class KsbParser
 
     private KsbSpan LineSpan(string line) => new(_line, line.Length - line.TrimStart().Length + 1, line.Length + 1);
 
-    private void Add(KsbStatement statement) => _frames.Peek().Body.Add(statement);
+    private void Add(KsbStatement statement)
+    {
+        if (_frames.Peek() is { Statement: KsbSelect { Cases.Count: 0 } })
+        {
+            throw new KsbSyntaxException("After SELECT CASE comes the first CASE.", statement.Span);
+        }
+
+        _frames.Peek().Body.Add(statement);
+    }
 
     private void Error(string message, KsbSpan span) =>
         _diagnostics.Add(new Diagnostic(DiagnosticSeverity.Error, message, _text.FileOf(span.Line), span.Line, span.Column, span.Line, span.EndColumn));
@@ -1143,6 +1177,8 @@ internal sealed partial class KsbParser
             KsbFor => "FOR",
             KsbWhile => "WHILE",
             KsbPartCode => "PART",
+            KsbSub => "SUB",
+            KsbSelect => "SELECT CASE",
             _ => string.Empty,
         };
 
@@ -1151,6 +1187,8 @@ internal sealed partial class KsbParser
             KsbIf => "END IF",
             KsbFor => "NEXT",
             KsbPartCode => "END PART",
+            KsbSub => "END SUB",
+            KsbSelect => "END SELECT",
             _ => "WEND",
         };
     }

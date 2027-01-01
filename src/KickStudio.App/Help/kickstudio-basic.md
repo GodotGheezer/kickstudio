@@ -79,6 +79,24 @@ WEND
 
 `IF X = 5 THEN GOTO play` on one line works as in BASIC V2, and can have an `ELSE` on the same line.
 
+`SELECT CASE` picks one of many cases, and `SUB` makes a command of your own, with values that it takes:
+
+```
+SELECT CASE LEVEL
+  CASE 1 : SAY 7, "AN EASY ONE."
+  CASE 2 TO 5, 8 : SAY 2, "BE CAREFUL."
+  CASE ELSE : SAY 1, "GOOD LUCK."
+END SELECT
+END
+
+SUB SAY(COLOR_NUMBER AS BYTE, TEXT$)
+  POKE 646, COLOR_NUMBER
+  PRINT WRAP 1, 19, 38; TEXT$
+END SUB
+```
+
+See [SELECT CASE](basic-keywords.md#select-case-case-and-end-select) and [SUB](basic-keywords.md#sub-and-end-sub) for the details.
+
 ## Commands
 
 This is an overview. [KickStudio BASIC keywords](basic-keywords.md) explains each of them in detail, with examples.
@@ -88,8 +106,13 @@ This is an overview. [KickStudio BASIC keywords](basic-keywords.md) explains eac
 | `PRINT`, `?` | Prints text and numbers, `TAB(n)` and `SPC(n)`, with `;` and `,` as in BASIC V2. Color and cursor keys go in braces, as on the [BASIC V2](basic-v2.md) page |
 | `INPUT "NAME"; A$, X` | Asks for text or numbers, and asks again when a number is wrong |
 | `GET A$` | The key that is pressed, or empty text |
+| `KEY("W")` | True while a key is held, also several at once |
+| `PRINT WRAP column, row, width; text` | Wraps text in a box, and centers it with `, CENTER` behind the width |
 | `FOR`, `NEXT`, `STEP` | A loop. With a `BYTE` it can go all the way to 255 or down to 0 |
 | `GOTO`, `GOSUB`, `RETURN`, `ON` | Jumps and subroutines |
+| `SUB name(...)`, `END SUB` | Makes a command of your own |
+| `SELECT CASE`, `CASE`, `END SELECT` | Picks one of many cases |
+| `ENUM A, B, C` | Numbers a list of names, from 0 or from the number in front |
 | `POKE`, `PEEK`, `WAIT` | Memory |
 | `SYS address` | Calls machine code. Registers are not passed through 780 to 783 |
 | `DATA`, `READ`, `RESTORE` | Fixed numbers and text. `RESTORE label` continues with the `DATA` after a label |
@@ -221,16 +244,21 @@ play:
 | `SOUND name` | Plays a sound effect |
 | `SOUND name ON`, `SOUND name OFF` | Holds a sound effect for as long as something happens, and lets it go. See [Sounds that last](#sounds-that-last) |
 | `JOY(port, direction)` | True while the joystick is held. The direction is `UP`, `DOWN`, `LEFT`, `RIGHT` or `FIRE` |
+| `PRESSED(port, direction)` | True once for each press |
 | `MOUSE ON port`, `MOUSE OFF` | Follows a 1351 mouse in port 1 or 2, or stops that |
 | `MOUSEX`, `MOUSEY` | Where the mouse pointer is, as `SPRITE` counts |
 | `MOUSE AT x, y` | Puts the pointer somewhere |
 | `MOUSE LIMIT left, top, right, bottom` | Keeps the pointer inside an area. See [MOUSE](basic-keywords.md#mouse) |
+| `ZONE n, left, top, right, bottom` | Makes an area on the screen. `ZONE n OFF` takes it away, and `ZONE OFF` all |
+| `ZONE(x, y)` | The number of the zone at a place, or 0. See [ZONE](basic-keywords.md#zone) |
+| `PAUSE n` | Waits for a number of frames |
 | `VSYNC` | Waits for the next frame, 50 a second on PAL and 60 on NTSC. A game loop with it runs at a steady speed |
 | `ON RASTER line GOSUB label` | Runs a subroutine whenever the picture gets to a line. See [Raster lines](#raster-lines) |
 | `ON RASTER OFF label`, `ON RASTER OFF` | Stops one of them, or all |
 | `RANDOM(n)` | A random whole number from 0 to `n` - 1 |
 | `BORDER c`, `BACKGROUND c` | Sets a color, 0 to 15 |
 | `BACKGROUND c, d, e, f` | Also sets the colors that multicolor and ECM characters share. See [BORDER and BACKGROUND](basic-keywords.md#border-and-background) |
+| `CHARSET name`, `CHARSET OFF` | `PRINT` uses a charset of the project, or the C64's own again |
 | `PRINT AT column, row; ...` | Prints at a place on the screen, counted from 0. End with `;` to stay on that line |
 
 ### Names of assets
@@ -435,7 +463,7 @@ wait_for_fire:
   RETURN
 ```
 
-`GOTO`, `GOSUB` and `ON` load the part that a label is in by themselves. Coming to a `PART` from the line above it does too. Variables are always in memory, so all parts can use them.
+`GOTO`, `GOSUB`, `ON` and a call of a `SUB` load the part that it is in by themselves. Coming to a `PART` from the line above it does too. Variables are always in memory, so all parts can use them.
 
 - A subroutine that several parts use belongs outside the parts.
 - Code in a part can't use the assets of another one or load it, because it would be replaced while it runs. It can go there with `GOTO`, or call code there or outside the parts with `GOSUB`.
@@ -489,6 +517,7 @@ PRINT X
 | An array `W` of words, up to 256 items | `var_w_lo` and `var_w_hi`, the low bytes and the high bytes |
 | `CONST SPEED` | `const_speed` |
 | `play:` | `lbl_play` |
+| `SUB SAY(N AS BYTE)` | `sub_say` and `arg_say_n` |
 
 The [names of the C64's hardware](#names-for-the-c64s-hardware) work there too. The program uses zero page $02 to $21, and BASIC's math and text use $22 to $2a and $57 to $72. An interrupt routine of your own has to be below $8000 and set the processor port ($01) to $36 while it runs, because decimal math turns BASIC's ROM on for moments.
 

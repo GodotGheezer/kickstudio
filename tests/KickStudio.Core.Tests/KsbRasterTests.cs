@@ -98,10 +98,10 @@ public sealed class KsbRasterTests : IDisposable
     [InlineData("ON RASTER 100 GOTO a\na: RETURN", "ON RASTER needs GOSUB after the line, such as ON RASTER 100 GOSUB BARS.")]
     [InlineData("ON RASTER 100 GOSUB b\nEND", "There is no label B. Write b: at the start of a line to make one.")]
     [InlineData("ON RASTER 260 GOSUB a\nEND\na: RETURN", "The line for ON RASTER goes from 16 to 249. The first row of text begins at 51, and each row has 8 lines.")]
-    [InlineData("ON RASTER 100 GOSUB a\nEND\na: PRINT \"HI\"\nRETURN", "This can't be in A, which ON RASTER runs while the program is somewhere else. It can use POKE, BORDER, BACKGROUND, IF, loops, GOSUB and variables.")]
-    [InlineData("ON RASTER 100 GOSUB a\nEND\na: GOSUB b : RETURN\nb: IF 1 THEN VSYNC\nRETURN", "This can't be in A, which ON RASTER runs while the program is somewhere else. It can use POKE, BORDER, BACKGROUND, IF, loops, GOSUB and variables.")]
+    [InlineData("ON RASTER 100 GOSUB a\nEND\na: PRINT \"HI\"\nRETURN", "This can't be in A, which ON RASTER runs while the program is somewhere else. It can use POKE, BORDER, BACKGROUND, IF, SELECT CASE, loops, GOSUB and variables.")]
+    [InlineData("ON RASTER 100 GOSUB a\nEND\na: GOSUB b : RETURN\nb: IF 1 THEN VSYNC\nRETURN", "This can't be in A, which ON RASTER runs while the program is somewhere else. It can use POKE, BORDER, BACKGROUND, IF, SELECT CASE, loops, GOSUB and variables.")]
     [InlineData("ON RASTER 100 GOSUB a\nEND\na: X = X + 1\nRETURN", "A runs while the program is somewhere else, so it can't use decimal numbers, text or functions that look at the map. Give its variables a type, such as DIM X AS BYTE.")]
-    [InlineData("ON RASTER 100 GOSUB a\nEND\na: MOUSE ON 1\nRETURN", "This can't be in A, which ON RASTER runs while the program is somewhere else. It can use POKE, BORDER, BACKGROUND, IF, loops, GOSUB and variables.")]
+    [InlineData("ON RASTER 100 GOSUB a\nEND\na: MOUSE ON 1\nRETURN", "This can't be in A, which ON RASTER runs while the program is somewhere else. It can use POKE, BORDER, BACKGROUND, IF, SELECT CASE, loops, GOSUB and variables.")]
     [InlineData("ON RASTER 100 GOSUB a\nEND\na: BORDER 1", "A needs a RETURN at its end.")]
     public void MistakesAreExplained(string text, string message) =>
         Assert.Equal(message, Assert.Single(Convert(text).Diagnostics, d => d.Severity == DiagnosticSeverity.Error).Message);

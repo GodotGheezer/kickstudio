@@ -16,6 +16,9 @@ public sealed record KsbInclude(string Label, string File, int VideoSize, IReadO
 
     public bool IsCharset { get; init; }
 
+    /// <summary>True for a charset in multicolor or ECM, whose characters share the colors in $d022 to $d024.</summary>
+    public bool HasSharedColors { get; init; }
+
     public bool IsSong { get; init; }
 
     /// <summary>Its source, for one that isn't written as the include in build/gen is.</summary>
@@ -166,12 +169,13 @@ public sealed class KsbAssets
     private void ReadGraphics(KickProject project, AssetLabels labels)
     {
         var charsets = new Dictionary<string, KsbInclude>(StringComparer.OrdinalIgnoreCase);
-        KsbInclude Include(string path, string extension, int size, int videoSize = 0, IReadOnlyList<(int, int)>? reserved = null, string? address = null)
+        KsbInclude Include(string path, string extension, int size, int videoSize = 0, IReadOnlyList<(int, int)>? reserved = null, string? address = null, bool sharedColors = false)
         {
             var include = new KsbInclude(labels.For(path)!, AssetPipeline.IncludeName(project, path, extension), videoSize, reserved ?? [])
             {
                 Size = size,
                 IsCharset = extension == CharSet.Extension,
+                HasSharedColors = sharedColors,
                 IsFixed = AssetNames.TryParseAddress(address, out _),
             };
             _includes.Add(include);
@@ -194,7 +198,7 @@ public sealed class KsbAssets
         Each(project, CharSet.Extension, path =>
         {
             var set = CharSet.Load(path);
-            var include = Include(path, CharSet.Extension, set.Data.Length + set.Colors.Length, set.Data.Length, address: set.Address);
+            var include = Include(path, CharSet.Extension, set.Data.Length + set.Colors.Length, set.Data.Length, address: set.Address, sharedColors: set.Mode != CharSetMode.Hires);
             charsets[Path.GetFullPath(path)] = include;
             _charsets[Name(include)] = include;
         });
@@ -399,7 +403,7 @@ public sealed class KsbAssets
         .. _tunes.Keys.Select(t => (t, "Tune, for MUSIC", false)),
         .. _effects.Keys.Select(e => (e, "Sound effect, for SOUND", false)),
         .. _sheets.Keys.Select(s => (s, "Sprite sheet, for PART", true)),
-        .. _charsets.Keys.Select(c => (c, "Charset, for PART", true)),
+        .. _charsets.Keys.Select(c => (c, "Charset, for CHARSET", false)),
         .. _songs.Keys.Select(s => (s, "Song, for PART", true)),
     ];
 }

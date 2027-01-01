@@ -179,6 +179,177 @@ public sealed class KsbIntegrationTests : IDisposable
         Assert.Equal(isDisk ? 11 : 9, await CountInVice(program + "done: GOTO done\n", vice!, ct, format, cartridge));
     }
 
+    /// <summary>SUB, SELECT CASE and ENUM, with every type and with values that have to be worked out.</summary>
+    private const string LanguageChecks = """
+        ENUM LOOK, TAKE, OPEN_IT, TALK
+        ENUM TALK + 10, STICK, SOAP, CHEESE : ENUM LAST_ONE
+        DIM OK AS BYTE, B AS BYTE, W AS WORD, N AS INTEGER, SUM AS WORD, T(3) AS BYTE, WHO AS BYTE
+        IF LOOK = 0 AND TALK = 3 AND STICK = 13 AND CHEESE = 15 AND LAST_ONE = 0 THEN OK = OK + 1
+        WHO = 77
+        SAY SOAP, "AGAIN! " + "AGAIN!" : IF S$ = "14:AGAIN! AGAIN!" AND WHO = 77 THEN OK = OK + 1
+        SAY (B + 2) * 3, LEFT$(S$, 2) : IF S$ = "6:14" THEN OK = OK + 1
+        SAY(W + 5, "X") : IF S$ = "5:X" THEN OK = OK + 1
+        ADD -3, 60000, 1.5 : IF X = -4.5 AND SUM = 60000 THEN OK = OK + 1
+        IF OK = 5 THEN NOTHING ELSE OK = 100
+        NOTHING : NOTHING() : IF B = 3 THEN OK = OK + 1
+        FOR B = 0 TO 5 : EARLY B : NEXT : IF SUM = 60006 THEN OK = OK + 1
+        FOR B = 0 TO 9 : PICK B : NEXT : IF R$ = "AB-CCCDD-E" THEN OK = OK + 1
+        R$ = "" : FOR N = -3 TO 3 : SIGN N * 2 : NEXT : IF R$ = "MMM0PPP" THEN OK = OK + 1
+        R$ = "" : FOR I = 0 TO 1 STEP 0.25 : SELECT CASE I * 2 : CASE 0.5, 1.5 : R$ = R$ + "H" : CASE 0 TO 1.2 : R$ = R$ + "L" : CASE ELSE : R$ = R$ + "G" : END SELECT : NEXT
+        IF R$ = "LHLHG" THEN OK = OK + 1
+        R$ = "" : FOR B = 1 TO 5 : WORDS$ = MID$("QNZYM", B, 1) : SELECT CASE WORDS$ + "!" : CASE "N!" : R$ = R$ + "1" : CASE "M!" TO "Y!" : R$ = R$ + "2" : END SELECT : NEXT
+        IF R$ = "2122" THEN OK = OK + 1
+        T(2) = 9 : B = 2 : SELECT CASE T(B) : CASE 9 : T(2) = 1 : CASE 1 : OK = 100 : END SELECT : IF T(2) = 1 THEN OK = OK + 1
+        W = 50000 : SELECT CASE W + 1 : CASE 1 TO 50000 : OK = 100 : CASE 50001 : OK = OK + 1 : END SELECT
+        NEST 1, 2 : NEST 2, 1 : NEST 2, 3 : IF R$ = "2122,12,21,2E" THEN OK = OK + 1
+        done: GOTO done
+
+        SUB SAY(WHO AS BYTE, TEXT$)
+          S$ = MID$(STR$(WHO), 2) + ":" + TEXT$
+        END SUB
+
+        SUB ADD(B%, C AS WORD, A)
+          X = A * (-B%) - 9
+          SUM = C
+        END SUB
+
+        SUB NOTHING
+          B = B + 1
+        END SUB
+
+        SUB EARLY(N AS BYTE)
+          IF N = 1 THEN SUM = SUM + 1 : RETURN
+          IF N > 4 THEN SUM = SUM + N
+          GOSUB inside
+          RETURN
+          inside: RETURN
+        END SUB
+
+        SUB PICK(CODE AS BYTE)
+          SELECT CASE CODE
+            CASE 0 : R$ = "A"
+            CASE 1
+              R$ = R$ + "B"
+            CASE 3 TO 5
+              IF CODE = 4 THEN R$ = R$ + "C" ELSE R$ = R$ + "C"
+            CASE 6, 7 : R$ = R$ + "D"
+            CASE 9 : R$ = R$ + "E"
+            CASE ELSE : R$ = R$ + "-"
+          END SELECT
+        END SUB
+
+        SUB SIGN(OK AS INTEGER)
+          SELECT CASE OK : CASE -100 TO -1 : R$ = R$ + "M" : CASE 0 : R$ = R$ + "0" : CASE ELSE : R$ = R$ + "P" : END SELECT
+        END SUB
+
+        SUB NEST(A AS BYTE, B AS BYTE)
+          R$ = R$ + "," + CHR$(48 + A)
+          SELECT CASE A
+            CASE 1
+              SELECT CASE B : CASE 2 : R$ = R$ + "2" : END SELECT
+            CASE 2
+              SELECT CASE B
+                CASE 1 : R$ = R$ + "1"
+                CASE ELSE : R$ = R$ + "E"
+              END SELECT
+          END SELECT
+        END SUB
+        """;
+
+    [Fact]
+    public async Task SubSelectAndEnumWork() => Assert.Equal(14, await CountInVice(LanguageChecks, Vice(), TestContext.Current.CancellationToken));
+
+    /// <summary>A text that a part's code gives to a variable stays there when another part comes.</summary>
+    [Theory]
+    [InlineData(OutputFormat.D64, CartridgeType.Normal8K)]
+    [InlineData(OutputFormat.Crt, CartridgeType.EasyFlash)]
+    public async Task SubsAndTextsWorkInParts(OutputFormat format, CartridgeType cartridge) => Assert.Equal(6, await CountInVice("""
+        DIM OK AS BYTE
+        ONE "FIRST" : IF A$ = "FIRST IN ONE" THEN OK = OK + 1
+        TWO "SECOND" : IF A$ = "SECOND IN TWO" AND B$ = "KEPT FROM ONE" THEN OK = OK + 1
+        IF C$ = "BACK" THEN OK = OK + 1
+        ONE "THIRD" : IF A$ = "THIRD IN ONE" AND C$ = "BACK" THEN OK = OK + 1
+        IF FRE(0) > 10000 AND A$ = "THIRD IN ONE" AND B$ = "KEPT FROM ONE" THEN OK = OK + 1
+        done: GOTO done
+        SUB ADDED(TEXT$)
+          A$ = A$ + TEXT$
+        END SUB
+        PART FIRST_PART
+        SUB ONE(TEXT$)
+          A$ = TEXT$ : ADDED " IN ONE"
+          B$ = "KEPT FROM ONE"
+          SELECT CASE TEXT$ : CASE "NEVER" : OK = 100 : CASE "FIRST" : C$ = "START" : END SELECT
+        END SUB
+        END PART
+        PART SECOND_PART
+        SUB TWO(TEXT$)
+          ONE "BY TWO"
+          IF A$ = "BY TWO IN ONE" THEN OK = OK + 1
+          A$ = TEXT$ : ADDED " IN TWO"
+          C$ = "BACK"
+        END SUB
+        END PART
+        """, Vice(), TestContext.Current.CancellationToken, format, cartridge));
+
+    /// <summary>Looks at the screen for what PRINT WRAP put there.</summary>
+    [Fact]
+    public async Task PrintWrapPutsWordsInTheirPlace() => Assert.Equal(13, await CountInVice("""
+        DIM OK AS BYTE, N AS WORD, I AS BYTE, P AS WORD
+        PRINT "{clr}";
+        PRINT WRAP 1, 2, 10; "THE BRAKE OF THE MILL."
+        HAS 1, 2, "THE BRAKE " : HAS 1, 3, "OF THE    " : HAS 1, 4, "MILL.     " : IF POS(0) = 1 AND PEEK(214) = 5 THEN OK = OK + 1
+        N = 1200 : PRINT WRAP 0, 6, 11, CENTER; "YOU HAVE"; N; "COINS"; "{yellow} NOW";
+        HAS 0, 6, " YOU HAVE  " : HAS 0, 7, "1200 COINS " : HAS 0, 8, "    NOW    "
+        IF (PEEK($D800 + 324) AND 15) = 7 AND POS(0) = 7 AND PEEK(214) = 8 THEN OK = OK + 1
+        PRINT WRAP 30, 10, 10; "0123456789 ABCDEFGHIJKLM N" + CHR$(13) + "NEXT"
+        HAS 30, 10, "0123456789" : HAS 30, 11, "ABCDEFGHIJ" : HAS 30, 12, "KLM N     " : HAS 30, 13, "NEXT"
+        PRINT WRAP 0, 24, 40; "1234567890123456789012345678901234567890 THIS ROW IS BELOW THE SCREEN"
+        HAS 0, 24, "1234567890123456789012345678901234567890"
+        done: GOTO done
+        SUB HAS(C AS BYTE, R AS WORD, TEXT$)
+          P = 1024 + R * 40 + C
+          FOR I = 1 TO LEN(TEXT$)
+            IF PEEK(P + I - 1) <> (ASC(MID$(TEXT$, I)) AND 63) THEN RETURN
+          NEXT
+          OK = OK + 1
+        END SUB
+        """, Vice(), TestContext.Current.CancellationToken));
+
+    /// <summary>A joystick in port 1 is what the program itself puts on the wires.</summary>
+    [Fact]
+    public async Task ZonesPressesAndPausesWork() => Assert.Equal(17, await CountInVice("""
+        DIM OK AS BYTE, I AS BYTE, N AS WORD, D AS INTEGER, T AS WORD
+        ZONE 1, 100, 50, 300, 90 : ZONE 2, 90, 60, 310, 200 : N = 400 : ZONE I + 5, N, N + 10, N * 2, 500
+        IF ZONE(100, 50) = 1 AND ZONE(300, 90) = 1 AND ZONE(99, 90) = 2 AND ZONE(301, 91) = 2 THEN OK = OK + 1
+        IF ZONE(89, 90) = 0 AND ZONE(311, 90) = 0 AND ZONE(200, 49) = 0 AND ZONE(200, 201) = 0 AND ZONE(0, 0) = 0 THEN OK = OK + 1
+        IF ZONE(N, 410) = 5 AND ZONE(800, 500) = 5 AND ZONE(801, 500) = 0 AND ZONE(500, 501) = 0 THEN OK = OK + 1
+        ZONE 1 OFF : IF ZONE(200, 90) = 2 THEN OK = OK + 1
+        ZONE OFF : IF ZONE(200, 90) = 0 AND ZONE(N, 410) = 0 THEN OK = OK + 1
+        I = 200 : ZONE I, 0, 0, 500, 500 : ZONE I - 200, 0, 0, 500, 500 : IF ZONE(200, 90) = 0 THEN OK = OK + 1
+
+        VSYNC : VSYNC : IF NOT PRESSED(1, FIRE) THEN OK = OK + 1
+        POKE CIA1_DDR_B, 16 : POKE CIA1_PORT_B, 0 : VSYNC : VSYNC
+        IF PRESSED(1, FIRE) THEN OK = OK + 1
+        IF NOT PRESSED(1, FIRE) THEN OK = OK + 1
+        VSYNC : VSYNC : VSYNC : IF NOT PRESSED(1, FIRE) AND JOY(1, FIRE) THEN OK = OK + 1
+        IF NOT KEY("{space}") AND NOT KEY("{shift}") AND NOT KEY("R") THEN OK = OK + 1
+        POKE CIA1_DDR_B, 0 : VSYNC : VSYNC : IF NOT PRESSED(1, FIRE) THEN OK = OK + 1
+        POKE CIA1_DDR_B, 16 : VSYNC : VSYNC : POKE CIA1_DDR_B, 0 : IF PRESSED(1, FIRE) AND NOT PRESSED(1, UP) THEN OK = OK + 1
+        POKE CIA1_DDR_B, 16 : PAUSE 2 : POKE CIA1_DDR_B, 0 : PAUSE 5 : IF NOT PRESSED(1, FIRE) THEN OK = OK + 1
+
+        VSYNC : TI$ = "000000" : PAUSE 300 : T = TI : IF T > 290 AND T < 310 THEN OK = OK + 1
+        D = -5 : VSYNC : TI$ = "000000" : PAUSE 0 : PAUSE D : IF TI < 3 THEN OK = OK + 1
+        IF KEY("W") OR KEY("{up}") OR KEY("{f1}") OR KEY("{return}") THEN OK = 100 ELSE OK = OK + 1
+        done: GOTO done
+        """, Vice(), TestContext.Current.CancellationToken));
+
+    private static string Vice()
+    {
+        var vice = Environment.GetEnvironmentVariable("VICE_PATH");
+        Assert.SkipWhen(string.IsNullOrEmpty(vice), "Set VICE_PATH to run the VICE test.");
+        return vice!;
+    }
+
     /// <summary>Runs a program up to its line DONE, and gives what is in OK then.</summary>
     private async Task<int> CountInVice(string program, string vice, CancellationToken ct, OutputFormat format = OutputFormat.Prg, CartridgeType cartridge = CartridgeType.Normal8K)
     {

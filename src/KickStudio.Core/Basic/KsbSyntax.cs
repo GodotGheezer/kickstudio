@@ -195,6 +195,11 @@ internal sealed class KsbSource
 
     public List<KsbDefine> Functions { get; } = [];
 
+    public List<KsbSub> Subs { get; } = [];
+
+    /// <summary>True when the program makes zones. Otherwise ZONE is an array like any other.</summary>
+    public bool HasZones { get; set; }
+
     /// <summary>Every PART line, in order. Several can add to one part.</summary>
     public List<KsbPart> Parts { get; } = [];
 
