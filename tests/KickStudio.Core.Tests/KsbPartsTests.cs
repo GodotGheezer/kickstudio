@@ -645,7 +645,7 @@ public sealed class KsbPartsTests : IDisposable
         }
 
         File.WriteAllBytes(image, [.. crt]);
-    });
+    }, seconds: 240);   // a save waits for the beam, so 40 of them take minutes on a C64
 
     /// <summary>With sprites, music and raster lines, which all want the time that the KERNAL needs for the drive.</summary>
     [Theory]
@@ -721,7 +721,7 @@ public sealed class KsbPartsTests : IDisposable
         File.WriteAllBytes(image, disk);
     });
 
-    private async Task Debug(string program, OutputFormat format, IEnumerable<int> breakpoints, Func<DebugSession, Func<Task<PauseInfo>>, CancellationToken, Task> check, CartridgeType cartridge = CartridgeType.MagicDesk, Action<string>? prepare = null)
+    private async Task Debug(string program, OutputFormat format, IEnumerable<int> breakpoints, Func<DebugSession, Func<Task<PauseInfo>>, CancellationToken, Task> check, CartridgeType cartridge = CartridgeType.MagicDesk, Action<string>? prepare = null, int seconds = 60)
     {
         var jar = Environment.GetEnvironmentVariable("KICKASS_JAR");
         var vice = Environment.GetEnvironmentVariable("VICE_PATH");
@@ -748,7 +748,7 @@ public sealed class KsbPartsTests : IDisposable
             var pauses = System.Threading.Channels.Channel.CreateUnbounded<PauseInfo>();
             await using var session = await DebugSession.AttachAsync(port, _project.Language.LoadDebugInfo(_project), breakpoints.Select(b => new SourceLocation(_project.EntryPath, b)), process, cancellationToken: ct);
             session.Paused += p => pauses.Writer.TryWrite(p);
-            await check(session, () => pauses.Reader.ReadAsync(ct).AsTask().WaitAsync(TimeSpan.FromSeconds(60), ct), ct);
+            await check(session, () => pauses.Reader.ReadAsync(ct).AsTask().WaitAsync(TimeSpan.FromSeconds(seconds), ct), ct);
             await session.StopAsync();
         }
         finally

@@ -74,6 +74,7 @@ public sealed class KsbPicturesTests : IDisposable
         }
 
         sheet.Animations.Add(new SpriteAnimation { Name = "spin", Frames = [0, count - 1, 3] });
+        sheet.Animations.Add(new SpriteAnimation { Name = "all", Frames = [.. Enumerable.Range(0, count)] });
         sheet.Animations.Add(new SpriteAnimation { Name = "walk", Frames = [0, 1, 2], OfObjects = true });
         return sheet;
     }
@@ -189,6 +190,74 @@ public sealed class KsbPicturesTests : IDisposable
         done: GOTO done
         SHOW UP
         """, 7, cartridge, async session => await CheckSprites(session, SpriteSheet.Load(Asset("big.sprites.json")), [299, 294, 295, 296, 257], show switch { "SHOW HIGH" => 0xc000, "SHOW MID" => 0x4000, _ => 0 }));
+
+    /// <summary>
+    /// A bitmap at $e000 has its sprites below the I/O chips, which are off while one is copied. The KERNAL's interrupt then must not
+    /// write its $7f for the keyboard to the sprite at $dc00, and still has to count the time and read the keys.
+    /// </summary>
+    [Theory]
+    [InlineData(CartridgeType.MagicDesk, "")]
+    [InlineData(CartridgeType.EasyFlash, "")]
+    [InlineData(CartridgeType.MagicDesk, "MOUSE ON 2")]
+    public async Task TheKeyboardLeavesSpritesBelowItAlone(CartridgeType cartridge, string mouse) => await Debug($"""
+        STREAM BIG
+        DIM I AS WORD, J AS BYTE
+        {mouse}
+        SHOW HIGH
+        FOR I = 0 TO 34 : SPRITE I AND 7, BIG.ALL(I), 30 + I, 60 : NEXT
+        VSYNC
+        ASM
+                lda rt_frame
+                sta $a2
+        END ASM
+        FOR J = 1 TO 20 : FOR I = 40 TO 290 : SPRITE 3 + (I AND 3), BIG.ALL(I), 200, 100 : NEXT : NEXT
+        done: GOTO done
+        """, 12, cartridge, async session =>
+    {
+        var frame = (ushort)_project.Language.LoadDebugInfo(_project).Labels.First(l => l.Name == "rt_frame").Address;
+        var frames = (await session.ReadMemoryAsync(frame, frame, Ct))[0];
+        Assert.InRange((byte)(frames - (await session.ReadMemoryAsync(0xa2, 0xa2, Ct))[0]), 0, 1);
+        await session.WriteMemoryAsync(1, [0x34], Ct);
+        var pointers = (await session.ReadMemoryAsync(0xd3f8, 0xd3ff, Ct)).ToArray();
+        Assert.Equal(0xdc00, 0xc000 + (pointers[7] * 64));
+        var sheet = SpriteSheet.Load(Asset("big.sprites.json"));
+        foreach (var (i, image) in new[] { (7, 31), (0, 32), (1, 33), (2, 34) })
+        {
+            Assert.Equal(sheet.Sprites[image].Data, (await session.ReadMemoryAsync((ushort)(0xc000 + (pointers[i] * 64)), (ushort)(0xc000 + (pointers[i] * 64) + 62), Ct)).ToArray());
+        }
+    });
+
+    /// <summary>
+    /// While a flash chip takes a command, the VIC-II sees the cartridge at $3000 of its memory. That must not happen while the beam
+    /// is on the screen. Here are eight empty sprites in pairs, at $3000, which only touch when there is something else for a moment.
+    /// </summary>
+    [Fact]
+    public async Task SavingOnAnEasyFlashDoesNotShow() => await Debug("""
+        DIM I AS BYTE, A(200) AS BYTE, B(200) AS BYTE, TOUCHED AS BYTE
+        FOR I = 0 TO 199 : A(I) = I : B(I) = I : NEXT
+        FOR I = 0 TO 62 : POKE $3000 + I, 0 : NEXT
+        FOR I = 0 TO 7
+        POKE 2040 + I, 192 : POKE $D000 + I * 2, 100 : POKE $D001 + I * 2, 60 + (I AND 6) * 21
+        NEXT
+        POKE $D017, 255 : POKE $D01D, 255 : POKE $D015, 255
+        VSYNC : VSYNC : TOUCHED = PEEK($D01E)
+        SAVE GAME A()
+        TOUCHED = PEEK($D01E)
+        FOR I = 0 TO 199 : A(I) = 0 : NEXT
+        LOAD GAME A()
+        done: GOTO done
+        """, 13, CartridgeType.EasyFlash, async session =>
+    {
+        var labels = _project.Language.LoadDebugInfo(_project).Labels;
+        async Task<byte[]> Bytes(string name, int count)
+        {
+            var start = labels.First(l => l.Name == name).Address;
+            return (await session.ReadMemoryAsync((ushort)start, (ushort)(start + count - 1), Ct)).ToArray();
+        }
+
+        Assert.Equal([0], await Bytes("var_touched", 1));
+        Assert.Equal(await Bytes("var_b", 200), await Bytes("var_a", 200));
+    });
 
     [Theory]
     [InlineData("MID")]

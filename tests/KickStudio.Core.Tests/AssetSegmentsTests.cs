@@ -1,4 +1,5 @@
 using KickStudio.Core.Assets;
+using KickStudio.Core.Build;
 using KickStudio.Core.Projects;
 
 namespace KickStudio.Core.Tests;
@@ -80,6 +81,31 @@ public sealed class AssetSegmentsTests : IDisposable
         MapSkipsTheBitmap(".segment Title\n#import \"title.bitmap.asm\"\n#import \"one.song.asm\"\n.segment Game\n#import \"two.song.asm\"\n#import \"assets.asm\"");
         Assert.Contains(Skip, Generated("one.song.asm"));
         Assert.DoesNotContain(Skip, Generated("two.song.asm"));
+    }
+
+    /// <summary>A KickStudio BASIC program leaves out what it doesn't use, so a bitmap that only the project has takes no memory.</summary>
+    [Theory]
+    [InlineData("SHOW TITLE", "$870f", "$87e7")]
+    [InlineData("SHOW OTHER", "$87e7", "$870f")]
+    [InlineData("SHOW TITLE\nASM\n#import \"other.bitmap.asm\"\nEND ASM", "$87e7", "$9fff")]
+    public async Task ABasicProgramOnlySkipsTheBitmapsItHas(string program, string skipped, string ignored)
+    {
+        var dir = Path.Combine(_dir, "basic");
+        var project = KickProject.Create(dir, "basic", Languages.ProjectLanguage.KickStudioBasic);
+        new C64Bitmap { Address = "$6000" }.Save(Path.Combine(dir, "assets", "title.bitmap.json"));
+        new C64Bitmap { Address = "$a000" }.Save(Path.Combine(dir, "assets", "other.bitmap.json"));
+        new PetsciiScreen().Save(Path.Combine(dir, "assets", "menu.screen.json"));
+        File.WriteAllText(project.EntryPath, $"{program}\nSHOW MENU");
+        Assert.Empty((await new Basic.KsbBuilder(new AssetsOnly()).BuildAsync(project, cancellationToken: TestContext.Current.CancellationToken)).Diagnostics);
+        var screen = File.ReadAllText(Path.Combine(project.GeneratedDirectory, "menu.screen.asm"));
+        Assert.Equal((true, false), (screen.Contains(skipped, StringComparison.Ordinal), screen.Contains(ignored, StringComparison.Ordinal)));
+    }
+
+    /// <summary>Does what a build does with the assets, and leaves Kick Assembler out.</summary>
+    private sealed class AssetsOnly : IProjectBuilder
+    {
+        public Task<BuildResult> BuildAsync(KickProject project, BuildMode mode = BuildMode.Full, IReadOnlyDictionary<string, string>? replacements = null, Action<string>? onOutputLine = null, CancellationToken cancellationToken = default) =>
+            Task.FromResult(new BuildResult(true, 0, string.Empty, AssetPipeline.Run(project, replacements), null, TimeSpan.Zero));
     }
 
     [Fact]

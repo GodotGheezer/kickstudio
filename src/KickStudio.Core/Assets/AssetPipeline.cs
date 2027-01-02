@@ -62,6 +62,13 @@ public static class AssetPipeline
         }
 
         var segments = reserved.Count > 0 ? AssetSegments.Read(project, AssetsIncludes(project), replacements) : null;
+        if (project.IsConverted)
+        {
+            // KickStudio wrote this source, so a bitmap that it doesn't import isn't in the program. Its own layout doesn't count on
+            // assets that make room for one.
+            reserved.RemoveAll(r => !segments!.Imports(r.Include));
+        }
+
         try
         {
             return Export(project, write, include => AssetNames.SetReserved(reserved

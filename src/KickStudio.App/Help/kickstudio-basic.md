@@ -193,7 +193,7 @@ next_level:
 
 - **Save when something is worth saving**, such as at the end of a level or when the player asks for it, and never in every frame. Flash memory wears out: each of its 64 KB blocks can be erased at least 100,000 times.
 - KickStudio makes that last. A save goes behind the one before, in turns in two blocks, and a block is only erased when it is full. With up to 58 bytes that is after 1,024 saves, and with 4,000 bytes after 16. Even with 4,000 bytes and a save every minute, it takes years of play without a break.
-- A save takes a moment, and longer with more bytes. When a block is erased, everything stands still for about a second, also music and sprites. Save while nothing moves.
+- A save takes a moment, and longer with more bytes: about half a second with 200 bytes, and five to eight seconds with 3,000. It only writes while the beam is outside the picture, because the VIC-II sees the cartridge instead of its memory for a moment with each byte. Without that, the picture would flicker. When a block is erased, everything stands still for about a second, also music and sprites. Save while nothing moves.
 - The save before stays until the new one is complete, so nothing is lost when the C64 is switched off in between.
 - The program and its parts have 896 KB of the cartridge's 1 MB. The rest is for the saves.
 - `SAVE GAME` takes almost 2 KB of memory for its code.
