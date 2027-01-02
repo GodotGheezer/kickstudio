@@ -212,6 +212,68 @@ public sealed class KsbPicturesTests : IDisposable
         Assert.Equal(before.ColorRam.Select((b, i) => (byte)(In(i) ? patch.ColorRam[i] : b)), colors.ToArray().Select(c => (byte)(c & 15)));
     });
 
+    /// <summary>A picture's colors can come with a part. Once another part is there, a patch must not write over that.</summary>
+    [Fact]
+    public async Task APatchLeavesTheNextPartAlone() => await Debug("""
+        PART ONE = HIGH
+        PART TWO = WORDS
+        SHOW HIGH
+        LOAD PART TWO
+        PATCH OTHER, 0, 0, 40, 25
+        done: GOTO done
+        SHOW WORDS
+        """, 6, CartridgeType.MagicDesk, async session =>
+    {
+        var words = PetsciiScreen.Load(Asset("words.screen.json"));
+        var start = _project.Language.LoadDebugInfo(_project).Labels.First(l => l.Name == "words_screen").Address;
+        Assert.Equal(words.Chars, (await session.ReadMemoryAsync((ushort)start, (ushort)(start + 999), Ct)).ToArray());
+        Assert.Equal(C64Bitmap.Load(Asset("other.bitmap.json")).ColorRam, (await session.ReadMemoryAsync(0xd800, 0xd800 + 999, Ct)).ToArray().Select(c => (byte)(c & 15)));
+    });
+
+    /// <summary>A picture that is always in memory keeps its patch when a part loads, wherever its colors are. A part can also have nothing but sprites.</summary>
+    [Theory]
+    [InlineData("WORDS", "SHOW WORDS")]
+    [InlineData("SMALL", "SPRITE 0, SMALL.S1, 1, 2")]
+    public async Task APatchStaysWhenAPartLoads(string asset, string use)
+    {
+        // Assets in a part make room for every bitmap of the project.
+        File.Delete(Asset("up.bitmap.json"));
+        await Debug($"""
+            PART ONE = {asset}
+            SHOW MID
+            LOAD PART ONE
+            PATCH OTHER, 0, 0, 40, 25
+            SHOW MID
+            done: GOTO done
+            {use}
+            """, 6, CartridgeType.MagicDesk, async session =>
+        {
+            var patch = C64Bitmap.Load(Asset("other.bitmap.json"));
+            Assert.Equal(patch.Screen, (await session.ReadMemoryAsync(0x4400, 0x4400 + 999, Ct)).ToArray());
+            Assert.Equal(patch.ColorRam, (await session.ReadMemoryAsync(0xd800, 0xd800 + 999, Ct)).ToArray().Select(c => (byte)(c & 15)));
+        });
+    }
+
+    /// <summary>The cartridge shows up at $8000, so nothing that is needed meanwhile can be there. Here the variables are.</summary>
+    [Theory]
+    [InlineData(CartridgeType.MagicDesk)]
+    [InlineData(CartridgeType.EasyFlash)]
+    public async Task SpritesComeFromTheCartridgeWithVariablesBelowIt(CartridgeType cartridge) => await Debug("""
+        STREAM BIG
+        DIM I AS BYTE, A$
+        A$ = "A" + STR$(I)
+        SHOW MID : SHOW HIGH
+        FOR I = 0 TO 31 : SPRITE 0, BIG.SPIN(I), 60, 60 : SPRITE 1, BIG.WALK(I AND 1), 90, 60 : SPRITE 4, BIG.S257, 180, 60 : VSYNC : NEXT
+        VSYNC : VSYNC
+        done: GOTO done
+        """, 7, cartridge, async session =>
+    {
+        var labels = _project.Language.LoadDebugInfo(_project).Labels;
+        Assert.InRange(labels.First(l => l.Name == "rt_view").Address, 0x8000, 0xbfff);
+        Assert.All(labels.Where(l => l.Name == "rt_cartridge"), l => Assert.InRange(l.Address, 0, 0x7fff));
+        await CheckSprites(session, SpriteSheet.Load(Asset("big.sprites.json")), [299, 294, 295, 296, 257], 0xc000);
+    });
+
     [Fact]
     public async Task TextScrollsBelowAPicture() => await Debug("""
         DIM I AS BYTE

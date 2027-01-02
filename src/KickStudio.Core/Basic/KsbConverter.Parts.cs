@@ -305,6 +305,7 @@ public sealed partial class KsbConverter
 
         _partFiles = new KsbParts(_parts.Select((p, i) => (p.Name.Name, (IReadOnlyList<KsbInclude>)p.Includes, _partCode.GetValueOrDefault(i))), Storage);
         _game.InterruptsCartridge |= _partFiles.CanInterruptCartridge;
+        _game.PartData = _partFiles.DataSize > 0;
         if (_partFiles.Files.Count > MostPartFiles)
         {
             _names.Error($"The parts are {_partFiles.Files.Count} files, and there can be {MostPartFiles}.", _parts[0].Name.Span);
