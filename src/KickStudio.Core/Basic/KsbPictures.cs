@@ -33,6 +33,10 @@ internal sealed class KsbPictures(KsbGame game)
             yield return ("rt_patch_width", 1);
             yield return ("rt_patch_rows", 1);
             yield return ("rt_patch_place", 2);
+            if (game.PartData)
+            {
+                yield return ("rt_picture_part", 1);    // the part that was in memory when SHOW took the colors
+            }
         }
     }
 
@@ -111,6 +115,7 @@ internal sealed class KsbPictures(KsbGame game)
                     dey
                     bpl !-
                     sta VIC_BORDER_COLOR
+            {(game.Patches && game.PartData ? "        lda rt_part\n        sta rt_picture_part" : "")}
             {(game.TextBelow ? TextMemory : "")}
                     lda rt_picture + 5
                     sta rt_bitmap
@@ -228,7 +233,7 @@ internal sealed class KsbPictures(KsbGame game)
 
         if (game.Patches)
         {
-            sb.AppendLine(Patch(high, low, alone, still, back));
+            sb.AppendLine(Patch(game.PartData, high, low, alone, still, back));
         }
 
         return sb.ToString();
@@ -595,7 +600,7 @@ internal sealed class KsbPictures(KsbGame game)
         return string.Join('\n', lines);
     }
 
-    private static string Patch(bool high, bool low, string alone, string still, string back) => $"""
+    private static string Patch(bool parts, bool high, bool low, string alone, string still, string back) => $"""
 
         // Copies the cells at A and Y to the bitmap on the screen. Its colors also change where SHOW takes them from, so that the
         // whole picture stays as it is now until it is loaded again.
@@ -656,7 +661,7 @@ internal sealed class KsbPictures(KsbGame game)
                 lda rt_picture + 7
                 adc rt_patch_place + 1
                 sta rt_a + 1
-                jsr !copy+
+                jsr !{(parts ? "kept" : "copy")}+
                 lda rt_patch_place
                 sta rt_a
                 jsr rt_picture_screen
@@ -683,7 +688,7 @@ internal sealed class KsbPictures(KsbGame game)
                 lda rt_a + 1
                 adc rt_patch_place + 1
                 sta rt_a + 1
-                jsr !copy+
+                jsr !{(parts ? "kept" : "copy")}+
                 lda rt_patch_place
                 sta rt_a
                 lda rt_patch_place + 1
@@ -718,6 +723,22 @@ internal sealed class KsbPictures(KsbGame game)
                 bcc !+
                 inc rt_ptr + 1
         !:      rts
+        {(parts ? """
+                !kept:  lda rt_a                // other code can be there now, when the colors came with a part
+                        cmp #<rt_part_data
+                        lda rt_a + 1
+                        sbc #>rt_part_data
+                        bcc !copy+
+                        lda rt_a                // colors behind that are always in memory
+                        cmp #<rt_part_data_end
+                        lda rt_a + 1
+                        sbc #>rt_part_data_end
+                        bcs !copy+
+                        lda rt_part
+                        cmp rt_picture_part
+                        beq !copy+
+                        rts
+                """ : "")}
         !copy:  ldy rt_patch_width
                 dey
         !:      lda (rt_ptr), y
