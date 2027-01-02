@@ -179,7 +179,9 @@ internal static class KsbLibrary
             // Makes the number in A and X, which can be below zero, the current one.
             rt_num_from_integer:
                     cpx #$80
-                    bcc rt_num_from_word
+                    bcs !near+
+                    jmp rt_num_from_word
+            !near:
                     jsr rt_negate
                     jsr rt_num_from_word
                     lda #$ff
@@ -833,7 +835,9 @@ internal static class KsbLibrary
             // The same, but nothing for a zero: no key is pressed.
             rt_text_key:
                     cmp #0
-                    bne rt_text_character
+                    beq !near+
+                    jmp rt_text_character
+            !near:
                     rts
             """),
         ("rt_text_left", ["rt_text_part"], """
@@ -1008,7 +1012,9 @@ internal static class KsbLibrary
                     cmp #<data_end
                     lda rt_data + 1
                     sbc #>data_end
-                    bcs rt_no_data
+                    bcc !near+
+                    jmp rt_no_data
+            !near:
                     lda rt_data
                     ldy rt_data + 1
                     jsr rt_num_load
@@ -1032,7 +1038,9 @@ internal static class KsbLibrary
                     cmp #<data_end
                     lda rt_data + 1
                     sbc #>data_end
-                    bcs rt_no_data
+                    bcc !near+
+                    jmp rt_no_data
+            !near:
                     ldy #0
                     lda (rt_data), y
                     sta rt_raw
@@ -1216,7 +1224,9 @@ internal static class KsbLibrary
             rt_channel_out:
                     tax
                     jsr KERNAL_CHKOUT
-                    bcs rt_file_error
+                    bcc !near+
+                    jmp rt_file_error
+            !near:
                     lda #1
                     sta rt_channel
                     rts
@@ -1226,7 +1236,9 @@ internal static class KsbLibrary
             rt_channel_in:
                     tax
                     jsr KERNAL_CHKIN
-                    bcs rt_file_error
+                    bcc !near+
+                    jmp rt_file_error
+            !near:
                     lda #$ff
                     sta rt_input_at
                     sta rt_input_file

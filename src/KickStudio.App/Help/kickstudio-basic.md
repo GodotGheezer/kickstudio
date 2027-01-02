@@ -153,7 +153,7 @@ To have a disk to write to, choose **D64** in **Build > Project Options**. A ful
 
 ## Cartridges
 
-Choose **CRT** in **Build > Project Options** and one of these types. The cartridge copies the program to memory when the C64 starts, so everything works as it does from a disk.
+Choose **CRT** in **Build > Project Options** and one of these types. The cartridge copies the program to memory when the C64 starts, so everything works as it does from a disk. That takes less than a second, even for a big program.
 
 | Type | Room |
 | --- | --- |

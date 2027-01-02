@@ -453,6 +453,49 @@ public sealed class KsbIntegrationTests : IDisposable
         Assert.Equal(copies > 1, result.MemoryBlocks.Any(b => b.Name == "Rest of the program" && b.Start == 0x8710));
     }
 
+    [Theory]
+    [InlineData("", true)]
+    [InlineData("ASM\n  nop\nEND ASM", false)]     // the size of macros in a block isn't known, so nothing from there on moves
+    public async Task ABigProgramFillsTheMemoryBelowTheAssets(string first, bool fills)
+    {
+        // All of it is in one loop, so it has to be taken apart inside that.
+        var (project, builder) = Create($$"""
+            DIM S AS BYTE, W AS WORD
+            {{first}}
+            SPRITE 0, SPRITES.SHIP_BODY, 100, 100
+            WHILE W < 1
+
+            """ + string.Concat(Enumerable.Repeat("FOR S = 1 TO 3 : IF W > S THEN W = W * S + 7 ELSE W = W + S\nNEXT\n", 150)) + "WEND");
+        ExampleProjectTests.Copy(Path.Combine(ExampleProjectTests.FindExample("alien-dodge"), "assets"), Path.Combine(_dir, "assets"));
+        var result = await builder.BuildAsync(project, cancellationToken: TestContext.Current.CancellationToken);
+        Assert.True(result.Success, string.Join('\n', result.Diagnostics) + result.Output);
+        Assert.Empty(result.Diagnostics);
+        var end = result.MemoryBlocks.Single(b => b.Name == "Program").End;
+        Assert.InRange(end, fills ? 0x1e00 : 0x0810, fills ? 0x1fff : 0x1dff);
+    }
+
+    /// <summary>Routines may be far from each other in memory, so none may branch to another or run on into the next.</summary>
+    [Fact]
+    public void EachRoutineCanBeAnywhere()
+    {
+        var runtime = new KsbRuntime();
+        foreach (var name in KsbRuntime.Names)
+        {
+            runtime.Use(name);
+        }
+
+        foreach (var routine in runtime.Source())
+        {
+            foreach (System.Text.RegularExpressions.Match branch in System.Text.RegularExpressions.Regex.Matches(routine, @"\bb(?:cc|cs|eq|ne|mi|pl|vc|vs)\s+([a-z_]\w*)"))
+            {
+                Assert.Contains(branch.Groups[1].Value + ":", routine, StringComparison.Ordinal);
+            }
+
+            var last = routine.Split('\n').Select(l => l.Split("//")[0].Trim()).Last(l => l.Length > 0 && l != "}" && !l.EndsWith(':'));
+            Assert.Matches(@"(^|\s)(rts|rti|jmp .+|\.byte .+|\.word .+|\.fill .+)$", last);
+        }
+    }
+
     [Fact]
     public async Task AsmBlocksImportFilesNextToTheProgram()
     {

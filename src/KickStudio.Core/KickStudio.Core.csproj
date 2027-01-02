@@ -2,6 +2,10 @@
   <PropertyGroup>
     <RootNamespace>KickStudio.Core</RootNamespace>
   </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="KickStudio.Core.Tests" />
+  </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Resources\KickStudioBuildServer.class" LogicalName="KickStudioBuildServer.class" />
     <None Include="Resources\KickStudioBuildServer.java" />

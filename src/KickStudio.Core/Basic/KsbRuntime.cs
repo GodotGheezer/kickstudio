@@ -154,8 +154,9 @@ internal sealed class KsbRuntime
                     stx rt_b + 1
             !:      jsr rt_div16
                     bit rt_sign
-                    bmi rt_negate
-                    rts
+                    bpl !+
+                    jmp rt_negate
+            !:      rts
             """),
         ["rt_negate"] = ([], """
             // Changes the sign of the number in A and X.
@@ -252,8 +253,9 @@ internal sealed class KsbRuntime
                     lda rt_t
                     sec
                     sbc rt_r
-                    bcs rt_right
-                    rts
+                    bcc !+
+                    jmp rt_right
+            !:      rts
             """),
         ["rt_comma"] = (["rt_right"], """
             // Moves the cursor to the next column that a comma in PRINT goes to.
@@ -277,18 +279,28 @@ internal sealed class KsbRuntime
             rt_clear:
                     sta rt_ptr
                     sty rt_ptr + 1
+                    sec                     // whole pages first, then the rest
+                    lda #<vars_end
+                    sbc rt_ptr
+                    sta rt_t
+                    lda #>vars_end
+                    sbc rt_ptr + 1
+                    tax
                     ldy #0
-            !loop:  lda rt_ptr
-                    cmp #<vars_end
-                    lda rt_ptr + 1
-                    sbc #>vars_end
-                    bcs !done+
                     tya
-                    sta (rt_ptr), y
-                    inc rt_ptr
-                    bne !loop-
+                    cpx #0
+                    beq !rest+
+            !page:  sta (rt_ptr), y
+                    iny
+                    bne !page-
                     inc rt_ptr + 1
-                    bne !loop-
+                    dex
+                    bne !page-
+            !rest:  cpy rt_t
+                    beq !done+
+                    sta (rt_ptr), y
+                    iny
+                    bne !rest-
             !done:  rts
             """),
         ["rt_read"] = ([], """
@@ -349,6 +361,9 @@ internal sealed class KsbRuntime
 
         return routine;
     }
+
+    /// <summary>The names of all routines there are.</summary>
+    public static IEnumerable<string> Names => Routines.Keys.Concat(KsbLibrary.Routines.Keys).Concat(KsbWrapCode.Routines.Keys);
 
     public bool Uses(string routine) => _used.Contains(routine);
 

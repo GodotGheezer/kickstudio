@@ -21,6 +21,7 @@ public sealed class KsbCommandsTests
     [Theory]
     [InlineData("SAY S, 5", "lda var_s|sta arg_say_who|lda #5|ldx #0|sta arg_say_n|stx arg_say_n + 1|jsr sub_say")]
     [InlineData("SAY(S, 5)", "lda var_s|sta arg_say_who|lda #5|ldx #0|sta arg_say_n|stx arg_say_n + 1|jsr sub_say")]
+    [InlineData("PRINT AT 5, 10;", "lda #5|sta rt_a|lda #10|sta rt_b|ldy rt_a|ldx rt_b|clc|jsr KERNAL_PLOT")]
     [InlineData("CHARSET FONT", "jsr font_font")]
     [InlineData("CHARSET OFF", "jsr font_off")]
     [InlineData("PAUSE 300", "lda #44|ldx #1|jsr rt_pause")]
