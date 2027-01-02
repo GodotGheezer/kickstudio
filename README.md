@@ -6,14 +6,14 @@ KickStudio keeps a game's code and all of its assets in one project folder. One 
 
 ## Status
 
-Phases 1 to 4 (the code loop, the debugger, the graphics editors, and sound and music) are done. The current version is 1.1.0. Each feature has a page in the built-in help (F1), which also reads on GitHub:
+Phases 1 to 4 (the code loop, the debugger, the graphics editors, and sound and music) are done. The current version is 1.2.0. Each feature has a page in the built-in help (F1), which also reads on GitHub:
 
 | Feature | What you get | Help |
 | --- | --- | --- |
 | Projects and building | A project folder with a `kickstudio.json` manifest and Debug/Release profiles. Fast builds in a warm Kick Assembler JVM, to a PRG, a D64 disk image or a CRT cartridge (each profile can have its own), with the C64 model, SID chip and REU chosen per project | [Projects](src/KickStudio.App/Help/projects.md) |
 | Code editor | Kick Assembler 5.x highlighting and completion, including the names your assets generate, and error checking while you type | [Code editor](src/KickStudio.App/Help/code-editor.md) |
 | BASIC V2 | `.bas` programs, tokenized for the C64's own BASIC, with error checking while you type | [BASIC V2](src/KickStudio.App/Help/basic-v2.md) |
-| KickStudio BASIC | `.ksb` programs: BASIC with fast number types, labels, blocks, several source files and assembly code inside, maps that scroll in all directions and change while the game runs, up to 24 sprites, subroutines that run at a raster line, parts with code and assets that load from disk or cartridge while the game runs, saved games on a disk or an EasyFlash, converted to Kick Assembler source and debugged by BASIC line | [KickStudio BASIC](src/KickStudio.App/Help/kickstudio-basic.md) |
+| KickStudio BASIC | `.ksb` programs: BASIC with fast number types, labels, blocks, several source files and assembly code inside, maps that scroll in all directions and change while the game runs, up to 24 sprites, also in front of bitmaps, pictures with text below them, commands of your own, a mouse, subroutines that run at a raster line, parts with code and assets that load from disk or cartridge while the game runs, saved games on a disk or an EasyFlash, converted to Kick Assembler source and debugged by BASIC line | [KickStudio BASIC](src/KickStudio.App/Help/kickstudio-basic.md) |
 | Debugger | Run in VICE (F5) with breakpoints, `.break` and `.watch`, stepping, registers, a memory viewer and a memory map | [Debugging](src/KickStudio.App/Help/debugging.md) |
 | Sprites | Hires and multicolor sprites, animations, big and layered objects, PNG import, and a multiplexer for 24 sprites | [Sprites](src/KickStudio.App/Help/sprites.md) |
 | Charsets | Hires, multicolor and ECM charsets, with ROM font, `.bin` and PNG import | [Charsets](src/KickStudio.App/Help/charsets.md) |
