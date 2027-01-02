@@ -30,8 +30,10 @@ public sealed record KsbInclude(string Label, string File, int VideoSize, IReadO
     /// <summary>The lines that put it into memory.</summary>
     public string Import => Source ?? $"#import \"{File}\"";
 
-    /// <summary>True for one with an address of its own that isn't a bitmap.</summary>
-    public bool IsFixed { get; init; }
+    /// <summary>The address of its own, for one that has one and isn't a bitmap.</summary>
+    public int? Address { get; init; }
+
+    public bool IsFixed => Address is not null;
 }
 
 /// <param name="Box">Left, top, width and height of what is drawn in it.</param>
@@ -190,7 +192,7 @@ public sealed class KsbAssets
                 Size = size,
                 IsCharset = extension == CharSet.Extension,
                 HasSharedColors = sharedColors,
-                IsFixed = AssetNames.TryParseAddress(address, out _),
+                Address = AssetNames.TryParseAddress(address, out var fixedAddress) ? fixedAddress : null,
             };
             _includes.Add(include);
             return include;
@@ -345,7 +347,7 @@ public sealed class KsbAssets
             {
                 Size = song.Bytes.Length,
                 IsSong = true,
-                IsFixed = song.Address is not null,
+                Address = song.Address,
             };
             _includes.Add(include);
             _songs[song.Id.ToUpperInvariant()] = include;
@@ -382,7 +384,7 @@ public sealed class KsbAssets
             Sound = new KsbInclude("sound", SoundExporter.FileName, 0, [])
             {
                 Size = KsbCode.SizeOf(songs.Count > 1 ? SoundExporter.ToSharedAssembly([.. songs.Values], banks, "x") : SoundExporter.ToAssembly(SoundTables.Compile(onlySong, banks), "x")),
-                IsFixed = AssetNames.TryParseAddress(onlySong?.Address, out _),
+                Address = AssetNames.TryParseAddress(onlySong?.Address, out var fixedAddress) ? fixedAddress : null,
             };
             _includes.Add(Sound);
         }

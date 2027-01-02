@@ -102,6 +102,7 @@ public sealed partial class KsbConverter
         {
             _code.SourceLine = function.Source.Span.Line;
             _generator.KeepTemporaries();
+            _code.BeginStatement();
             _code.Text(string.Empty);
             _code.Label(function.Label);
             _generator.Load(function.Body!);
@@ -266,33 +267,46 @@ public sealed partial class KsbConverter
         program.Label("program");
         program.Append(_code);
 
-        var support = new KsbCode();
-        support.Text(string.Empty);
-        support.Source(_game.Routines());
+        // Each of these can be anywhere in memory. The show and draw macros only show as a call in the code, so their size is added.
+        var routines = new List<(KsbCode Code, int Size)>();
+        void AddRoutine(string source, int more = 0) => Add(code => code.Source("\n" + source), more);
+        void Add(Action<KsbCode> write, int more = 0)
+        {
+            var piece = new KsbCode();
+            write(piece);
+            if (piece.EstimatedSize + more > 0)
+            {
+                routines.Add((piece, piece.EstimatedSize + more));
+            }
+        }
+
+        var game = _game.Routines();
+        AddRoutine(game, KsbPictures.MostAlignment(game));
         if (_runtime.Uses(KsbDrive.Ready))
         {
-            support.Source(KsbDrive.Calm(_game.HasLines));
+            AddRoutine(KsbDrive.Calm(_game.HasLines));
         }
 
-        WriteData(support);
-        foreach (var part in _drawings.Values.Select(d => d()).Concat(_runtime.Source().Select(r => r.Replace("KERNAL_CHROUT", Chrout, StringComparison.Ordinal))))
+        Add(WriteData);
+        foreach (var (name, drawing) in _drawings)
         {
-            support.Text(string.Empty);
-            support.Source(part);
+            AddRoutine(drawing().Replace("KERNAL_CHROUT", Chrout, StringComparison.Ordinal), _macroSizes.GetValueOrDefault(name));
         }
 
-        var constants = _generator.Constants().ToList();
-        if (_texts.Any(t => t.Part == InMemory) || _zones.Count > 0 || _tables.Count > 0 || constants.Count > 0)
+        foreach (var routine in _runtime.Source())
         {
-            support.Text(string.Empty);
+            AddRoutine(routine.Replace("KERNAL_CHROUT", Chrout, StringComparison.Ordinal));
         }
 
-        WriteTexts(support, InMemory);
+        WriteTexts(write => Add(write), InMemory);
+        foreach (var constant in _generator.Constants())
+        {
+            Add(code => code.Source(constant));
+        }
 
-        constants.ForEach(support.Source);
         foreach (var (label, bytes) in _tables)
         {
-            support.Source($"{label}: .byte {string.Join(", ", bytes.Select(b => b.ToString(CultureInfo.InvariantCulture)))}");
+            Add(code => code.Source($"{label}: .byte {string.Join(", ", bytes.Select(b => b.ToString(CultureInfo.InvariantCulture)))}"));
         }
 
         var output = new KsbCode();
@@ -313,32 +327,40 @@ public sealed partial class KsbConverter
             output.Text($".const TEXT_END = {KsbGenerator.Hex(EndOfMemory)}");
         }
 
+        if (_data.Count > 0 && _dataKind == KsbKind.Whole)
+        {
+            output.Text($".const DATA_ITEM_SIZE = {(DataIsBytes ? 1 : 2)}");
+        }
+
         output.Text(string.Empty);
         output.Text("BasicUpstart2(start)");
-        // The show and draw macros only show as a call in the code, so their size is added.
-        new KsbLayout(always, _partFiles, start, (program, program.EstimatedSize), (support, support.EstimatedSize + _macroSizes.Values.Sum()), Variables(), _game.Images ? _game.Slots : null, _runtime.HasText, _game.Scroll).Write(output);
+        new KsbLayout(always, _partFiles, start, program, routines, Variables(), _game.Images ? _game.Slots : null, _runtime.HasText, _game.Scroll).Write(output);
         var converted = output.ToOutput();
         return converted with { Lines = [.. converted.Lines.Select(_text.Place)], Files = _text.Paths, SavesGames = _hasSaveGame && SavesToFlash, Streams = [.. _streams.Keys.Select(i => Path.ChangeExtension(i.File, ".bin"))], Parts = _partFiles.Files, PartNames = [.. _parts.Select(p => p.Name.Name)] };
     }
 
-    private void WriteTexts(KsbCode code, int part)
+    /// <summary>Writes texts and tables. Each goes to <paramref name="add"/> on its own, as they don't have to stay together.</summary>
+    private void WriteTexts(Action<Action<KsbCode>> add, int part)
     {
         foreach (var (bytes, label, _) in _texts.Where(t => t.Part == part))
         {
-            code.Label(label);
-            code.Source("        .byte " + string.Join(", ", bytes.Append((byte)0).Select(b => string.Create(CultureInfo.InvariantCulture, $"${b:x2}"))));
+            add(code =>
+            {
+                code.Label(label);
+                code.Source("        .byte " + string.Join(", ", bytes.Append((byte)0).Select(b => string.Create(CultureInfo.InvariantCulture, $"${b:x2}"))));
+            });
         }
 
-        WritePictureData(code, part);
+        WritePictureData(add, part);
 
         foreach (var (label, source, _) in _zones.Where(z => z.Part == part))
         {
-            code.Source($"{label}: .byte {source}");
+            add(code => code.Source($"{label}: .byte {source}"));
         }
 
         if (part != InMemory)
         {
-            _generator.TextConstants(part).ToList().ForEach(code.Source);
+            add(code => _generator.TextConstants(part).ToList().ForEach(code.Source));
         }
     }
 
@@ -488,6 +510,9 @@ public sealed partial class KsbConverter
 
     private void Restore(string label) => _code.Add($"lda #<{label}", "sta rt_data", $"lda #>{label}", "sta rt_data + 1");
 
+    /// <summary>True when each item of DATA takes one byte, because the program only has small numbers.</summary>
+    private bool DataIsBytes => _dataKind == KsbKind.Whole && _data.All(d => d.FitsByte);
+
     private void WriteData(KsbCode code)
     {
         if (_data.Count == 0)
@@ -495,15 +520,9 @@ public sealed partial class KsbConverter
             return;
         }
 
-        // The numbers of a program that only has bytes take one byte each.
-        var bytes = _dataKind == KsbKind.Whole && _data.All(d => d.FitsByte);
+        var bytes = DataIsBytes;
         var wanted = _restores.Where(r => _dataLabels.ContainsKey(r.Name)).ToLookup(r => _dataLabels[r.Name], r => r.Name);
         code.Text(string.Empty);
-        if (_dataKind == KsbKind.Whole)
-        {
-            code.Text($".const DATA_ITEM_SIZE = {(bytes ? 1 : 2)}");
-        }
-
         code.Label("data_start");
         var row = new List<int>();
         for (var i = 0; i < _data.Count; i++)
@@ -636,6 +655,7 @@ public sealed partial class KsbConverter
     {
         foreach (var statement in statements)
         {
+            _code.BeginStatement();
             Begin(statement.Span.Line);
             Write(statement);
         }

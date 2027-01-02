@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 
 namespace KickStudio.Core.Basic;
 
@@ -20,7 +21,12 @@ internal sealed class KsbCode
         ["bpl"] = "bmi",
     };
 
+    private static readonly Regex AsmBranch = new(@"^\s*(?:\w+:)?\s*b(?:cc|cs|eq|ne|mi|pl|vc|vs)\s+([a-z_]\w*)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
     private readonly List<Line> _lines = [];
+
+    // True when the next line is the first of a statement.
+    private bool _startsStatement;
 
     /// <summary>The .ksb line that code added now belongs to, or 0 for none.</summary>
     public int SourceLine { get; set; }
@@ -30,40 +36,46 @@ internal sealed class KsbCode
     {
         foreach (var instruction in instructions)
         {
-            _lines.Add(new Line("        " + instruction, SourceLine, SizeOf(instruction)));
+            Append(new Line("        " + instruction, SourceLine, SizeOf(instruction)));
         }
     }
 
-    public void Label(string name) => _lines.Add(new Line(name + ":", SourceLine, 0) { Label = name });
+    public void Label(string name) => Append(new Line(name + ":", SourceLine, 0) { Label = name });
 
     /// <summary>Jumps to a label when a condition holds, however far away it is.</summary>
     /// <param name="instruction">A branch instruction, such as "bne".</param>
     /// <param name="label">Where to go.</param>
-    public void Branch(string instruction, string label) => _lines.Add(new Line(instruction, SourceLine, 5) { BranchTo = label });
+    public void Branch(string instruction, string label) => Append(new Line(instruction, SourceLine, 5) { BranchTo = label });
 
     /// <summary>A line that makes no code, such as a comment.</summary>
-    public void Text(string text) => _lines.Add(new Line(text, 0, 0));
+    public void Text(string text) => Append(new Line(text, 0, 0));
 
     /// <summary>A line of the user's own assembly code.</summary>
-    public void PassThrough(string text, int sourceLine) => _lines.Add(new Line(text, sourceLine, UnknownSize) { IsPassedThrough = true });
+    public void PassThrough(string text, int sourceLine) => Append(new Line(text, sourceLine, UnknownSize) { IsPassedThrough = true });
 
     /// <summary>Text that already is Kick Assembler source, such as a routine of the runtime.</summary>
     public void Source(string text)
     {
         foreach (var line in text.ReplaceLineEndings("\n").TrimEnd('\n').Split('\n'))
         {
-            _lines.Add(new Line(line, 0, SizeOf(line)));
+            Append(new Line(line, 0, SizeOf(line)));
         }
     }
 
     /// <summary>Notes that what follows is somewhere else in memory, too far away for a branch.</summary>
-    public void Gap() => _lines.Add(new Line(string.Empty, 0, UnknownSize) { IsGap = true });
+    public void Gap() => Append(new Line(string.Empty, 0, UnknownSize) { IsGap = true });
 
     /// <summary>Where the next line goes, for <see cref="Cut"/>.</summary>
     public int Position => _lines.Count;
 
     /// <summary>The lines between two positions, and whether each is from an ASM block.</summary>
     public IEnumerable<(string Text, bool IsPassedThrough)> Between(int from, int to) => _lines[from..to].Select(l => (l.Text, l.IsPassedThrough));
+
+    private void Append(Line line)
+    {
+        _lines.Add(_startsStatement ? line with { StartsStatement = true } : line);
+        _startsStatement = false;
+    }
 
     /// <summary>Takes out everything from a position on.</summary>
     public KsbCode Cut(int position)
@@ -72,6 +84,50 @@ internal sealed class KsbCode
         piece._lines.AddRange(_lines[position..]);
         _lines.RemoveRange(position, _lines.Count - position);
         return piece;
+    }
+
+    /// <summary>Notes that a statement begins here. The code can be taken apart between two statements.</summary>
+    public void BeginStatement() => _startsStatement = true;
+
+    /// <summary>
+    /// Takes off as many statements from the beginning as fit in some bytes, and adds a jump to the rest. Lines from an ASM
+    /// block stay in the rest, because the size of macros isn't known and their branches may be to what is before them.
+    /// </summary>
+    /// <param name="room">The most bytes, with the jump.</param>
+    /// <param name="rest">The label that the rest gets.</param>
+    /// <returns>The beginning, or null when not even one statement fits.</returns>
+    public KsbCode? TakeBeginning(int room, string rest)
+    {
+        const int Jump = 3;
+        var size = Jump;
+        var end = 0;
+        var near = _lines.Where(l => l.IsPassedThrough).Select(l => AsmBranch.Match(l.Text)).Where(m => m.Success).Select(m => m.Groups[1].Value).ToHashSet(StringComparer.Ordinal);
+        for (var i = 0; i < _lines.Count; i++)
+        {
+            var line = _lines[i];
+            if (line.StartsStatement && size > Jump)
+            {
+                end = i;
+            }
+
+            size += line.Size;
+            if (line.IsPassedThrough || size > room || (line.Label is { } label && near.Contains(label)))
+            {
+                break;
+            }
+        }
+
+        if (end == 0)
+        {
+            return null;
+        }
+
+        var beginning = new KsbCode();
+        beginning._lines.AddRange(_lines[..end]);
+        beginning.Add($"jmp {rest}");
+        _lines.RemoveRange(0, end);
+        _lines.Insert(0, new Line(rest + ":", 0, 0) { Label = rest });
+        return beginning;
     }
 
     /// <summary>Adds everything another piece has.</summary>
@@ -183,6 +239,8 @@ internal sealed class KsbCode
         public bool IsPassedThrough { get; init; }
 
         public bool IsGap { get; init; }
+
+        public bool StartsStatement { get; init; }
     }
 }
 

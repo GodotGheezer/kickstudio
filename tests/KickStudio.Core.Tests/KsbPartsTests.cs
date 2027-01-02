@@ -154,16 +154,18 @@ public sealed class KsbPartsTests : IDisposable
     {
         var rom = KsbCartridge.ToRom(CartridgeType.EasyFlash, [1, 8, .. Enumerable.Repeat((byte)9, 0x5000)], [[0x00, 0x20, 1, 2, 3], [0x34, 0x60, .. Enumerable.Repeat((byte)7, 0x4234)]]);
 
-        // The start and the end of the program, which the loader compares with.
-        Assert.Equal([0x1e, 0xff, 0x00, 0xff, 0x1e, 0xff], rom[0x3ffa..0x4000]);
-        Assert.Equal((0x01, 0x58), (rom[0x3fa3], rom[0x3fa9]));
-        Assert.All(rom[0x4000..0x9000], b => Assert.Equal(9, b));
+        // Where the processor starts, and the end of the program. Its first byte goes to $0801, and the loader copies whole pages.
+        Assert.Equal([0x44, 0xff, 0x00, 0xff, 0x44, 0xff], rom[0x3ffa..0x4000]);
+        Assert.Equal(0x40, rom[0x3f44]);
+        Assert.Equal((0x51, 0x01, 0x58), (rom[0x3f90], rom[0x3fcc], rom[0x3fd0]));
+        Assert.Equal(0, rom[0x4000]);
+        Assert.All(rom[0x4001..0x9001], b => Assert.Equal(9, b));
 
         // Bank, page, address and length of each part's file.
-        Assert.Equal([2, 0x90, 0x00, 0x20, 3, 0, 2, 0x91, 0x34, 0x60, 0x34, 0x42], rom[..12]);
-        Assert.Equal([1, 2, 3, 0], rom[0x9000..0x9004]);
-        Assert.Equal(7, rom[0x9100]);
-        Assert.Equal(0x9100 + 0x4234, rom.Length);
+        Assert.Equal([2, 0x91, 0x00, 0x20, 3, 0, 2, 0x92, 0x34, 0x60, 0x34, 0x42], rom[..12]);
+        Assert.Equal([1, 2, 3, 0], rom[0x9100..0x9104]);
+        Assert.Equal(7, rom[0x9200]);
+        Assert.Equal(0x9200 + 0x4234, rom.Length);
     }
 
     [Theory]

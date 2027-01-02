@@ -285,7 +285,7 @@ public sealed partial class KsbConverter
 
         foreach (var (index, code) in _partCode)
         {
-            WriteTexts(code, index);
+            WriteTexts(write => write(code), index);
         }
 
         var always = used.Where(i => !_parts.Any(p => p.Includes.Contains(i))).ToList();

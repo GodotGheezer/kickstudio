@@ -8,6 +8,9 @@ namespace KickStudio.Core.Basic;
 /// <param name="game">The game commands in use.</param>
 internal sealed class KsbPictures(KsbGame game)
 {
+    /// <summary>The most bytes that the alignment in some routines leaves empty, which the size of their code doesn't have.</summary>
+    public static int MostAlignment(string source) => (source.Split(".align $100").Length - 1) * 0xff;
+
     /// <summary>The variables. The first eight are in the order of <see cref="Describe"/>.</summary>
     public IEnumerable<(string Name, int Size)> Variables()
     {

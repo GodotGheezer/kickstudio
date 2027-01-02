@@ -285,6 +285,8 @@ PRINT "NO NEW LINE";
 
 Puts the cursor at a place first. The column goes from 0 to 39 and the row from 0 to 24. End with a semicolon when you print in the last row, or the screen moves up.
 
+With nothing behind the semicolon, `PRINT AT 5, 10;` only moves the cursor there. The next `PRINT` or `INPUT` goes on from that place.
+
 ### PRINT WRAP
 
 `PRINT WRAP column, row, width [, CENTER]; item [; item ...]`
