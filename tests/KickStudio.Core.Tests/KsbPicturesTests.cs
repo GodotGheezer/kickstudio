@@ -227,6 +227,38 @@ public sealed class KsbPicturesTests : IDisposable
         }
     });
 
+    /// <summary>
+    /// While a flash chip takes a command, the VIC-II sees the cartridge at $3000 of its memory. That must not happen while the beam
+    /// is on the screen. Here are eight empty sprites in pairs, at $3000, which only touch when there is something else for a moment.
+    /// </summary>
+    [Fact]
+    public async Task SavingOnAnEasyFlashDoesNotShow() => await Debug("""
+        DIM I AS BYTE, A(200) AS BYTE, B(200) AS BYTE, TOUCHED AS BYTE
+        FOR I = 0 TO 199 : A(I) = I : B(I) = I : NEXT
+        FOR I = 0 TO 62 : POKE $3000 + I, 0 : NEXT
+        FOR I = 0 TO 7
+        POKE 2040 + I, 192 : POKE $D000 + I * 2, 100 : POKE $D001 + I * 2, 60 + (I AND 6) * 21
+        NEXT
+        POKE $D017, 255 : POKE $D01D, 255 : POKE $D015, 255
+        VSYNC : VSYNC : TOUCHED = PEEK($D01E)
+        SAVE GAME A()
+        TOUCHED = PEEK($D01E)
+        FOR I = 0 TO 199 : A(I) = 0 : NEXT
+        LOAD GAME A()
+        done: GOTO done
+        """, 13, CartridgeType.EasyFlash, async session =>
+    {
+        var labels = _project.Language.LoadDebugInfo(_project).Labels;
+        async Task<byte[]> Bytes(string name, int count)
+        {
+            var start = labels.First(l => l.Name == name).Address;
+            return (await session.ReadMemoryAsync((ushort)start, (ushort)(start + count - 1), Ct)).ToArray();
+        }
+
+        Assert.Equal([0], await Bytes("var_touched", 1));
+        Assert.Equal(await Bytes("var_b", 200), await Bytes("var_a", 200));
+    });
+
     [Theory]
     [InlineData("MID")]
     [InlineData("HIGH")]

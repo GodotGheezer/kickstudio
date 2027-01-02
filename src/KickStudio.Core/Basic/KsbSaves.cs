@@ -313,7 +313,16 @@ internal sealed partial class KsbSaves(IReadOnlyList<KsbVariable> items, string 
                 sta rt_game_driver + $200, y
                 iny
                 bne !-
-                jsr rt_game_driver + 20
+                lda #8                  // wait for the beam, and how long
+                sta rt_game_patience
+                lda #0                  // the first call takes longer, about 60 lines, so it has to begin right below the screen
+                sta rt_game_ready
+                lda #<(rt_game_driver + 20)
+                ldx #>(rt_game_driver + 20)
+                jsr rt_game_drive
+                lda #8
+                sta rt_game_patience
+                sta rt_game_ready
                 bcs !failed+
                 jsr rt_game_find
                 bcs !new+
@@ -340,8 +349,11 @@ internal sealed partial class KsbSaves(IReadOnlyList<KsbVariable> items, string 
                 bcc !write+
                 jsr rt_game_first_slot
                 lda #SAVE_BANK
+                sta rt_game_byte
                 ldy rt_game_side
-                jsr $df83               // erase it
+                lda #$83                // erase it
+                ldx #$df
+                jsr rt_game_drive
                 bcc !write+
         !failed:
                 lda #128
@@ -409,12 +421,12 @@ internal sealed partial class KsbSaves(IReadOnlyList<KsbVariable> items, string 
         !:      sta rt_from + 1
                 rts
         rt_game_put:
-                pha
+                sta rt_game_byte
                 jsr rt_game_sum
-                pla
-                ldx rt_from
                 ldy rt_from + 1
-                jsr $df80               // write a byte
+                lda #$80                // write a byte
+                ldx #$df
+                jsr rt_game_drive
                 inc rt_from
                 bne !+
                 inc rt_from + 1
@@ -474,6 +486,50 @@ internal sealed partial class KsbSaves(IReadOnlyList<KsbVariable> items, string 
         !:      rts
         !next:  jsr rt_game_next_slot
                 jmp rt_game_free
+
+        // Calls the driver at A and X: for rt_game_byte, and what rt_from and Y say about its place. To talk to a chip, the driver
+        // takes the C64's memory from $1000 on away, and the VIC-II sees the cartridge at $3000 of its 16 KB. So this waits until
+        // the beam is between the last line of the screen and the first. When interrupts take all of that time in every
+        // frame, it stops waiting after a few frames, for all of the save. The interrupt can't come between the look at the beam and the driver.
+        rt_game_drive:
+                sta !call+ + 1
+                stx !call+ + 2
+                sty !place+ + 1
+                ldx #0
+        !loop:  php
+                sei
+                lda rt_game_patience
+                beq !go+
+                lda VIC_RASTER
+                cmp #$fb
+                bcs !now+
+                ldy rt_game_ready
+                beq !later+
+                cmp #$28
+                bcc !now+
+                lda VIC_CONTROL1        // line 256 or later
+                bmi !now+
+        !later: plp
+                inx
+                bne !loop-
+                dec rt_game_patience
+                jmp !loop-
+        !now:   lda #8
+                sta rt_game_patience
+        !go:    lda rt_game_byte
+                ldx rt_from
+        !place: ldy #0
+        !call:  jsr $ffff
+                bcs !+
+                plp
+                clc
+                rts
+        !:      plp
+                sec
+                rts
+        rt_game_byte: .byte 0
+        rt_game_patience: .byte 0
+        rt_game_ready: .byte 0
 
         // The driver runs here, from the start of a page.
         rt_game_driver_space:
