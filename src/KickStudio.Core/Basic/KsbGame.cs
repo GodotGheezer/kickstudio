@@ -252,6 +252,7 @@ internal sealed class KsbGame
                         sta CPU_PORT
                 {(InterruptsCartridge ? CartridgeOff : "")}
                         jsr rt_frame_interrupt
+                {(Banks.Contains(0xc000) ? KernalWithChips : "")}
                 {(InterruptsCartridge ? CartridgeBack : "        pla\n        sta CPU_PORT")}
                 {(MouseInPort2 ? KsbMouseCode.SelectPort2 : "")}
                         jmp KERNAL_IRQ
@@ -271,6 +272,31 @@ internal sealed class KsbGame
 
         return Clean(sb);
     }
+
+    // Below the I/O chips is memory for a bitmap at $e000, and they are off while something is copied there. The KERNAL's interrupt
+    // would write to that memory when it reads the keyboard, so then it runs with the chips on, and returns to
+    // rt_interrupt_back as if that had been interrupted. CPU_PORT only goes back to what it was after that.
+    private string KernalWithChips => $"""
+                tsx
+                lda $0101, x            // CPU_PORT
+                and #4
+                bne !on+
+        {(MouseInPort2 ? "        lda #$7f                // the KERNAL looks for the STOP key in this column\n        sta CIA1_PORT_A" : "")}
+                lda #>rt_interrupt_back
+                pha
+                lda #<rt_interrupt_back
+                pha
+                php
+                pha                     // for A, X and Y
+                pha
+                pha
+                jmp KERNAL_IRQ
+        rt_interrupt_back:
+        {(MouseInPort2 ? "        lda rt_mouse_port\n        cmp #2\n        bne !+\n        lda #$bf\n        sta CIA1_PORT_A\n!:" : "")}
+        {(InterruptsCartridge ? CartridgeBack : "        pla\n        sta CPU_PORT")}
+                jmp KERNAL_IRQ_EXIT
+        !on:
+        """;
 
     // An interrupt can come while a part loads from an EasyFlash, and another one while that runs. Each puts back what it found.
     // While it changes the cartridge, its registers have to be there, which isn't so for all that CPU_PORT can be.

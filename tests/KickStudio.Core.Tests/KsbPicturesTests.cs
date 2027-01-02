@@ -74,6 +74,7 @@ public sealed class KsbPicturesTests : IDisposable
         }
 
         sheet.Animations.Add(new SpriteAnimation { Name = "spin", Frames = [0, count - 1, 3] });
+        sheet.Animations.Add(new SpriteAnimation { Name = "all", Frames = [.. Enumerable.Range(0, count)] });
         sheet.Animations.Add(new SpriteAnimation { Name = "walk", Frames = [0, 1, 2], OfObjects = true });
         return sheet;
     }
@@ -189,6 +190,42 @@ public sealed class KsbPicturesTests : IDisposable
         done: GOTO done
         SHOW UP
         """, 7, cartridge, async session => await CheckSprites(session, SpriteSheet.Load(Asset("big.sprites.json")), [299, 294, 295, 296, 257], show switch { "SHOW HIGH" => 0xc000, "SHOW MID" => 0x4000, _ => 0 }));
+
+    /// <summary>
+    /// A bitmap at $e000 has its sprites below the I/O chips, which are off while one is copied. The KERNAL's interrupt then must not
+    /// write its $7f for the keyboard to the sprite at $dc00, and still has to count the time and read the keys.
+    /// </summary>
+    [Theory]
+    [InlineData(CartridgeType.MagicDesk, "")]
+    [InlineData(CartridgeType.EasyFlash, "")]
+    [InlineData(CartridgeType.MagicDesk, "MOUSE ON 2")]
+    public async Task TheKeyboardLeavesSpritesBelowItAlone(CartridgeType cartridge, string mouse) => await Debug($"""
+        STREAM BIG
+        DIM I AS WORD, J AS BYTE
+        {mouse}
+        SHOW HIGH
+        FOR I = 0 TO 34 : SPRITE I AND 7, BIG.ALL(I), 30 + I, 60 : NEXT
+        VSYNC
+        ASM
+                lda rt_frame
+                sta $a2
+        END ASM
+        FOR J = 1 TO 20 : FOR I = 40 TO 290 : SPRITE 3 + (I AND 3), BIG.ALL(I), 200, 100 : NEXT : NEXT
+        done: GOTO done
+        """, 12, cartridge, async session =>
+    {
+        var frame = (ushort)_project.Language.LoadDebugInfo(_project).Labels.First(l => l.Name == "rt_frame").Address;
+        var frames = (await session.ReadMemoryAsync(frame, frame, Ct))[0];
+        Assert.InRange((byte)(frames - (await session.ReadMemoryAsync(0xa2, 0xa2, Ct))[0]), 0, 1);
+        await session.WriteMemoryAsync(1, [0x34], Ct);
+        var pointers = (await session.ReadMemoryAsync(0xd3f8, 0xd3ff, Ct)).ToArray();
+        Assert.Equal(0xdc00, 0xc000 + (pointers[7] * 64));
+        var sheet = SpriteSheet.Load(Asset("big.sprites.json"));
+        foreach (var (i, image) in new[] { (7, 31), (0, 32), (1, 33), (2, 34) })
+        {
+            Assert.Equal(sheet.Sprites[image].Data, (await session.ReadMemoryAsync((ushort)(0xc000 + (pointers[i] * 64)), (ushort)(0xc000 + (pointers[i] * 64) + 62), Ct)).ToArray());
+        }
+    });
 
     [Theory]
     [InlineData("MID")]
